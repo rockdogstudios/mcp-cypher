@@ -1,5 +1,7 @@
 # Cypher — Request for Proposal (v1)
 
+Public product domain: **cypher.contact** (owner acquired). Each user's MCP remains independently hosted on that user's own domain; the product domain is not a central message relay or identity provider.
+
 Cypher is a user-controlled one-to-one correspondence protocol and reusable MCP component, with an independently designed public product site. The MCP implementation is a scoped module in this repository, not the application's core or a centralized social network. The reference implementation is replaceable; protocol interoperability is mandatory.
 
 ## Requirements
