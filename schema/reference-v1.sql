@@ -22,7 +22,7 @@ CREATE TABLE contact_notes (
 CREATE TABLE invitations (
   id TEXT PRIMARY KEY, issuer_id TEXT NOT NULL REFERENCES identity(id),
   token_digest BLOB NOT NULL UNIQUE, created_at INTEGER NOT NULL,
-  expires_at INTEGER NOT NULL CHECK(expires_at=created_at+30),
+  expires_at INTEGER NOT NULL CHECK(expires_at=created_at+300),
   state TEXT NOT NULL CHECK(state IN ('issued','claimed','accepted','expired','revoked')),
   claimant_id TEXT, accepted_at INTEGER
 );
