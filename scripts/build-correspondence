@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Build a standalone Linux correspondence archive for the build machine's architecture."""
+import argparse
+import gzip
+import os
+import subprocess
+import tarfile
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+RUNTIME = ("initialize", "local_backend", "reference", "outgoing", "key_lifecycle", "recovery", "checkpoint")
+CONTRACT = ("schema/reference-v1.sql", "schema/key-lifecycle-v1.sql", "schema/inbox-v1.sql", "protocol/v1/wire.schema.json")
+
+
+def build(destination):
+    if destination.exists():
+        raise FileExistsError(destination)
+    with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
+        work = Path(tmp)
+        binary = work / "cypher-gateway"
+        env = dict(os.environ, GOOS="linux", CGO_ENABLED="0", GOWORK="off", GOPROXY="off")
+        module = ROOT/"transport"
+        goroot = Path(subprocess.check_output(["go","env","GOROOT"], cwd=module, env=env, text=True).strip())
+        go = goroot/"bin/go"
+        env["GOTOOLCHAIN"] = "local"
+        subprocess.run([go, "build", "-trimpath", "-buildvcs=false", "-o", binary, "./cmd/cypher-gateway"],
+                       cwd=ROOT/"transport", env=env, check=True)
+        files = {"bin/cypher-gateway": binary, "README.md": ROOT/"protocol/v1/standalone.md"}
+        deps = subprocess.check_output([go, "list", "-deps", "-f",
+            "{{with .Module}}{{.Path}} {{.Version}} {{.Dir}}{{end}}", "./cmd/cypher-gateway"],
+            cwd=module, env=env, text=True)
+        notices = [("Go standard library", (goroot/"LICENSE").read_text())]
+        for record in sorted(set(deps.splitlines())):
+            fields = record.split(maxsplit=2)
+            if len(fields)<2 or fields[0]=="cypher.contact/transport":
+                continue
+            name, version = fields[:2]
+            location = module/"vendor"/name if (module/"vendor").exists() else Path(fields[2])
+            license_files = sorted({*location.glob("LICENSE*"), *location.glob("NOTICE*")})
+            if not license_files:
+                raise ValueError("Missing third-party license for "+name)
+            notices.append((name+" "+version, "\n".join(f.read_text() for f in license_files if f.is_file())))
+        legal = work/"THIRD-PARTY.txt"
+        legal.write_text("\n\n".join(name+"\n"+body for name,body in notices)+"\n")
+        files["THIRD-PARTY.txt"] = legal
+        files["protocol/v1/install.json"] = module/"install-v1.json"
+        files["VERSION"] = ROOT/"deployment/VERSION"
+        for service in ("cypher-backend.service","cypher-gateway.service"):
+            files["systemd/"+service] = ROOT/"deployment/systemd"/service
+        files["RECOVERY.md"] = ROOT/"protocol/v1/RECOVERY.md"
+        files.update({f"runtime/{name}.py": ROOT/"conformance"/(name+".py") for name in RUNTIME})
+        files.update({name: ROOT/name for name in CONTRACT})
+        archive = work / "correspondence.tar.gz"
+        with archive.open("wb") as output, gzip.GzipFile(filename="", fileobj=output, mode="wb", mtime=0) as gz:
+            with tarfile.open(fileobj=gz, mode="w|") as tar:
+                for name, source in sorted(files.items()):
+                    entry = tarfile.TarInfo(name)
+                    entry.size = source.stat().st_size
+                    entry.mode = 0o755 if source == binary else 0o644
+                    with source.open("rb") as data:
+                        tar.addfile(entry, data)
+        os.link(archive, destination)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("destination", type=Path, help="new .tar.gz file")
+    args = parser.parse_args()
+    try:
+        build(args.destination.absolute())
+    except FileExistsError:
+        parser.exit(1, "Output already exists. Choose a new file.\n")

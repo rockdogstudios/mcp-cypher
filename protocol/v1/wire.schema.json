@@ -1,0 +1,439 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cypher:wire:v1",
+  "$defs": {
+    "identity": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "type": {
+          "const": "identity"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]{16,128}$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "endpoint": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://"
+        },
+        "key_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "public_key": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{43}$"
+        }
+      },
+      "required": [
+        "version",
+        "type",
+        "id",
+        "name",
+        "description",
+        "endpoint",
+        "key_version",
+        "public_key"
+      ],
+      "additionalProperties": false
+    },
+    "invitation": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "type": {
+          "const": "invitation"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]{16,128}$"
+        },
+        "issuer": {
+          "$ref": "#/$defs/identity"
+        },
+        "token": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{43}$"
+        },
+        "created_at": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "expires_at": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "version",
+        "type",
+        "id",
+        "issuer",
+        "token",
+        "created_at",
+        "expires_at"
+      ],
+      "additionalProperties": false
+    },
+    "relationship": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "type": {
+          "const": "relationship"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]{16,128}$"
+        },
+        "issuer_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]{16,128}$"
+        },
+        "claimant_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]{16,128}$"
+        },
+        "phase": {
+          "enum": [
+            "register",
+            "registered"
+          ]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        }
+      },
+      "required": [
+        "version",
+        "type",
+        "id",
+        "issuer_id",
+        "claimant_id",
+        "phase",
+        "name",
+        "description"
+      ],
+      "additionalProperties": false
+    },
+    "profile_change": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "type": {
+          "const": "profile_change"
+        },
+        "relationship_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]{16,128}$"
+        },
+        "actor_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]{16,128}$"
+        },
+        "base_revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]{16,128}$"
+        }
+      },
+      "required": [
+        "version",
+        "type",
+        "relationship_id",
+        "actor_id",
+        "base_revision",
+        "name",
+        "description",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "message": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "type": {
+          "const": "message"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]{16,128}$"
+        },
+        "relationship_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]{16,128}$"
+        },
+        "sender_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]{16,128}$"
+        },
+        "recipient_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]{16,128}$"
+        },
+        "created_at": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 65536
+        }
+      },
+      "required": [
+        "version",
+        "type",
+        "id",
+        "relationship_id",
+        "sender_id",
+        "recipient_id",
+        "created_at",
+        "body"
+      ],
+      "additionalProperties": false
+    },
+    "ack": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "type": {
+          "const": "ack"
+        },
+        "message_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]{16,128}$"
+        },
+        "relationship_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]{16,128}$"
+        },
+        "sender_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]{16,128}$"
+        },
+        "recipient_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]{16,128}$"
+        },
+        "status": {
+          "const": "received"
+        }
+      },
+      "required": [
+        "version",
+        "type",
+        "message_id",
+        "relationship_id",
+        "sender_id",
+        "recipient_id",
+        "status"
+      ],
+      "additionalProperties": false
+    },
+    "enrollment_offer": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "type": {
+          "const": "enrollment_offer"
+        },
+        "invitation": {
+          "$ref": "#/$defs/invitation"
+        },
+        "certificate": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16384,
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "proof": {
+          "type": "string",
+          "maxLength": 32768,
+          "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$"
+        }
+      },
+      "required": [
+        "version",
+        "type",
+        "invitation",
+        "certificate",
+        "proof"
+      ],
+      "additionalProperties": false
+    },
+    "enrollment_claim": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "type": {
+          "const": "enrollment_claim"
+        },
+        "relationship_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]{16,128}$"
+        },
+        "token": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{43}$"
+        },
+        "identity": {
+          "$ref": "#/$defs/identity"
+        },
+        "certificate": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16384,
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "proof": {
+          "type": "string",
+          "maxLength": 32768,
+          "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$"
+        }
+      },
+      "required": [
+        "version",
+        "type",
+        "relationship_id",
+        "token",
+        "identity",
+        "certificate",
+        "proof"
+      ],
+      "additionalProperties": false
+    },
+    "key_rotation": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "type": {
+          "const": "key_rotation"
+        },
+        "relationship_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]{16,128}$"
+        },
+        "identity": {
+          "$ref": "#/$defs/identity"
+        },
+        "certificate": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16384,
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "previous_key": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{43}$"
+        },
+        "previous_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "previous_proof": {
+          "type": "string",
+          "maxLength": 32768,
+          "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$"
+        },
+        "next_proof": {
+          "type": "string",
+          "maxLength": 32768,
+          "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$"
+        }
+      },
+      "required": [
+        "version",
+        "type",
+        "relationship_id",
+        "identity",
+        "certificate",
+        "previous_key",
+        "previous_version",
+        "previous_proof",
+        "next_proof"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/identity"
+    },
+    {
+      "$ref": "#/$defs/invitation"
+    },
+    {
+      "$ref": "#/$defs/relationship"
+    },
+    {
+      "$ref": "#/$defs/profile_change"
+    },
+    {
+      "$ref": "#/$defs/message"
+    },
+    {
+      "$ref": "#/$defs/ack"
+    },
+    {
+      "$ref": "#/$defs/enrollment_offer"
+    },
+    {
+      "$ref": "#/$defs/enrollment_claim"
+    },
+    {
+      "$ref": "#/$defs/key_rotation"
+    }
+  ]
+}

@@ -1,0 +1,69 @@
+[
+  {
+    "version": 1,
+    "type": "identity",
+    "id": "fixture_issuer_01",
+    "name": "Alex",
+    "description": "Book club",
+    "endpoint": "https://alex.example/cypher",
+    "key_version": 1,
+    "public_key": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+  },
+  {
+    "version": 1,
+    "type": "invitation",
+    "id": "fixture_invite_0001",
+    "issuer": {
+      "version": 1,
+      "type": "identity",
+      "id": "fixture_issuer_01",
+      "name": "Alex",
+      "description": "Book club",
+      "endpoint": "https://alex.example/cypher",
+      "key_version": 1,
+      "public_key": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+    },
+    "token": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "created_at": 1000,
+    "expires_at": 1300
+  },
+  {
+    "version": 1,
+    "type": "relationship",
+    "id": "fixture_invite_0001",
+    "issuer_id": "fixture_issuer_01",
+    "claimant_id": "fixture_claimant_02",
+    "phase": "register",
+    "name": "Thursday readers",
+    "description": "Book club correspondence"
+  },
+  {
+    "version": 1,
+    "type": "profile_change",
+    "relationship_id": "fixture_invite_0001",
+    "actor_id": "fixture_claimant_02",
+    "base_revision": 1,
+    "name": "Friday readers",
+    "description": "Next meeting",
+    "id": "fixture_change_0001"
+  },
+  {
+    "version": 1,
+    "type": "message",
+    "id": "fixture_message_001",
+    "relationship_id": "fixture_invite_0001",
+    "sender_id": "fixture_issuer_01",
+    "recipient_id": "fixture_claimant_02",
+    "created_at": 1301,
+    "body": "Save me a seat."
+  },
+  {
+    "version": 1,
+    "type": "ack",
+    "message_id": "fixture_message_001",
+    "relationship_id": "fixture_invite_0001",
+    "sender_id": "fixture_claimant_02",
+    "recipient_id": "fixture_issuer_01",
+    "status": "received"
+  }
+]

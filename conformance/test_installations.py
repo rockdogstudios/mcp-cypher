@@ -1,0 +1,557 @@
+"""Two independent peer implementations behind real TLS. All hosts and credentials are disposable."""
+import base64
+import hashlib
+import http.client
+import json
+import os
+import secrets
+import select
+import shutil
+import socket
+import socketserver
+import ssl
+import subprocess
+import tarfile
+import tempfile
+import threading
+import time
+import unittest
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlencode, urlsplit
+
+from cryptography import x509
+from cryptography.fernet import Fernet
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.x509.oid import ExtendedKeyUsageOID as Usage
+
+from key_lifecycle import offer as issue_offer
+from reference import Installation, ROOT, encode, validate
+from test_peer_https import credential
+
+
+class PassThrough(socketserver.BaseRequestHandler):
+    """Direct TCP forwarding. TLS and certificate authentication terminate in the packaged gateway."""
+    def handle(self):
+        try:
+            with socket.create_connection(self.server.target, timeout=4) as upstream:
+                streams = {self.request:upstream, upstream:self.request}
+                while streams:
+                    readable, _, _ = select.select(list(streams), [], [], 8)
+                    if not readable:
+                        return
+                    for incoming in readable:
+                        data = incoming.recv(65536)
+                        if data:
+                            streams[incoming].sendall(data)
+                        else:
+                            streams.pop(incoming).shutdown(socket.SHUT_WR)
+        except OSError:
+            return
+
+
+class Authority(BaseHTTPRequestHandler):
+    def send_json(self, response):
+        data=encode(response)
+        self.send_response(200)
+        self.send_header("Content-Type","application/json")
+        self.send_header("Content-Length",str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        issuer=self.server.record["iss"]
+        url=urlsplit(self.path)
+        if url.path=="/.well-known/oauth-authorization-server":
+            self.send_json({"issuer":issuer,"authorization_endpoint":issuer+"/authorize",
+                            "token_endpoint":issuer+"/token","response_types_supported":["code"],
+                            "code_challenge_methods_supported":["S256"],"token_endpoint_auth_methods_supported":["none"]})
+            return
+        q=parse_qs(url.query)
+        if (url.path!="/authorize" or self.headers.get("X-Review-Consent")!=self.server.consent
+                or q.get("client_id")!=["sdk-review"] or q.get("response_type")!=["code"]
+                or q.get("redirect_uri")!=[self.server.callback] or q.get("resource")!=self.server.record["aud"]
+                or q.get("code_challenge_method")!=["S256"] or not q.get("code_challenge") or not q.get("state")):
+            self.send_error(403)
+            return
+        code=secrets.token_urlsafe(32)
+        self.server.codes[code]=q["code_challenge"][0]
+        self.send_response(302)
+        self.send_header("Location",self.server.callback+"?"+urlencode({"code":code,"state":q["state"][0]}))
+        self.end_headers()
+
+    def do_POST(self):
+        auth = base64.b64encode(b"gateway:" + self.server.secret).decode()
+        form = parse_qs(self.rfile.read(int(self.headers["Content-Length"])).decode())
+        if self.path=="/token":
+            verifier=form.get("code_verifier",[""])[0]
+            challenge=base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
+            if (form.get("grant_type")!=["authorization_code"] or form.get("client_id")!=["sdk-review"]
+                    or form.get("redirect_uri")!=[self.server.callback] or form.get("resource")!=self.server.record["aud"]
+                    or self.server.codes.pop(form.get("code",[""])[0],None)!=challenge):
+                self.send_error(400)
+                return
+            self.send_json({"access_token":self.server.token,"token_type":"Bearer","expires_in":300,"scope":"identity.read"})
+            return
+        if self.path != "/introspect" or self.headers.get("Authorization") != "Basic " + auth:
+            self.send_error(401)
+            return
+        response = dict(self.server.record)
+        response["active"] = response["active"] and form.get("token") == [self.server.token]
+        data = encode(response)
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def log_message(self, *_):
+        pass
+
+
+def private_write(path, data):
+    path.touch(mode=0o600)
+    path.write_bytes(data)
+
+
+def stop(proc):
+    if proc.poll() is None:
+        proc.terminate()
+        try:
+            proc.wait(timeout=4)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait(timeout=3)
+    for stream in (proc.stdin, proc.stdout):
+        if stream:
+            stream.close()
+
+
+class Installations(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.bin = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.bin.cleanup)
+        root = Path(cls.bin.name)
+        archive = root / "component.tar.gz"
+        reviewed = os.environ.get("CYPHER_REVIEW_CANDIDATE")
+        if reviewed:
+            archive = Path(reviewed)
+            print("Testing supplied archive SHA-256", hashlib.sha256(archive.read_bytes()).hexdigest(),flush=True)
+        else:
+            subprocess.run([ROOT/"scripts/build-correspondence", archive], check=True)
+        cls.installed = root / "installed"
+        with tarfile.open(archive) as package:
+            cls.members = [(item.name, item.isfile()) for item in package.getmembers()]
+            package.extractall(cls.installed, filter="data")
+        cls.gateway = cls.installed / "bin/cypher-gateway"
+        cls.second = Path(cls.bin.name)/"second"
+        subprocess.run(["go","build","-o",cls.second,ROOT/"conformance/gopair/main.go",ROOT/"conformance/gopair/schema.go"],check=True)
+
+    def start(self, args, env=None, **kwargs):
+        proc = subprocess.Popen(args, env={**os.environ, **(env or {})}, **kwargs)
+        self.addCleanup(stop,proc)
+        return proc
+
+    def setUp(self):
+        tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir=Path(tmp.name)
+        self.go_dir=self.dir/"go"
+        self.edge_dir=self.dir/"edge-credentials"
+        self.keys_dir=self.dir/"owner-credentials"
+        for folder in (self.go_dir,self.edge_dir,self.keys_dir):
+            folder.mkdir(mode=0o700)
+        self.token=secrets.token_urlsafe(32)
+        secret=secrets.token_urlsafe(32).encode()
+        service,key=credential(self.dir,"public",Ed25519PrivateKey.generate(),Usage.SERVER_AUTH)
+        self.service=service
+        private_write(self.edge_dir/"tls.crt",service.read_bytes())
+        private_write(self.edge_dir/"tls.key",key.read_bytes())
+        private_write(self.edge_dir/"oauth-client-secret",secret)
+        self.go_service,_=credential(self.go_dir,"service",Ed25519PrivateKey.generate(),Usage.SERVER_AUTH)
+        shutil.copyfile(service,self.go_dir/"trusted-service.pem")
+        for v in (1,2):
+            credential(self.go_dir,f"peer-{v}",Ed25519PrivateKey.generate(),Usage.CLIENT_AUTH)
+        self.start_second("127.0.0.1:0")
+
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1",0))
+            port=probe.getsockname()[1]
+        ingress = socketserver.ThreadingTCPServer(("127.0.0.1",0),PassThrough)
+        ingress.daemon_threads = True
+        ingress.target = ("127.0.0.1",port)
+        t = threading.Thread(target=ingress.serve_forever, kwargs={"poll_interval":0.02})
+        t.start()
+        self.addCleanup(ingress.server_close)
+        self.addCleanup(t.join,3)
+        self.addCleanup(ingress.shutdown)
+        hostname = "cypher-release.test" if os.environ.get("CYPHER_DISPOSABLE_MACHINE") else "127.0.0.1"
+        self.address=f"https://{hostname}:{ingress.server_address[1]}/cypher"
+        self.key=Ed25519PrivateKey.generate()
+        self.clients={}
+        self.make_identity_files(1,self.key)
+        self.database=self.dir/"owner.sqlite"
+        self.init_command = ["python3", self.installed/"runtime/initialize.py", "--name", "Kit", "--description",
+                             "Writer", "--endpoint", self.address, "--database", self.database]
+        self.key_env = {**os.environ, "CREDENTIALS_DIRECTORY":str(self.keys_dir)}
+        created = subprocess.run(self.init_command, env=self.key_env, cwd=self.dir, check=True, capture_output=True)
+        self.identity = json.loads(created.stdout)
+        self.store=Installation(self.database,self.identity)
+        self.addCleanup(self.store.db.close)
+        self.uds=self.dir/"cypher.sock"
+        self.start_backend()
+        issuer=HTTPServer(("127.0.0.1",0),Authority)
+        self.addCleanup(issuer.server_close)
+        ca,ca_key=credential(self.dir,"idp",Ed25519PrivateKey.generate(),Usage.SERVER_AUTH)
+        issuer_url=f"https://127.0.0.1:{issuer.server_port}"
+        self.good={"iss":issuer_url,"sub":"kit-owner","aud":[self.address],"active":True,
+                   "scope":"contacts.manage notes.write messages.write identity.read profiles.write messages.read contacts.read notes.read","exp":int(time.time())+900,"token_type":"Bearer"}
+        issuer.record=dict(self.good)
+        issuer.token,issuer.secret=self.token,secret
+        issuer.codes,issuer.consent,issuer.callback={},secrets.token_urlsafe(32),"http://127.0.0.1/cypher-review-callback"
+        self.sdk_trust=self.dir/"sdk-roots.pem"
+        self.sdk_trust.write_bytes(service.read_bytes()+ca.read_bytes())
+        self.authority=issuer
+        server=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        server.load_cert_chain(ca,ca_key)
+        issuer.socket=server.wrap_socket(issuer.socket,server_side=True)
+        thread=threading.Thread(target=issuer.serve_forever,kwargs={"poll_interval":0.02})
+        thread.start()
+        self.addCleanup(thread.join,3)
+        self.addCleanup(issuer.shutdown)
+        config={"Listen":f"127.0.0.1:{port}","Socket":str(self.uds),"Owner":{
+            "Issuer":issuer_url,"Subject":"kit-owner","Resource":self.address,"Introspection":issuer_url+"/introspect","ClientID":"gateway"}}
+        path=self.dir/"config.json"
+        path.write_bytes(encode(config))
+        self.gateway_args=[self.gateway,"-config",path]
+        self.gateway_env={"CREDENTIALS_DIRECTORY":str(self.edge_dir),"SSL_CERT_FILE":str(ca)}
+        self.start_gateway()
+
+    def start_gateway(self):
+        self.gateway_process=self.start(self.gateway_args,env=self.gateway_env)
+        self.await_ready(self.gateway_process,lambda: self.http(self.address,"owner/identity",{},owner=True)[0]==200)
+
+    def start_backend(self):
+        self.backend=self.start(["python3",self.installed/"runtime/local_backend.py","--socket",self.uds,
+                                 "--database",self.database,"--owner="+self.identity["id"]],
+                                env={"CREDENTIALS_DIRECTORY":str(self.keys_dir),"SSL_CERT_FILE":str(self.go_service),
+                                     "CYPHER_PRIVATE_PEERS":json.dumps({self.go_address:["127.0.0.1"]})})
+        self.await_ready(self.backend,self.uds.exists)
+
+    def make_identity_files(self,version,key):
+        cert,secret=credential(self.dir,f"kit-{version}",key,Usage.CLIENT_AUTH)
+        der=x509.load_pem_x509_certificate(cert.read_bytes()).public_bytes(serialization.Encoding.DER)
+        private_write(self.keys_dir/f"identity-{version}.key",secret.read_bytes())
+        private_write(self.keys_dir/f"identity-{version}.der",der)
+        self.clients[version]=(cert,secret)
+        return der
+
+    def start_second(self,bind):
+        self.go=self.start([self.second,self.go_dir,bind,ROOT/"protocol/v1/wire.schema.json"],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
+        self.go_id=self.read_second()
+        self.go_address=self.go_id["endpoint"]
+
+    def read_second(self):
+        if not select.select([self.go.stdout],[],[],7)[0]:
+            self.fail("independent peer timed out")
+        line=self.go.stdout.readline()
+        self.assertTrue(line,"independent peer exited")
+        return json.loads(line)
+
+    def op(self,op,data=None,success=True):
+        self.go.stdin.write(json.dumps({"op":op,"data":data or {}})+"\n")
+        self.go.stdin.flush()
+        reply=self.read_second()
+        self.assertEqual("error" not in reply,success,(op,reply))
+        return reply
+
+    def await_ready(self,proc,condition):
+        deadline=time.monotonic()+5
+        while time.monotonic()<deadline:
+            if proc.poll() is not None:
+                self.fail("child exited during startup")
+            try:
+                if condition(): return
+            except OSError:
+                pass
+            time.sleep(0.025)
+        self.fail("service startup timed out")
+
+    def http(self,base,route,body,*,owner=False,client=None,headers=None):
+        dest=urlsplit(base)
+        trust=self.go_service if base==self.go_address else self.service
+        context=ssl.create_default_context(cafile=str(trust))
+        context.minimum_version=ssl.TLSVersion.TLSv1_3
+        if client:
+            context.load_cert_chain(*client)
+        conn=http.client.HTTPSConnection(dest.hostname,dest.port,context=context,timeout=4)
+        request_headers={"Content-Type":"application/json"}
+        if owner: request_headers["Authorization"]="Bearer "+self.token
+        request_headers.update(headers or {})
+        try:
+            conn.request("POST",dest.path+"/v1/"+route,encode(body),request_headers)
+            res=conn.getresponse()
+            raw=res.read()
+            return res.status,json.loads(raw) if res.status==200 else None
+        finally:
+            conn.close()
+
+    def owner(self,op,data=None):
+        status,reply=self.http(self.address,"owner/"+op,data or {},owner=True)
+        self.assertEqual(status,200,op)
+        return reply
+
+    def to_go(self,op,m,client=None):
+        status,reply=self.http(self.go_address,op,m,client=client)
+        self.assertEqual(status,200,op)
+        return reply
+
+    def rpc(self, method, params, *, token=True, origin=None, notify=False):
+        dest = urlsplit(self.address)
+        session = http.client.HTTPSConnection(dest.hostname,dest.port,timeout=6,
+                                              context=ssl.create_default_context(cafile=str(self.service)))
+        headers={"Content-Type":"application/json","Accept":"application/json, text/event-stream"}
+        if method != "initialize":
+            headers["MCP-Protocol-Version"]="2025-11-25"
+        if token:
+            headers["Authorization"]="Bearer "+self.token
+        if origin:
+            headers["Origin"]=origin
+        envelope={"jsonrpc":"2.0","method":method,"params":params}
+        if not notify:
+            envelope["id"]=7
+        try:
+            session.request("POST",dest.path,encode(envelope),headers)
+            reply=session.getresponse()
+            data=reply.read()
+            return reply.status,json.loads(data) if data and reply.status==200 else None
+        finally:
+            session.close()
+
+    def call(self, name, arguments=None):
+        status, rpc = self.rpc("tools/call",{"name":"cypher_"+name,"arguments":arguments or {}})
+        self.assertEqual(status,200,name)
+        self.assertNotIn("error",rpc)
+        self.assertFalse(rpc["result"].get("isError"),rpc["result"])
+        return json.loads(rpc["result"]["content"][0]["text"])
+
+    def test_private_peer_requires_host_enrollment(self):
+        from outgoing import post_peer
+        with self.assertRaises(PermissionError):
+            post_peer(self.go_address, "claims", {})
+
+    def test_mcp_negotiation_discovery_and_scope(self):
+        hello={"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"independent-review","version":"1"}}
+        self.assertEqual(self.rpc("initialize",hello,token=False)[0],401)
+        status,result=self.rpc("initialize",hello)
+        self.assertEqual((status,result["result"]["protocolVersion"]),(200,"2025-11-25"))
+        self.assertEqual(result["result"]["serverInfo"]["version"],(self.installed/"VERSION").read_text().strip())
+        self.assertEqual(self.rpc("notifications/initialized",{},notify=True)[0],202)
+        self.authority.record={**self.good,"scope":"identity.read"}
+        _, listing=self.rpc("tools/list",{})
+        self.assertEqual([tool["name"] for tool in listing["result"]["tools"]],["cypher_identity"])
+        self.assertEqual(self.call("identity"),self.identity)
+        self.assertEqual(self.rpc("tools/call",{"name":"cypher_offer","arguments":{}})[0],403)
+        self.assertEqual(self.rpc("tools/list",{},origin="https://other.invalid")[0],403)
+        self.authority.record={**self.good,"active":False}
+        self.assertEqual(self.rpc("tools/list",{})[0],401)
+
+    @unittest.skipUnless(os.environ.get("CYPHER_SDK_TEST_CLIENT"), "optional official TypeScript SDK review client")
+    def test_independent_mcp_sdk_and_pkce(self):
+        setup={"url":self.address,"owner":self.identity["id"],"trust":str(self.sdk_trust),
+               "issuer":self.good["iss"],"consent":self.authority.consent}
+        self.authority.record={**self.good,"scope":"identity.read"}
+        for config,mode in [(dict(setup,token=self.token),"bearer"),(setup,"authorization-code-pkce")]:
+            check=subprocess.run([os.environ["CYPHER_SDK_TEST_CLIENT"]],input=encode(config),
+                                 capture_output=True,timeout=20)
+            self.assertEqual(check.returncode,0,check.stderr.decode()[-1500:])
+            self.assertEqual(json.loads(check.stdout),{"toolCount":1,"mode":mode})
+        self.assertEqual(self.authority.codes,{})
+
+    def test_standalone_package_inventory(self):
+        expected = {
+            "bin/cypher-gateway", "README.md", "protocol/v1/wire.schema.json",
+            "schema/reference-v1.sql", "schema/key-lifecycle-v1.sql",
+            "runtime/initialize.py", "runtime/local_backend.py", "runtime/reference.py",
+            "runtime/outgoing.py", "runtime/key_lifecycle.py", "runtime/recovery.py", "runtime/checkpoint.py",
+            "protocol/v1/install.json", "schema/inbox-v1.sql", "VERSION","RECOVERY.md","THIRD-PARTY.txt",
+            "systemd/cypher-backend.service","systemd/cypher-gateway.service",
+        }
+        self.assertCountEqual(self.members, [(name, True) for name in expected])
+
+    def test_service_certificate_and_introspection_secret_renewal(self):
+        stop(self.gateway_process)
+        previous_trust=ssl.create_default_context(cafile=str(self.service))
+        self.service,key=credential(self.dir,"renewed",Ed25519PrivateKey.generate(),Usage.SERVER_AUTH)
+        private_write(self.edge_dir/"tls.crt",self.service.read_bytes())
+        private_write(self.edge_dir/"tls.key",key.read_bytes())
+        new_secret=secrets.token_urlsafe(32).encode()
+        private_write(self.edge_dir/"oauth-client-secret",new_secret)
+        self.authority.secret=new_secret
+        self.start_gateway()
+        self.assertEqual(self.call("identity"),self.identity)
+        address=urlsplit(self.address)
+        old=http.client.HTTPSConnection(address.hostname,address.port,context=previous_trust,timeout=4)
+        try:
+            with self.assertRaises(ssl.SSLCertVerificationError):
+                old.connect()
+        finally:
+            old.close()
+
+    def test_packaged_initializer_preserves_existing_owner(self):
+        retry = subprocess.run(self.init_command, env=self.key_env, cwd=self.dir, capture_output=True)
+        self.assertNotEqual(retry.returncode, 0)
+        self.assertIn(b"Database already exists", retry.stderr)
+        self.assertEqual(self.owner("identity"), self.identity)
+        self.assertEqual(self.database.stat().st_mode & 0o777, 0o600)
+
+    def test_owner_scope_revocation_and_private_credentials(self):
+        status=lambda: self.http(self.address,"owner/identity",{},owner=True)[0]
+        self.assertEqual(status(),200)
+        for name,value,result in [("active",False,401),("iss","https://other.invalid",401),
+                                   ("sub","other",401),("aud",["https://other.invalid"],401),("scope","notes.write",403),
+                                   ("exp",int(time.time()),401),("nbf",int(time.time())+30,401),("cnf",{},401)]:
+            self.authority.record={**self.good,name:value}
+            self.assertEqual(status(),result,name)
+        self.authority.record=self.good
+        self.assertEqual(self.http(self.address,"owner/identity",{},client=self.clients[1])[0],401)
+        self.assertEqual(self.http(self.address,"messages",{},owner=True)[0],403)
+        self.assertEqual(self.http(self.address,"messages",{},headers={"Cypher-Peer-DER":"ignored"})[0],403)
+        self.assertEqual(self.http(self.address,"owner/no-such-capability",{},owner=True)[0],404)
+        key=self.keys_dir/"identity-1.key"
+        key.chmod(0o644)
+        self.assertNotEqual(self.http(self.address,"owner/offer",{},owner=True)[0],200)
+        key.chmod(0o600)
+        self.assertEqual(self.owner("offer")["type"],"enrollment_offer")
+
+    def test_host_encrypted_credential(self):
+        # Run only in the isolated test machine to keep even machine identity and host keys synthetic.
+        if os.environ.get("CYPHER_DISPOSABLE_MACHINE") != "1":
+            self.skipTest("requires the isolated readiness machine")
+        source=secrets.token_bytes(32)
+        name="oauth-client-secret"
+        vault=self.dir/"test-host-key"
+        sealed=self.dir/"encrypted.cred"
+        env={**os.environ,"SYSTEMD_CREDENTIAL_SECRET":str(vault)}
+        subprocess.run(["systemd-creds","encrypt","--with-key=host","--name="+name,"-",sealed],
+                       input=source,env=env,check=True,capture_output=True)
+        self.assertTrue(vault.is_file())
+        self.assertNotIn(source,sealed.read_bytes())
+        recovered=subprocess.run(["systemd-creds","decrypt","--name="+name,sealed,"-"],
+                                 env=env,check=True,capture_output=True)
+        self.assertEqual(recovered.stdout,source)
+        for wrong in (dict(env,SYSTEMD_CREDENTIAL_SECRET=str(self.dir/"other-key")),env):
+            credential_name = name if wrong != env else "wrong-name"
+            refused=subprocess.run(["systemd-creds","decrypt","--name="+credential_name,sealed,"-"],
+                                   env=wrong,capture_output=True)
+            self.assertNotEqual(refused.returncode,0)
+            self.assertEqual(refused.stdout,b"")
+
+    def test_go_issuer(self):
+        offer=self.op("offer")
+        rid=offer["invitation"]["id"]
+        for _ in range(2):
+            self.assertEqual(self.owner("claim",{"offer":offer})["state"],"claimed")
+        self.op("approve",dict(self.identity,name="different"),success=False)
+        ack=self.op("approve",self.identity)
+        self.assertEqual(ack["phase"],"registered")
+        self.assertEqual(self.owner("register",{"relationship_id":rid})["state"],"active")
+        self.exercise_active(rid)
+
+    def test_python_issuer(self):
+        expired=issue_offer(self.store,self.key,(self.keys_dir/"identity-1.der").read_bytes(),int(time.time())-300)
+        self.op("claim",expired,success=False)
+        offer=self.owner("offer")
+        rid=offer["invitation"]["id"]
+        for _ in range(2):
+            self.assertEqual(self.op("claim",offer)["state"],"claimed")
+        self.assertEqual(self.owner("claimant",{"relationship_id":rid}),self.go_id)
+        reg=self.owner("approve",{"relationship_id":rid,"claimant":self.go_id})
+        self.assertEqual(self.owner("register",{"relationship_id":rid})["phase"],"registered")
+        self.assertEqual(self.op("return-registration")["state"],"active")
+        self.exercise_active(rid)
+
+    def exercise_active(self,rid):
+        python_note="Look up the poem before Thursday"
+        go_note="Ask the station about the reading"
+        self.assertEqual(self.call("contacts")["items"][0]["id"],rid)
+        self.call("note",{"relationship_id":rid,"text":python_note})
+        self.assertEqual(self.call("read_note",{"relationship_id":rid})["text"],python_note)
+        self.op("note",{"text":go_note})
+        msg=self.call("send",{"relationship_id":rid,"body":"First delivery"})
+        validate(msg,"message")
+        ack=self.to_go("messages",msg,self.clients[1])
+        self.assertEqual(self.to_go("messages",msg,self.clients[1]),ack)
+        for invalid in (dict(msg,version=2),dict(msg,extra=True),dict(msg,body="changed at the same ID")):
+            self.assertNotEqual(self.http(self.go_address,"messages",invalid,client=self.clients[1])[0],200)
+        self.owner("deliver",{"message_id":ack["message_id"]})
+        self.assertEqual(self.op("send",{"body":"On my way"})["status"],"received")
+        change=self.op("profile",{"name":"Reading room","description":"Thursday"})
+        validate(change,"profile_change")
+        changed=dict(change,id=secrets.token_urlsafe(24),base_revision=2,actor_id=self.identity["id"],name="Radio hour")
+        edit={k:changed[k] for k in ("relationship_id","id","base_revision","name","description")}
+        self.assertEqual(self.owner("profile",edit),changed)
+        self.assertEqual(self.owner("profile",edit),changed)
+        self.assertEqual(self.op("rotate")["key_version"],2)
+        self.go_id=self.op("identity")
+        old=self.clients[1]
+        replacement=Ed25519PrivateKey.generate()
+        self.make_identity_files(2,replacement)
+        cli=["python3", self.installed/"runtime/checkpoint.py"]
+        changed=subprocess.run(cli+["rotate","--database",self.database,"--owner="+self.identity["id"]],
+                               env=self.key_env,check=True,capture_output=True)
+        self.assertEqual(json.loads(changed.stdout)["key_version"],2)
+        self.identity=self.owner("identity")
+        self.store.db.close()
+        self.store=Installation(self.database,self.identity)
+        self.addCleanup(self.store.db.close)
+        notice=json.loads(self.store.db.execute("SELECT envelope FROM rotation_notices").fetchone()[0])
+        self.assertEqual(self.owner("deliver-rotation",{"relationship_id":rid,"key_version":2})["key_version"],2)
+        self.to_go("rotations",notice)
+        self.assertEqual(self.http(self.go_address,"messages",msg,client=old)[0],403)
+        queued=self.owner("send",{"relationship_id":rid,"body":"Queued for after the restart"})
+        stop(self.go)
+        self.start_second(urlsplit(self.go_address).netloc)
+        stop(self.backend)
+        self.identity=self.store.identity
+        self.store.db.close()
+        credential_dir=self.keys_dir
+        private_write(credential_dir/"recovery-vault-key",Fernet.generate_key())
+        private_write(credential_dir/"recovery-passphrase",os.urandom(32))
+        cli=["python3", self.installed/"runtime/checkpoint.py"]
+        archive=self.dir/"backup.zip"
+        save=subprocess.run(cli+["backup","--database",self.database,"--owner="+self.identity["id"],
+                                  "--output",archive],env=self.key_env,capture_output=True,check=True)
+        trusted=save.stdout.decode().strip()
+        restore=cli+["restore","--owner="+self.identity["id"],"--checkpoint",archive,"--into",self.dir]
+        refused=subprocess.run(restore+["--trusted-sha256","0"*64],env=self.key_env,capture_output=True)
+        self.assertNotEqual(refused.returncode,0)
+        self.assertEqual(list(self.dir.glob("cypher-restored-*")),[])
+        loaded=subprocess.run(restore+["--trusted-sha256",trusted],env=self.key_env,check=True,capture_output=True)
+        restored=Path(loaded.stdout.decode().strip())
+        self.database=restored/"owner.sqlite"
+        self.keys_dir=restored/"credentials"
+        self.store=Installation(self.database,self.identity)
+        self.addCleanup(self.store.db.close)
+        self.start_backend()
+        self.assertEqual(self.store.queued(),[queued])
+        ack=self.to_go("messages",queued,self.clients[2])
+        self.owner("deliver",{"message_id":ack["message_id"]})
+        self.assertEqual(self.store.queued(),[])
+        self.assertEqual(self.op("send",{"body":"After recovery"})["status"],"received")
+        page=self.call("inbox",{"limit":1})
+        self.assertEqual(page["items"][0]["message"]["body"],"On my way")
+        following=self.call("inbox",{"after":page["next"],"limit":1})
+        self.assertEqual(following["items"][0]["message"]["body"],"After recovery")
+        self.assertIsNone(following["next"])
+        entry_id=page["items"][0]["message"]["id"]
+        self.assertEqual(self.call("read",{"message_id":entry_id}),self.call("read",{"message_id":entry_id}))
+        self.assertEqual(self.store.db.execute("SELECT private_note FROM contact_notes").fetchone()[0],python_note)
+        peer_store=json.loads((self.go_dir/"state.json").read_bytes())
+        self.assertEqual(peer_store["Note"],go_note)
+        self.assertNotIn(python_note,json.dumps(peer_store))
+        self.assertEqual(peer_store["Profile"]["name"],"Radio hour")
+        self.assertEqual(self.store.db.execute("SELECT profile_revision FROM contacts").fetchone()[0],3)
+        self.owner("block",{"relationship_id":rid})
+        self.op("send",{"body":"Blocked"},success=False)

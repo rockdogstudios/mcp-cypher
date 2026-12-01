@@ -1,0 +1,214 @@
+package transport
+
+import (
+	"bytes"
+	"context"
+	"crypto/ed25519"
+	"crypto/tls"
+	"crypto/x509"
+	_ "embed"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"mime"
+	"net"
+	"net/http"
+	"os"
+	"path"
+	"path/filepath"
+	"slices"
+	"strings"
+	"syscall"
+	"time"
+)
+
+//go:embed install-v1.json
+var installContract []byte
+
+var peerRoutes = map[string]bool{"claims": false, "rotations": false, "registrations": true, "messages": true, "profiles": true}
+
+type Gateway struct {
+	owner                *verifier
+	host, base, metadata string
+	backend              *http.Client
+	mcpHandler           http.Handler
+}
+
+func NewGateway(policy OwnerPolicy, secret []byte, socket string, issuerTrust *tls.Config) (*Gateway, error) {
+	owner, err := newVerifier(policy, secret, issuerTrust)
+	if err != nil {
+		return nil, err
+	}
+	u, _ := httpsAddress(policy.Resource)
+	base := strings.TrimSuffix(u.Path, "/")
+	if !filepath.IsAbs(socket) || u.EscapedPath() != u.Path || (base != "" && path.Clean(base) != base) || strings.HasSuffix(base, "/") {
+		return nil, errors.New("expected an absolute private socket and canonical installation base path")
+	}
+	d := net.Dialer{Timeout: 2 * time.Second}
+	client := &http.Client{Timeout: 8 * time.Second, Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+		dir, err := os.Lstat(filepath.Dir(socket))
+		if err != nil || !dir.IsDir() || dir.Mode().Perm()&0077 != 0 || dir.Sys().(*syscall.Stat_t).Uid != uint32(os.Geteuid()) {
+			return nil, errors.New("private runtime directory required")
+		}
+		info, err := os.Lstat(socket)
+		if err != nil || info.Mode()&os.ModeSocket == 0 || info.Mode().Perm()&0077 != 0 || info.Sys().(*syscall.Stat_t).Uid != uint32(os.Geteuid()) {
+			return nil, errors.New("private backend socket required")
+		}
+		return d.DialContext(ctx, "unix", socket)
+	}}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	gateway := &Gateway{owner: owner, host: u.Host, base: base, metadata: "/.well-known/oauth-protected-resource" + base, backend: client}
+	gateway.mcpHandler = gateway.newMCPHandler()
+	return gateway, nil
+}
+
+func TLSConfig(cert tls.Certificate) *tls.Config {
+	return &tls.Config{MinVersion: tls.VersionTLS13, MaxVersion: tls.VersionTLS13, Certificates: []tls.Certificate{cert},
+		ClientAuth: tls.RequestClientCert, SessionTicketsDisabled: true, NextProtos: []string{"http/1.1"}}
+}
+
+func currentPeer(state *tls.ConnectionState) ([]byte, bool) {
+	if len(state.PeerCertificates) != 1 {
+		return nil, false
+	}
+	leaf := state.PeerCertificates[0]
+	_, isEd := leaf.PublicKey.(ed25519.PublicKey)
+	now := time.Now()
+	valid := isEd && leaf.BasicConstraintsValid && !leaf.IsCA && len(leaf.UnhandledCriticalExtensions) == 0 &&
+		slices.Contains(leaf.ExtKeyUsage, x509.ExtKeyUsageClientAuth) &&
+		!now.Before(leaf.NotBefore) && now.Before(leaf.NotAfter) &&
+		bytes.Equal(leaf.RawIssuer, leaf.RawSubject) && leaf.CheckSignature(leaf.SignatureAlgorithm, leaf.RawTBSCertificate, leaf.Signature) == nil
+	return leaf.Raw, valid
+}
+
+func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	if r.TLS == nil || r.TLS.Version != tls.VersionTLS13 || r.TLS.DidResume || !strings.EqualFold(r.Host, g.host) ||
+		r.URL.EscapedPath() != r.URL.Path || r.URL.RawQuery != "" || r.URL.ForceQuery {
+		http.Error(w, "invalid endpoint", 400)
+		return
+	}
+	w.Header().Set("Link", "<"+g.base+"/install/v1>; rel=\"service-desc\"; type=\"application/json\"")
+	if r.URL.Path == g.base+"/install/v1" {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			w.Header().Set("Allow", "GET, HEAD")
+			http.Error(w, "method", 405)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		if r.Method == http.MethodGet {
+			w.Write(installContract)
+		}
+		return
+	}
+	if r.URL.Path == g.metadata && r.Method == http.MethodGet {
+		w.Header().Set("Content-Type", "application/json")
+		metadata := map[string]any{"resource": g.owner.policy.Resource, "bearer_methods_supported": []string{"header"}, "scopes_supported": supportedScopes()}
+		if g.owner.local == nil {
+			metadata["authorization_servers"] = []string{g.owner.policy.Issuer}
+		}
+		json.NewEncoder(w).Encode(metadata)
+		return
+	}
+	if r.URL.Path == g.base || r.URL.Path == g.base+"/" {
+		g.serveMCP(w, r)
+		return
+	}
+	route, ok := strings.CutPrefix(r.URL.Path, g.base+"/v1/")
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	ownerOp, owner := strings.CutPrefix(route, "owner/")
+	tool, knownOwner := ownerTools[ownerOp]
+	requiresLeaf, knownPeer := peerRoutes[route]
+	if !(owner && knownOwner || knownPeer) {
+		http.NotFound(w, r)
+		return
+	}
+	if r.Method != http.MethodPost {
+		w.Header().Set("Allow", "POST")
+		http.Error(w, "method", 405)
+		return
+	}
+	var leaf []byte
+	if owner {
+		if _, ok := g.authorize(w, r, tool.scope); !ok {
+			return
+		}
+	} else {
+		if len(r.Header.Values("Authorization")) != 0 {
+			http.Error(w, "peer route", 403)
+			return
+		}
+		if requiresLeaf {
+			var valid bool
+			leaf, valid = currentPeer(r.TLS)
+			if !valid {
+				http.Error(w, "peer credential required", 403)
+				return
+			}
+		}
+	}
+	media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || media != "application/json" {
+		http.Error(w, "JSON required", 415)
+		return
+	}
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
+	if err != nil {
+		http.Error(w, "invalid request size", 413)
+		return
+	}
+	status, reply := g.dispatch(r.Context(), route, body, leaf)
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	w.Write(reply)
+}
+
+func (g *Gateway) authorize(w http.ResponseWriter, r *http.Request, scope string) ([]string, bool) {
+	scopes, code := g.owner.grant(r.Context(), r.Header.Values("Authorization"))
+	if code == 200 && scope != "" && !slices.Contains(scopes, scope) {
+		code = 403
+	}
+	if code == 200 {
+		return scopes, true
+	}
+	if code == 401 || code == 403 {
+		challenge := fmt.Sprintf(`Bearer resource_metadata="%s"`, "https://"+g.host+g.metadata)
+		if scope != "" {
+			challenge += fmt.Sprintf(`, scope="%s"`, scope)
+		}
+		if code == 403 {
+			challenge += `, error="insufficient_scope"`
+		}
+		w.Header().Set("WWW-Authenticate", challenge)
+	}
+	http.Error(w, http.StatusText(code), code)
+	return nil, false
+}
+
+func (g *Gateway) dispatch(ctx context.Context, route string, body, leaf []byte) (int, []byte) {
+	upstream, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://local/v1/"+route, bytes.NewReader(body))
+	if err != nil {
+		return 503, []byte(`{"error":"backend unavailable"}`)
+	}
+	upstream.Header.Set("Content-Type", "application/json")
+	upstream.Header.Set("Cypher-Resource", g.owner.policy.Resource)
+	if len(leaf) > 0 {
+		upstream.Header.Set("Cypher-Peer-DER", base64.RawURLEncoding.EncodeToString(leaf))
+	}
+	res, err := g.backend.Do(upstream)
+	if err != nil {
+		return 503, []byte(`{"error":"backend unavailable"}`)
+	}
+	defer res.Body.Close()
+	reply, err := io.ReadAll(io.LimitReader(res.Body, (1<<20)+1))
+	if err != nil || len(reply) > 1<<20 || res.StatusCode < 200 || res.StatusCode >= 500 ||
+		(res.StatusCode >= 300 && res.StatusCode < 400) {
+		return 503, []byte(`{"error":"backend unavailable"}`)
+	}
+	return res.StatusCode, reply
+}

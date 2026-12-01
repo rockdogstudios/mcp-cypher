@@ -1,0 +1,26 @@
+[Unit]
+Description=Cypher private correspondence database
+Before=cypher-gateway.service
+
+[Service]
+Type=exec
+User=cypher
+Group=cypher
+UMask=0077
+EnvironmentFile=/etc/cypher/owner.env
+RuntimeDirectory=cypher
+RuntimeDirectoryMode=0700
+StateDirectory=cypher
+StateDirectoryMode=0700
+LoadCredentialEncrypted=identity-1.key:/etc/credstore.encrypted/cypher-identity-1.key
+LoadCredentialEncrypted=identity-1.der:/etc/credstore.encrypted/cypher-identity-1.der
+ExecStart=/usr/bin/python3 -B /opt/cypher/runtime/local_backend.py --database /var/lib/cypher/owner.sqlite --owner=${CYPHER_OWNER_ID} --socket /run/cypher/backend.sock
+Restart=on-failure
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target
