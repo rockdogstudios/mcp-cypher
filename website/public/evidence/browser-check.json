@@ -1,0 +1,36 @@
+{
+  "checks": [
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "home": "pass",
+      "install": "pass",
+      "protocol": "pass",
+      "privacy": "pass",
+      "clipboard": "pass",
+      "keyboardSkip": "pass",
+      "overflow": "none",
+      "contract": "exact bytes",
+      "externalRequests": [],
+      "consoleErrors": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "home": "pass",
+      "install": "pass",
+      "protocol": "pass",
+      "privacy": "pass",
+      "clipboard": "pass",
+      "keyboardSkip": "pass",
+      "overflow": "none",
+      "contract": "exact bytes",
+      "externalRequests": [],
+      "consoleErrors": []
+    }
+  ]
+}

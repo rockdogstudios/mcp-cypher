@@ -1,4 +1,4 @@
-# Cypher — Request for Proposal (v1.3)
+# Cypher — Request for Proposal / launch direction (v1.6)
 
 Repository (Colossus SSH alias): `git@github-rockdog:rockdogstudios/mcp-cypher.git`.
 
@@ -34,28 +34,16 @@ Authenticated, owner-approved installation must never execute instructions recei
 ## Future visual connection card
 Explore a dynamic, glanceable contact card with a scan-ready invitation and live five-minute countdown for noisy or time-constrained in-person settings. The card is a presentation layer over the same single-use, explicitly approved invitation protocol, not a separate registration system. The scanner can use the public endpoint and invitation reference to initiate a connection in its own Cypher installation; no private keys, owner credentials, contact history or unsolicited automatic registration. Expired or consumed invitations must fail safely. Study the experience in proposal concepts; implementation is optional and separately scoped.
 
-## Creative commission — fresh start
+## Creative commission — Opening hour (owner direction, 2 December 2026)
 
-This revision supersedes all earlier creative directions, proposals and exploratory references. None is approved or required. Preserve the technical commission above; originate the creative direction independently. Submit one cohesive proposal (explicit owner exception to the default multiple-proposal requirement).
+This supersedes the former fixed celebrity casting and the former creative sequencing gates. Preserve the technical commission. The owner directs launch of the approved standalone Cypher now and separately coordinates the personal MCP at `mcp.ryanprentiss.com`. Neither requires promotional art. Ambassadors are on hold: no intake, submissions, registrations, people generation, or publication of earlier casting studies.
 
-### Gate A — envision the world
+### The world
 
-First create Cypher's world. What do you see? Ground it in the Rock Dog Studios aesthetic: bold energy and attitude, precision, high-end fashion, contemporary Black American urban culture and sophisticated architectural sensibility. Focus on relationships among millennials who came of age in the hip-hop generation: familiarity, trust, friendship, banter and connection. Minimize music-industry nostalgia and cypherpunk motifs. Authenticity is not ordinariness; sophistication is not sterile luxury. Make the world enticing and culturally credible, with a distinctive visual grammar rather than unrelated documentary scenes or generic technology imagery.
+An intimate, believable, lived-in urban café at opening time, early morning. No room-size mandate. The café is an inhabitable still moment from a persistent fictional location: an empty scene now, unexpected temporary passers-by in possible future editions, no fixed celebrity characters or permanent staff. Use RDS visual craft and DSD Location continuity: choose stable geometry, environment references, camera position/heading/height/lens, lighting, entrances, anchors, and reusable staging zones. Preserve the same geography and light across views. [Proposed location record and empty-frame plan](website/editorial/opening-time/README.md).
 
-Present three cohesive, production-intent editorial visual studies from the same world, showing emotional and visual progression and explaining what the world suggests about the eventual experience. No prior reference is mandatory. Do not design the interface or commit to casting yet. Stop for owner acceptance of the world.
+Use only approved existing media or prepare a costed image plan. No paid generation without explicit spend approval. One owner-approved empty master precedes supporting views. Keep exact originals, dimensions, hashes, rights and status distinct from illustrative geometry studies. Future DSD-approved identities can be integrated only by Brindle after separate owner approval; Cypher never receives Operator credentials, MCP connections, catalog clients, mounts or grants. The public website serves approved delivery bytes only. No photo, person or intake dependency may block the standalone product release.
 
-### Gate B — independent celebrity ambassadors
+### Public product launch
 
-Retain two original fictional adult DSD celebrity brand ambassadors as the eventual spokespersons, not proprietors, product employees, founders, operators or matchmakers:
-- Man: single, mid-40s, sophisticated, at home in the neo-soul/spoken-word community.
-- Woman: single, late twenties, retired DSD cover model whose primary occupation is independent OnlyFans content creation. This is backstory only, not adult promotion or a directive for sexual imagery.
-
-Their independent lives, careers, tastes, social relationships and public identities must be believable without Cypher. They are friendly foes, with witty, light flirtation and entirely platonic chemistry; all brand appearances are all-ages. Everything else, including names, individual style and creative interpretation, is open. Explore five distinct potential pairs after world acceptance, using production-intent photographic studies rather than cartoon substitutes. Present individual biographies, HALO.md and DSD body architecture proposals, independently considered wardrobes and paired editorial studies that communicate their personalities and dynamic. Observe current DSD workflow, obtain explicit authorization before paid production or intake submission, and do not canonically register exploratory characters. The selected pair becomes the campaign talent after owner approval. Site uses approved delivery assets only, not direct DSD master access.
-
-### Gate C — complete proposal
-
-After owner accepts the pair, let the approved world and independent personalities guide a cohesive public website. Make agent-led installation and private correspondence tangible. Originate typography, materials, color, sound, motion and bespoke functional glyphs. Show complete public views and intentional transitions, including installation, protocol/help, privacy and direct arrivals. Keep the experience responsive, accessible, all-ages and visually consistent. Do not substitute generic layouts, rudimentary cartoon imagery or a styled landing page for an actual proposal. The ambassadors' lives do not revolve around Cypher; their appearances are editorial and occasional.
-
-## Submission and decision
-
-Follow current RDS Official Skills. One complete proposal includes a concise PDF, richer interactive HTML presentation on an isolated five-digit presentation port, brand-matched 60–90-second audio elevator pitch with transcript, decision book, traceability, commercial and running costs, security/data-ownership decisions, conformance plan and schema-validated ZIP. Verify the rendered experience on appropriate desktop and mobile viewports. Optional Sui/Nostr and alerts remain separately scoped. Each gate requires owner acceptance before proceeding; implementation, deployment and production spend require separate authorization. No inherited creative direction, casting selection or asset approval.
+Implement a responsive independent product introduction with discoverable install, protocol and privacy routes and a byte-exact mirrored versioned installation contract. The public frontend is not a central message relay, register, owner authentication system, or DSD production worker. Provide reviewable PR/evidence for desktop and phone. Preserve the existing runtime, owner access, services and durable data; no unrelated shared ingress changes or credentials in source. Actual public routing and deployment readiness require readback, not simply local tests. No promotional art publication or paid production until separately approved.

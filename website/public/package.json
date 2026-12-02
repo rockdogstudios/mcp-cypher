@@ -1,0 +1,20 @@
+{
+  "name": "cypher-contact",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun scripts/stage-contract.ts && bun --bun vite build",
+    "test": "bun test",
+    "test:browser": "bun scripts/check-browser.ts"
+  },
+  "dependencies": {
+    "ripple": "0.6.1"
+  },
+  "devDependencies": {
+    "@ripple-ts/vite-plugin": "0.6.1",
+    "sass": "1.108.2",
+    "vite": "8.3.8",
+    "playwright": "1.65.1"
+  }
+}
