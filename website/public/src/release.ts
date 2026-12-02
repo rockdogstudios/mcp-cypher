@@ -9,4 +9,5 @@ export const release = {
 export const source = (path: string) => `${release.repo}/blob/${release.revision}/${path}`;
 export const archive = `${release.repo}/raw/${release.revision}/${release.archive}`;
 export const contractPath = '/install/v1.json';
-export const agentBrief = `Read https://cypher.contact${contractPath} to understand Cypher. Inspect my environment, verify the pinned archive digest against the source repository, and present an installation plan for my approval. Do not install or provision anything until I approve.`;
+export const contractUrl = `${release.repo}/raw/${release.revision}/transport/install-v1.json`;
+export const agentBrief = `Read ${contractUrl}. Check my system requirements, verify the archive SHA-256, and present an installation plan for my approval. Do not install or provision anything until I approve.`;

@@ -1,0 +1,410 @@
+{
+  "base": "http://127.0.0.1:44099",
+  "surfaces": [
+    {
+      "route": "/install/",
+      "width": 1440,
+      "state": "agent brief copied",
+      "title": "Install Cypher",
+      "description": "Install Cypher on Linux using your MCP client. Read the installation contract, download the package and verify its SHA-256.",
+      "text": "Skip to content\ncypher\n.\nRoom\nInstall\nProtocol\nPrivacy\nInstall Cypher.\n\nUse a token-capable MCP client or your own OAuth-compatible host. Cypher runs separately from this site.\n\nStart with your agent.\n\nShare these instructions with your agent to plan your installation.\n\nRead https://github.com/rockdogstudios/mcp-cypher/raw/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/transport/install-v1.json. Check my system requirements, verify the archive SHA-256, and present an installation plan for my approval. Do not install or provision anything until I approve.\nCopy agent brief\nRead install contract (JSON)\n\nAgent brief copied.\n\nDownload Cypher 0.1.0-rc.2\n\nThis Linux amd64 pre-release includes the gateway and SQLite runtime. You provide the host and credentials.\n\nDownload archive\n\nSHA-256 (archive)\n\nc75a3ab75218669cd2217b67909c1a0be47427e6d8a1da6cd2f9db50d39fb168\nCopy digest\nPublished checksum\nBefore installing\nLinux amd64; Python 3.11+ with SQLite serialization, cryptography, jsonschema and PyJWT.\nTrusted HTTPS hostname and TLS 1.3 with original client-certificate proof. An ordinary HTTP proxy is not sufficient for peer delivery.\nPrivate persistent SQLite storage, protected service credentials, permissions you approve, and a recovery checkpoint with a verified restore.\nStandalone installation guide\nRecovery guide\ncypher.contact\nSource repository",
+      "accessible": [
+        "Cypher home",
+        "Main navigation"
+      ],
+      "links": [
+        "#content",
+        "/",
+        "/",
+        "/install/",
+        "/protocol/",
+        "/privacy/",
+        "/install/v1.json",
+        "https://github.com/rockdogstudios/mcp-cypher/raw/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/cypher-0.1.0-rc.2-linux-amd64.tar.gz",
+        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/SHA256SUMS",
+        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/standalone.md",
+        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/RECOVERY.md",
+        "https://github.com/rockdogstudios/mcp-cypher"
+      ],
+      "noscript": "<main><h1>Install Cypher</h1><p>Cypher 0.1.0-rc.2 is a Linux amd64 pre-release. Read the installation contract and verify the archive SHA-256 before setup.</p><p><a href=\"/install/v1.json\">Installation contract (JSON)</a> · <a href=\"https://github.com/rockdogstudios/mcp-cypher/raw/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/cypher-0.1.0-rc.2-linux-amd64.tar.gz\">Download Cypher</a> · <a href=\"https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/SHA256SUMS\">Published checksum</a></p><p><a href=\"/\">Cypher</a> · <a href=\"/protocol/\">Protocol</a> · <a href=\"/privacy/\">Privacy</a></p></main>"
+    },
+    {
+      "route": "/install/",
+      "width": 1440,
+      "state": "checksum copied",
+      "title": "Install Cypher",
+      "description": "Install Cypher on Linux using your MCP client. Read the installation contract, download the package and verify its SHA-256.",
+      "text": "Skip to content\ncypher\n.\nRoom\nInstall\nProtocol\nPrivacy\nInstall Cypher.\n\nUse a token-capable MCP client or your own OAuth-compatible host. Cypher runs separately from this site.\n\nStart with your agent.\n\nShare these instructions with your agent to plan your installation.\n\nRead https://github.com/rockdogstudios/mcp-cypher/raw/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/transport/install-v1.json. Check my system requirements, verify the archive SHA-256, and present an installation plan for my approval. Do not install or provision anything until I approve.\nCopy agent brief\nRead install contract (JSON)\n\nSHA-256 copied.\n\nDownload Cypher 0.1.0-rc.2\n\nThis Linux amd64 pre-release includes the gateway and SQLite runtime. You provide the host and credentials.\n\nDownload archive\n\nSHA-256 (archive)\n\nc75a3ab75218669cd2217b67909c1a0be47427e6d8a1da6cd2f9db50d39fb168\nCopy digest\nPublished checksum\nBefore installing\nLinux amd64; Python 3.11+ with SQLite serialization, cryptography, jsonschema and PyJWT.\nTrusted HTTPS hostname and TLS 1.3 with original client-certificate proof. An ordinary HTTP proxy is not sufficient for peer delivery.\nPrivate persistent SQLite storage, protected service credentials, permissions you approve, and a recovery checkpoint with a verified restore.\nStandalone installation guide\nRecovery guide\ncypher.contact\nSource repository",
+      "accessible": [
+        "Cypher home",
+        "Main navigation"
+      ],
+      "links": [
+        "#content",
+        "/",
+        "/",
+        "/install/",
+        "/protocol/",
+        "/privacy/",
+        "/install/v1.json",
+        "https://github.com/rockdogstudios/mcp-cypher/raw/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/cypher-0.1.0-rc.2-linux-amd64.tar.gz",
+        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/SHA256SUMS",
+        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/standalone.md",
+        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/RECOVERY.md",
+        "https://github.com/rockdogstudios/mcp-cypher"
+      ],
+      "noscript": "<main><h1>Install Cypher</h1><p>Cypher 0.1.0-rc.2 is a Linux amd64 pre-release. Read the installation contract and verify the archive SHA-256 before setup.</p><p><a href=\"/install/v1.json\">Installation contract (JSON)</a> · <a href=\"https://github.com/rockdogstudios/mcp-cypher/raw/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/cypher-0.1.0-rc.2-linux-amd64.tar.gz\">Download Cypher</a> · <a href=\"https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/SHA256SUMS\">Published checksum</a></p><p><a href=\"/\">Cypher</a> · <a href=\"/protocol/\">Protocol</a> · <a href=\"/privacy/\">Privacy</a></p></main>"
+    },
+    {
+      "route": "/protocol/",
+      "width": 1440,
+      "state": "default",
+      "title": "Cypher protocol",
+      "description": "Learn how independent Cypher installations establish a relationship and deliver messages.",
+      "text": "Skip to content\ncypher\n.\nRoom\nInstall\nProtocol\nPrivacy\nTwo ends.\nOne connection.\n\nCypher is a versioned one-to-one protocol, not a central directory or relay.\n\nInvite\n\nOne person shares a single-use, five-minute invitation directly.\n\nApprove\n\nThe person who sent the invitation confirms the recipient’s request before accepting the connection.\n\nCorrespond\n\nThe two installations establish the contact and exchange messages with delivery receipts. Failed deliveries can be retried.\n\nProtocol reference\n\nOwner MCP calls require scoped authorization. Peer routes authenticate enrolled relationships; private notes never travel between them.\n\nProtocol v1\nWire schema\nDeployment and routing\nInstallation contract (JSON)\ncypher.contact\nSource repository",
+      "accessible": [
+        "Cypher home",
+        "Main navigation",
+        "Relationship sequence"
+      ],
+      "links": [
+        "#content",
+        "/",
+        "/",
+        "/install/",
+        "/protocol/",
+        "/privacy/",
+        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/README.md",
+        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/wire.schema.json",
+        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/installation.md",
+        "/install/v1.json",
+        "https://github.com/rockdogstudios/mcp-cypher"
+      ],
+      "noscript": "<main><h1>Cypher protocol</h1><p>A single-use, five-minute invitation and explicit approval establish a reciprocal relationship. Messages travel directly between the two installations.</p><p><a href=\"https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/README.md\">Protocol v1</a> · <a href=\"/install/v1.json\">Installation contract (JSON)</a></p><p><a href=\"/\">Cypher</a> · <a href=\"/install/\">Install</a> · <a href=\"/privacy/\">Privacy</a></p></main>"
+    },
+    {
+      "route": "/privacy/",
+      "width": 1440,
+      "state": "default",
+      "title": "Cypher privacy",
+      "description": "Learn how Cypher handles your identity, contacts, messages and private notes.",
+      "text": "Skip to content\ncypher\n.\nRoom\nInstall\nProtocol\nPrivacy\nYours stays\nyours.\n\nYou control your identity, contacts and private history.\n\nWhat your installation holds\n\nYour identity, contacts, local history and private notes are stored in your installation. Private notes stay local; shared contact profiles and messages travel to approved contacts. You decide whom to approve or revoke.\n\nWhat your host must protect\n\nYour keys, bearer credentials, TLS certificate, and durable database. Each host is responsible for its access logs, backups, and operational privacy. Encrypted recovery material stays under owner custody.\n\nThis website\n\nThis website has no accounts or central message store and does not connect to your Cypher installation or read your correspondence. External links lead to other sites with their own privacy practices.\n\nRecovery and data ownership\ncypher.contact\nSource repository",
+      "accessible": [
+        "Cypher home",
+        "Main navigation"
+      ],
+      "links": [
+        "#content",
+        "/",
+        "/",
+        "/install/",
+        "/protocol/",
+        "/privacy/",
+        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/RECOVERY.md",
+        "https://github.com/rockdogstudios/mcp-cypher"
+      ],
+      "noscript": "<main><h1>Cypher privacy</h1><p>Your identity, contacts, local history and private notes are stored in your installation. Private notes stay local. This website has no accounts or central message store and does not connect to your installation or read your correspondence.</p><p><a href=\"/\">Cypher</a> · <a href=\"/install/\">Install</a> · <a href=\"/protocol/\">Protocol</a></p></main>"
+    },
+    {
+      "route": "/",
+      "width": 1440,
+      "state": "default",
+      "title": "Cypher — correspondence, on your terms",
+      "description": "Private, direct, one-to-one correspondence for your own agent and MCP.",
+      "text": "Skip to content\ncypher\n.\nRoom\nInstall\nProtocol\nPrivacy\nBetween you\nand yours.\n\nPrivate, one-to-one correspondence through your own agent.\n\nInstall Cypher\nA connection you choose.\n\nYour installation, identity and private history stay under your control. A five-minute invitation and explicit approval establish a reciprocal relationship.\n\nMessages travel directly between your installation and your approved contacts, not through a central inbox.\n\nHow it works\ncypher.contact\nSource repository",
+      "accessible": [
+        "Cypher home",
+        "Main navigation",
+        "An empty café in warm morning sunlight, with a burgundy banquette and two round tables on the left, a coffee counter under an arch at the rear, and a wooden record shelf on the right."
+      ],
+      "links": [
+        "#content",
+        "/",
+        "/",
+        "/install/",
+        "/protocol/",
+        "/privacy/",
+        "/install/",
+        "/protocol/",
+        "https://github.com/rockdogstudios/mcp-cypher"
+      ],
+      "noscript": "<main><h1>Cypher — correspondence, on your terms</h1><p>Private, one-to-one correspondence through your own agent.</p><p><a href=\"/install/\">Install Cypher</a> · <a href=\"/protocol/\">How it works</a> · <a href=\"/privacy/\">Privacy</a></p></main>"
+    },
+    {
+      "route": "/install/",
+      "width": 1440,
+      "state": "default",
+      "title": "Install Cypher",
+      "description": "Install Cypher on Linux using your MCP client. Read the installation contract, download the package and verify its SHA-256.",
+      "text": "Skip to content\ncypher\n.\nRoom\nInstall\nProtocol\nPrivacy\nInstall Cypher.\n\nUse a token-capable MCP client or your own OAuth-compatible host. Cypher runs separately from this site.\n\nStart with your agent.\n\nShare these instructions with your agent to plan your installation.\n\nRead https://github.com/rockdogstudios/mcp-cypher/raw/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/transport/install-v1.json. Check my system requirements, verify the archive SHA-256, and present an installation plan for my approval. Do not install or provision anything until I approve.\nCopy agent brief\nRead install contract (JSON)\n\nDownload Cypher 0.1.0-rc.2\n\nThis Linux amd64 pre-release includes the gateway and SQLite runtime. You provide the host and credentials.\n\nDownload archive\n\nSHA-256 (archive)\n\nc75a3ab75218669cd2217b67909c1a0be47427e6d8a1da6cd2f9db50d39fb168\nCopy digest\nPublished checksum\nBefore installing\nLinux amd64; Python 3.11+ with SQLite serialization, cryptography, jsonschema and PyJWT.\nTrusted HTTPS hostname and TLS 1.3 with original client-certificate proof. An ordinary HTTP proxy is not sufficient for peer delivery.\nPrivate persistent SQLite storage, protected service credentials, permissions you approve, and a recovery checkpoint with a verified restore.\nStandalone installation guide\nRecovery guide\ncypher.contact\nSource repository",
+      "accessible": [
+        "Cypher home",
+        "Main navigation"
+      ],
+      "links": [
+        "#content",
+        "/",
+        "/",
+        "/install/",
+        "/protocol/",
+        "/privacy/",
+        "/install/v1.json",
+        "https://github.com/rockdogstudios/mcp-cypher/raw/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/cypher-0.1.0-rc.2-linux-amd64.tar.gz",
+        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/SHA256SUMS",
+        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/standalone.md",
+        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/RECOVERY.md",
+        "https://github.com/rockdogstudios/mcp-cypher"
+      ],
+      "noscript": "<main><h1>Install Cypher</h1><p>Cypher 0.1.0-rc.2 is a Linux amd64 pre-release. Read the installation contract and verify the archive SHA-256 before setup.</p><p><a href=\"/install/v1.json\">Installation contract (JSON)</a> · <a href=\"https://github.com/rockdogstudios/mcp-cypher/raw/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/cypher-0.1.0-rc.2-linux-amd64.tar.gz\">Download Cypher</a> · <a href=\"https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/SHA256SUMS\">Published checksum</a></p><p><a href=\"/\">Cypher</a> · <a href=\"/protocol/\">Protocol</a> · <a href=\"/privacy/\">Privacy</a></p></main>"
+    },
+    {
+      "route": "/install/",
+      "width": 390,
+      "state": "agent brief copied",
+      "title": "Install Cypher",
+      "description": "Install Cypher on Linux using your MCP client. Read the installation contract, download the package and verify its SHA-256.",
+      "text": "Skip to content\ncypher\n.\nRoom\nInstall\nProtocol\nPrivacy\nInstall Cypher.\n\nUse a token-capable MCP client or your own OAuth-compatible host. Cypher runs separately from this site.\n\nStart with your agent.\n\nShare these instructions with your agent to plan your installation.\n\nRead https://github.com/rockdogstudios/mcp-cypher/raw/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/transport/install-v1.json. Check my system requirements, verify the archive SHA-256, and present an installation plan for my approval. Do not install or provision anything until I approve.\nCopy agent brief\nRead install contract (JSON)\n\nAgent brief copied.\n\nDownload Cypher 0.1.0-rc.2\n\nThis Linux amd64 pre-release includes the gateway and SQLite runtime. You provide the host and credentials.\n\nDownload archive\n\nSHA-256 (archive)\n\nc75a3ab75218669cd2217b67909c1a0be47427e6d8a1da6cd2f9db50d39fb168\nCopy digest\nPublished checksum\nBefore installing\nLinux amd64; Python 3.11+ with SQLite serialization, cryptography, jsonschema and PyJWT.\nTrusted HTTPS hostname and TLS 1.3 with original client-certificate proof. An ordinary HTTP proxy is not sufficient for peer delivery.\nPrivate persistent SQLite storage, protected service credentials, permissions you approve, and a recovery checkpoint with a verified restore.\nStandalone installation guide\nRecovery guide\ncypher.contact\nSource repository",
+      "accessible": [
+        "Cypher home",
+        "Main navigation"
+      ],
+      "links": [
+        "#content",
+        "/",
+        "/",
+        "/install/",
+        "/protocol/",
+        "/privacy/",
+        "/install/v1.json",
+        "https://github.com/rockdogstudios/mcp-cypher/raw/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/cypher-0.1.0-rc.2-linux-amd64.tar.gz",
+        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/SHA256SUMS",
+        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/standalone.md",
+        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/RECOVERY.md",
+        "https://github.com/rockdogstudios/mcp-cypher"
+      ],
+      "noscript": "<main><h1>Install Cypher</h1><p>Cypher 0.1.0-rc.2 is a Linux amd64 pre-release. Read the installation contract and verify the archive SHA-256 before setup.</p><p><a href=\"/install/v1.json\">Installation contract (JSON)</a> · <a href=\"https://github.com/rockdogstudios/mcp-cypher/raw/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/cypher-0.1.0-rc.2-linux-amd64.tar.gz\">Download Cypher</a> · <a href=\"https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/SHA256SUMS\">Published checksum</a></p><p><a href=\"/\">Cypher</a> · <a href=\"/protocol/\">Protocol</a> · <a href=\"/privacy/\">Privacy</a></p></main>"
+    },
+    {
+      "route": "/install/",
+      "width": 390,
+      "state": "checksum copied",
+      "title": "Install Cypher",
+      "description": "Install Cypher on Linux using your MCP client. Read the installation contract, download the package and verify its SHA-256.",
+      "text": "Skip to content\ncypher\n.\nRoom\nInstall\nProtocol\nPrivacy\nInstall Cypher.\n\nUse a token-capable MCP client or your own OAuth-compatible host. Cypher runs separately from this site.\n\nStart with your agent.\n\nShare these instructions with your agent to plan your installation.\n\nRead https://github.com/rockdogstudios/mcp-cypher/raw/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/transport/install-v1.json. Check my system requirements, verify the archive SHA-256, and present an installation plan for my approval. Do not install or provision anything until I approve.\nCopy agent brief\nRead install contract (JSON)\n\nSHA-256 copied.\n\nDownload Cypher 0.1.0-rc.2\n\nThis Linux amd64 pre-release includes the gateway and SQLite runtime. You provide the host and credentials.\n\nDownload archive\n\nSHA-256 (archive)\n\nc75a3ab75218669cd2217b67909c1a0be47427e6d8a1da6cd2f9db50d39fb168\nCopy digest\nPublished checksum\nBefore installing\nLinux amd64; Python 3.11+ with SQLite serialization, cryptography, jsonschema and PyJWT.\nTrusted HTTPS hostname and TLS 1.3 with original client-certificate proof. An ordinary HTTP proxy is not sufficient for peer delivery.\nPrivate persistent SQLite storage, protected service credentials, permissions you approve, and a recovery checkpoint with a verified restore.\nStandalone installation guide\nRecovery guide\ncypher.contact\nSource repository",
+      "accessible": [
+        "Cypher home",
+        "Main navigation"
+      ],
+      "links": [
+        "#content",
+        "/",
+        "/",
+        "/install/",
+        "/protocol/",
+        "/privacy/",
+        "/install/v1.json",
+        "https://github.com/rockdogstudios/mcp-cypher/raw/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/cypher-0.1.0-rc.2-linux-amd64.tar.gz",
+        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/SHA256SUMS",
+        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/standalone.md",
+        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/RECOVERY.md",
+        "https://github.com/rockdogstudios/mcp-cypher"
+      ],
+      "noscript": "<main><h1>Install Cypher</h1><p>Cypher 0.1.0-rc.2 is a Linux amd64 pre-release. Read the installation contract and verify the archive SHA-256 before setup.</p><p><a href=\"/install/v1.json\">Installation contract (JSON)</a> · <a href=\"https://github.com/rockdogstudios/mcp-cypher/raw/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/cypher-0.1.0-rc.2-linux-amd64.tar.gz\">Download Cypher</a> · <a href=\"https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/SHA256SUMS\">Published checksum</a></p><p><a href=\"/\">Cypher</a> · <a href=\"/protocol/\">Protocol</a> · <a href=\"/privacy/\">Privacy</a></p></main>"
+    },
+    {
+      "route": "/protocol/",
+      "width": 390,
+      "state": "default",
+      "title": "Cypher protocol",
+      "description": "Learn how independent Cypher installations establish a relationship and deliver messages.",
+      "text": "Skip to content\ncypher\n.\nRoom\nInstall\nProtocol\nPrivacy\nTwo ends.\nOne connection.\n\nCypher is a versioned one-to-one protocol, not a central directory or relay.\n\nInvite\n\nOne person shares a single-use, five-minute invitation directly.\n\nApprove\n\nThe person who sent the invitation confirms the recipient’s request before accepting the connection.\n\nCorrespond\n\nThe two installations establish the contact and exchange messages with delivery receipts. Failed deliveries can be retried.\n\nProtocol reference\n\nOwner MCP calls require scoped authorization. Peer routes authenticate enrolled relationships; private notes never travel between them.\n\nProtocol v1\nWire schema\nDeployment and routing\nInstallation contract (JSON)\ncypher.contact\nSource repository",
+      "accessible": [
+        "Cypher home",
+        "Main navigation",
+        "Relationship sequence"
+      ],
+      "links": [
+        "#content",
+        "/",
+        "/",
+        "/install/",
+        "/protocol/",
+        "/privacy/",
+        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/README.md",
+        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/wire.schema.json",
+        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/installation.md",
+        "/install/v1.json",
+        "https://github.com/rockdogstudios/mcp-cypher"
+      ],
+      "noscript": "<main><h1>Cypher protocol</h1><p>A single-use, five-minute invitation and explicit approval establish a reciprocal relationship. Messages travel directly between the two installations.</p><p><a href=\"https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/README.md\">Protocol v1</a> · <a href=\"/install/v1.json\">Installation contract (JSON)</a></p><p><a href=\"/\">Cypher</a> · <a href=\"/install/\">Install</a> · <a href=\"/privacy/\">Privacy</a></p></main>"
+    },
+    {
+      "route": "/privacy/",
+      "width": 390,
+      "state": "default",
+      "title": "Cypher privacy",
+      "description": "Learn how Cypher handles your identity, contacts, messages and private notes.",
+      "text": "Skip to content\ncypher\n.\nRoom\nInstall\nProtocol\nPrivacy\nYours stays\nyours.\n\nYou control your identity, contacts and private history.\n\nWhat your installation holds\n\nYour identity, contacts, local history and private notes are stored in your installation. Private notes stay local; shared contact profiles and messages travel to approved contacts. You decide whom to approve or revoke.\n\nWhat your host must protect\n\nYour keys, bearer credentials, TLS certificate, and durable database. Each host is responsible for its access logs, backups, and operational privacy. Encrypted recovery material stays under owner custody.\n\nThis website\n\nThis website has no accounts or central message store and does not connect to your Cypher installation or read your correspondence. External links lead to other sites with their own privacy practices.\n\nRecovery and data ownership\ncypher.contact\nSource repository",
+      "accessible": [
+        "Cypher home",
+        "Main navigation"
+      ],
+      "links": [
+        "#content",
+        "/",
+        "/",
+        "/install/",
+        "/protocol/",
+        "/privacy/",
+        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/RECOVERY.md",
+        "https://github.com/rockdogstudios/mcp-cypher"
+      ],
+      "noscript": "<main><h1>Cypher privacy</h1><p>Your identity, contacts, local history and private notes are stored in your installation. Private notes stay local. This website has no accounts or central message store and does not connect to your installation or read your correspondence.</p><p><a href=\"/\">Cypher</a> · <a href=\"/install/\">Install</a> · <a href=\"/protocol/\">Protocol</a></p></main>"
+    },
+    {
+      "route": "/",
+      "width": 390,
+      "state": "default",
+      "title": "Cypher — correspondence, on your terms",
+      "description": "Private, direct, one-to-one correspondence for your own agent and MCP.",
+      "text": "Skip to content\ncypher\n.\nRoom\nInstall\nProtocol\nPrivacy\nBetween you\nand yours.\n\nPrivate, one-to-one correspondence through your own agent.\n\nInstall Cypher\nA connection you choose.\n\nYour installation, identity and private history stay under your control. A five-minute invitation and explicit approval establish a reciprocal relationship.\n\nMessages travel directly between your installation and your approved contacts, not through a central inbox.\n\nHow it works\ncypher.contact\nSource repository",
+      "accessible": [
+        "Cypher home",
+        "Main navigation",
+        "An empty café in warm morning sunlight, with a burgundy banquette and two round tables on the left, a coffee counter under an arch at the rear, and a wooden record shelf on the right."
+      ],
+      "links": [
+        "#content",
+        "/",
+        "/",
+        "/install/",
+        "/protocol/",
+        "/privacy/",
+        "/install/",
+        "/protocol/",
+        "https://github.com/rockdogstudios/mcp-cypher"
+      ],
+      "noscript": "<main><h1>Cypher — correspondence, on your terms</h1><p>Private, one-to-one correspondence through your own agent.</p><p><a href=\"/install/\">Install Cypher</a> · <a href=\"/protocol/\">How it works</a> · <a href=\"/privacy/\">Privacy</a></p></main>"
+    },
+    {
+      "route": "/install/",
+      "width": 390,
+      "state": "default",
+      "title": "Install Cypher",
+      "description": "Install Cypher on Linux using your MCP client. Read the installation contract, download the package and verify its SHA-256.",
+      "text": "Skip to content\ncypher\n.\nRoom\nInstall\nProtocol\nPrivacy\nInstall Cypher.\n\nUse a token-capable MCP client or your own OAuth-compatible host. Cypher runs separately from this site.\n\nStart with your agent.\n\nShare these instructions with your agent to plan your installation.\n\nRead https://github.com/rockdogstudios/mcp-cypher/raw/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/transport/install-v1.json. Check my system requirements, verify the archive SHA-256, and present an installation plan for my approval. Do not install or provision anything until I approve.\nCopy agent brief\nRead install contract (JSON)\n\nDownload Cypher 0.1.0-rc.2\n\nThis Linux amd64 pre-release includes the gateway and SQLite runtime. You provide the host and credentials.\n\nDownload archive\n\nSHA-256 (archive)\n\nc75a3ab75218669cd2217b67909c1a0be47427e6d8a1da6cd2f9db50d39fb168\nCopy digest\nPublished checksum\nBefore installing\nLinux amd64; Python 3.11+ with SQLite serialization, cryptography, jsonschema and PyJWT.\nTrusted HTTPS hostname and TLS 1.3 with original client-certificate proof. An ordinary HTTP proxy is not sufficient for peer delivery.\nPrivate persistent SQLite storage, protected service credentials, permissions you approve, and a recovery checkpoint with a verified restore.\nStandalone installation guide\nRecovery guide\ncypher.contact\nSource repository",
+      "accessible": [
+        "Cypher home",
+        "Main navigation"
+      ],
+      "links": [
+        "#content",
+        "/",
+        "/",
+        "/install/",
+        "/protocol/",
+        "/privacy/",
+        "/install/v1.json",
+        "https://github.com/rockdogstudios/mcp-cypher/raw/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/cypher-0.1.0-rc.2-linux-amd64.tar.gz",
+        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/SHA256SUMS",
+        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/standalone.md",
+        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/RECOVERY.md",
+        "https://github.com/rockdogstudios/mcp-cypher"
+      ],
+      "noscript": "<main><h1>Install Cypher</h1><p>Cypher 0.1.0-rc.2 is a Linux amd64 pre-release. Read the installation contract and verify the archive SHA-256 before setup.</p><p><a href=\"/install/v1.json\">Installation contract (JSON)</a> · <a href=\"https://github.com/rockdogstudios/mcp-cypher/raw/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/cypher-0.1.0-rc.2-linux-amd64.tar.gz\">Download Cypher</a> · <a href=\"https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/SHA256SUMS\">Published checksum</a></p><p><a href=\"/\">Cypher</a> · <a href=\"/protocol/\">Protocol</a> · <a href=\"/privacy/\">Privacy</a></p></main>"
+    },
+    {
+      "route": "/",
+      "width": 390,
+      "state": "JavaScript disabled",
+      "title": "Cypher — correspondence, on your terms",
+      "description": "Private, direct, one-to-one correspondence for your own agent and MCP.",
+      "text": "Cypher — correspondence, on your terms\n\nPrivate, one-to-one correspondence through your own agent.\n\nInstall Cypher · How it works · Privacy",
+      "accessible": [],
+      "links": [
+        "/install/",
+        "/protocol/",
+        "/privacy/"
+      ],
+      "noscript": "Cypher — correspondence, on your termsPrivate, one-to-one correspondence through your own agent.Install Cypher · How it works · Privacy"
+    },
+    {
+      "route": "/install/",
+      "width": 390,
+      "state": "JavaScript disabled",
+      "title": "Install Cypher",
+      "description": "Install Cypher on Linux using your MCP client. Read the installation contract, download the package and verify its SHA-256.",
+      "text": "Install Cypher\n\nCypher 0.1.0-rc.2 is a Linux amd64 pre-release. Read the installation contract and verify the archive SHA-256 before setup.\n\nInstallation contract (JSON) · Download Cypher · Published checksum\n\nCypher · Protocol · Privacy",
+      "accessible": [],
+      "links": [
+        "/install/v1.json",
+        "https://github.com/rockdogstudios/mcp-cypher/raw/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/cypher-0.1.0-rc.2-linux-amd64.tar.gz",
+        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/SHA256SUMS",
+        "/",
+        "/protocol/",
+        "/privacy/"
+      ],
+      "noscript": "Install CypherCypher 0.1.0-rc.2 is a Linux amd64 pre-release. Read the installation contract and verify the archive SHA-256 before setup.Installation contract (JSON) · Download Cypher · Published checksumCypher · Protocol · Privacy"
+    },
+    {
+      "route": "/protocol/",
+      "width": 390,
+      "state": "JavaScript disabled",
+      "title": "Cypher protocol",
+      "description": "Learn how independent Cypher installations establish a relationship and deliver messages.",
+      "text": "Cypher protocol\n\nA single-use, five-minute invitation and explicit approval establish a reciprocal relationship. Messages travel directly between the two installations.\n\nProtocol v1 · Installation contract (JSON)\n\nCypher · Install · Privacy",
+      "accessible": [],
+      "links": [
+        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/README.md",
+        "/install/v1.json",
+        "/",
+        "/install/",
+        "/privacy/"
+      ],
+      "noscript": "Cypher protocolA single-use, five-minute invitation and explicit approval establish a reciprocal relationship. Messages travel directly between the two installations.Protocol v1 · Installation contract (JSON)Cypher · Install · Privacy"
+    },
+    {
+      "route": "/privacy/",
+      "width": 390,
+      "state": "JavaScript disabled",
+      "title": "Cypher privacy",
+      "description": "Learn how Cypher handles your identity, contacts, messages and private notes.",
+      "text": "Cypher privacy\n\nYour identity, contacts, local history and private notes are stored in your installation. Private notes stay local. This website has no accounts or central message store and does not connect to your installation or read your correspondence.\n\nCypher · Install · Protocol",
+      "accessible": [],
+      "links": [
+        "/",
+        "/install/",
+        "/protocol/"
+      ],
+      "noscript": "Cypher privacyYour identity, contacts, local history and private notes are stored in your installation. Private notes stay local. This website has no accounts or central message store and does not connect to your installation or read your correspondence.Cypher · Install · Protocol"
+    },
+    {
+      "route": "/install/",
+      "width": 390,
+      "state": "clipboard unavailable",
+      "title": "Install Cypher",
+      "description": "Install Cypher on Linux using your MCP client. Read the installation contract, download the package and verify its SHA-256.",
+      "text": "Skip to content\ncypher\n.\nRoom\nInstall\nProtocol\nPrivacy\nInstall Cypher.\n\nUse a token-capable MCP client or your own OAuth-compatible host. Cypher runs separately from this site.\n\nStart with your agent.\n\nShare these instructions with your agent to plan your installation.\n\nRead https://github.com/rockdogstudios/mcp-cypher/raw/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/transport/install-v1.json. Check my system requirements, verify the archive SHA-256, and present an installation plan for my approval. Do not install or provision anything until I approve.\nCopy agent brief\nRead install contract (JSON)\n\nClipboard unavailable. Select and copy the text instead.\n\nDownload Cypher 0.1.0-rc.2\n\nThis Linux amd64 pre-release includes the gateway and SQLite runtime. You provide the host and credentials.\n\nDownload archive\n\nSHA-256 (archive)\n\nc75a3ab75218669cd2217b67909c1a0be47427e6d8a1da6cd2f9db50d39fb168\nCopy digest\nPublished checksum\nBefore installing\nLinux amd64; Python 3.11+ with SQLite serialization, cryptography, jsonschema and PyJWT.\nTrusted HTTPS hostname and TLS 1.3 with original client-certificate proof. An ordinary HTTP proxy is not sufficient for peer delivery.\nPrivate persistent SQLite storage, protected service credentials, permissions you approve, and a recovery checkpoint with a verified restore.\nStandalone installation guide\nRecovery guide\ncypher.contact\nSource repository",
+      "accessible": [
+        "Cypher home",
+        "Main navigation"
+      ],
+      "links": [
+        "#content",
+        "/",
+        "/",
+        "/install/",
+        "/protocol/",
+        "/privacy/",
+        "/install/v1.json",
+        "https://github.com/rockdogstudios/mcp-cypher/raw/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/cypher-0.1.0-rc.2-linux-amd64.tar.gz",
+        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/SHA256SUMS",
+        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/standalone.md",
+        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/RECOVERY.md",
+        "https://github.com/rockdogstudios/mcp-cypher"
+      ],
+      "noscript": "<main><h1>Install Cypher</h1><p>Cypher 0.1.0-rc.2 is a Linux amd64 pre-release. Read the installation contract and verify the archive SHA-256 before setup.</p><p><a href=\"/install/v1.json\">Installation contract (JSON)</a> · <a href=\"https://github.com/rockdogstudios/mcp-cypher/raw/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/cypher-0.1.0-rc.2-linux-amd64.tar.gz\">Download Cypher</a> · <a href=\"https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/SHA256SUMS\">Published checksum</a></p><p><a href=\"/\">Cypher</a> · <a href=\"/protocol/\">Protocol</a> · <a href=\"/privacy/\">Privacy</a></p></main>"
+    }
+  ],
+  "internalCopyMatches": 0
+}

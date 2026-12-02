@@ -24,6 +24,8 @@ The review build awaits explicit owner art-direction acceptance before any publi
 
 ## Evidence
 
+- [Public copy audit](COPY-AUDIT.md) · [Rendered copy inventory](evidence/public-copy-check.json)
+
 - [Desktop opening](evidence/home-1440.png) · [Phone opening](evidence/home-390.png)
 - [Desktop first viewport](evidence/opening-viewport-1440.png) · [Phone first viewport](evidence/opening-viewport-390.png)
 - [Desktop direct installation](evidence/install-1440.png) · [Phone direct installation](evidence/install-390.png)

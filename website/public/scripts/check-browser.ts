@@ -2,27 +2,38 @@ import { chromium } from 'playwright';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { strict as assert } from 'node:assert';
-import { release, archive, contractPath } from '../src/release';
+import { release, archive, contractPath, agentBrief } from '../src/release';
 import { recordRoom } from '../src/media';
 import { createHash } from 'node:crypto';
 
 const root = resolve(import.meta.dirname, '../dist');
-const evidence = resolve(import.meta.dirname, '../evidence');
+const evidence = process.env.CYPHER_BROWSER_EVIDENCE ? resolve(process.env.CYPHER_BROWSER_EVIDENCE) : resolve(import.meta.dirname, '../evidence');
 await mkdir(evidence, { recursive: true });
 const knownPages = new Set(['/', '/install/', '/protocol/', '/privacy/']);
 const delivery = JSON.parse(await readFile(resolve(import.meta.dirname,'../../editorial/opening-time/delivery.json'),'utf8'));
 const mediaPaths = new Set<string>(delivery.derivatives.map((asset:{url:string})=>asset.url));
-const server = Bun.serve({hostname:'127.0.0.1',port:0,fetch(req){
+const reviewBase = process.env.CYPHER_BROWSER_BASE;
+if (reviewBase && !/^http:\/\/127\.0\.0\.1:\d+$/.test(reviewBase)) throw new Error('Browser review must be an explicit loopback URL');
+const server = reviewBase ? undefined : Bun.serve({hostname:'127.0.0.1',port:0,fetch(req){
   const path = new URL(req.url).pathname;
   if (knownPages.has(path)) return new Response(Bun.file(`${root}${path}index.html`));
   if (path === contractPath || mediaPaths.has(path) || /^\/assets\/[\w.-]+\.(css|js)$/.test(path)) return new Response(Bun.file(`${root}${path}`));
   return new Response('Not found', {status:404});
 }});
-const base = `http://127.0.0.1:${server.port}`;
+const base = reviewBase || `http://127.0.0.1:${server!.port}`;
 let browser;
 try {
   browser = await chromium.launch({headless:true, executablePath:process.env.CYPHER_BROWSER_EXECUTABLE || undefined});
   const checks = [];
+  const publicCopy = [];
+  const forbidden = /\b(?:brindle|dsd operator|placeholder|lorem ipsum|owner-approved installation|verified standalone linux candidate|pre-release candidate|review verification evidence|staging only|internal project|editorial review)\b|\/REVIEW\.md/i;
+  const routes = [['/','Between you and yours.'],['/install/','Install Cypher.'],['/protocol/','Two ends. One connection.'],['/privacy/','Yours stays yours.']];
+  async function auditRoute(page: any, route: string, width: number, state: string) {
+    const copy = await page.evaluate(()=>({title:document.title,description:document.querySelector('meta[name=description]')?.getAttribute('content')||'',text:document.body.innerText,accessible:Array.from(document.querySelectorAll('[aria-label],img[alt]'),el=>el.getAttribute('aria-label')||el.getAttribute('alt')||''),links:Array.from(document.querySelectorAll('a[href]'),el=>el.getAttribute('href')||''),noscript:document.querySelector('noscript')?.textContent||''}));
+    assert(!forbidden.test(JSON.stringify(copy)),`Internal copy at ${route} ${state}`);
+    assert(copy.title && copy.description && copy.text.trim(),`Missing public copy ${route} ${state}`);
+    publicCopy.push({route,width,state,...copy});
+  }
   for (const viewport of [{width:1440,height:900},{width:390,height:844}]) {
     const context = await browser.newContext({viewport,deviceScaleFactor:2,reducedMotion:'reduce',permissions:['clipboard-read','clipboard-write']});
     const page = await context.newPage();
@@ -66,10 +77,16 @@ try {
     assert.equal(await page.locator('code.digest').textContent(),release.digest);
     await page.getByRole('button',{name:'Copy agent brief'}).click();
     await page.getByRole('status').getByText('Agent brief copied.').waitFor();
-    assert.match(await page.evaluate(()=>navigator.clipboard.readText()),/installation plan for my approval/);
+    assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),agentBrief);
+    await auditRoute(page,'/install/',viewport.width,'agent brief copied');
+    await page.getByRole('button',{name:'Copy digest'}).click();
+    await page.getByRole('status').getByText('SHA-256 copied.').waitFor();
+    assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),release.digest);
+    await auditRoute(page,'/install/',viewport.width,'checksum copied');
     for (const [route, heading] of [['/protocol/','Two ends. One connection.'],['/privacy/','Yours stays yours.'],['/','Between you and yours.'],['/install/','Install Cypher.']]) {
       await page.goto(base+route);
       await page.getByRole('heading',{name:heading}).waitFor();
+      await auditRoute(page,route,viewport.width,'default');
       assert.equal(await page.locator('nav [aria-current=page]').count(),1);
       if (route==='/protocol/'||route==='/privacy/') await page.screenshot({path:`${evidence}/${route.slice(1,-1)}-${viewport.width}.png`,fullPage:true,scale:'css'});
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${viewport.width} overflow at ${route}`);
@@ -88,6 +105,23 @@ try {
     assert(await narrow.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`320px overflow at ${route}`);
   }
   await narrow.close();
+  // Verify no-JavaScript fallback text actually renders, not just its source markup.
+  const fallback=await browser.newContext({viewport:{width:390,height:844},javaScriptEnabled:false});
+  const fallbackPage=await fallback.newPage();
+  for(const [route] of routes){
+    const response=await fallbackPage.goto(base+route);assert.equal(response?.status(),200);
+    await fallbackPage.locator('noscript main').waitFor({state:'visible'});
+    await auditRoute(fallbackPage,route,390,'JavaScript disabled');
+  }
+  await fallback.close();
+  // Exercise the existing human-readable clipboard denial message without any actual clipboard read.
+  const denied=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
+  await denied.addInitScript(()=>{Object.defineProperty(navigator,'clipboard',{value:{writeText:()=>Promise.reject(new Error('unavailable'))}})});
+  const deniedPage=await denied.newPage();await deniedPage.goto(base+'/install/');
+  await deniedPage.getByRole('button',{name:'Copy agent brief'}).click();
+  await deniedPage.getByRole('status').getByText('Clipboard unavailable. Select and copy the text instead.').waitFor();
+  await auditRoute(deniedPage,'/install/',390,'clipboard unavailable');await denied.close();
+  await writeFile(`${evidence}/public-copy-check.json`,JSON.stringify({base,surfaces:publicCopy,internalCopyMatches:0},null,2)+'\n');
   await writeFile(`${evidence}/browser-check.json`,JSON.stringify({checks,narrow320:'all four routes no horizontal overflow'},null,2)+'\n');
   console.log(JSON.stringify({checks},null,2));
-} finally { await browser?.close(); server.stop(true); }
+} finally { await browser?.close(); server?.stop(true); }
