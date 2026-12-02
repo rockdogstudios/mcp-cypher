@@ -45,7 +45,7 @@
       "reference": "Exact owner-approved PNG SHA-256 and full 1536x1024 frame",
       "view": "Eye-level-like oblique view down center aisle, near left tables and right record cabinet framing recessed coffee counter; preserve converging floor lines, relative occlusion, near/far scale and arch opening.",
       "aspect_ratio": "3:2",
-      "crop": "Desktop editorial aperture 16:10 centered (3.125% top/bottom trim), optional full-frame toggle; phone full 3:2. Derivatives preserve full source; A01 original governs continuity. No mirroring, stretching, retouch or extending scene.",
+      "crop": "Desktop full-bleed centered cover of the viewport (16:10 at 1440×900; about 3.125% top/bottom trim); phone full-width 3:2. Derivatives preserve full source; A01 original governs continuity. Only localized UI legibility shading, no mirroring, stretching, retouch or extending scene.",
       "calibration": {"position_m":null,"heading_deg":null,"eye_height_m":null,"focal_length_mm":null,"sensor_mm":null,"roll_deg":null,"reason":"No calibrated camera or metric reference supplied. Exact approved frame is the camera reference; do not infer or claim numerical values."}
     },
     "supporting_views": [],

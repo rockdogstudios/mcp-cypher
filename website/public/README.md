@@ -1,6 +1,6 @@
 # cypher.contact · Opening edition
 
-Static, local-data-free product website. It does not host user correspondence, store contacts, register people or authenticate agents. It introduces the standalone release and leads to its immutable archive, documentation and versioned installation contract. The owner selected **The Record Room**, the exact approved 1536×1024 PNG, as the first empty opening-time café master. The opening edition is designed from the room itself: a dominant editorial scene window, narrow record-sleeve spine, dark olive / walnut / oxblood / amber palette and original threshold/frame/groove glyphs. The homepage uses only verified responsive full-source WebP derivatives; the desktop aperture and full-frame action change viewport framing, never the file. No cast or other production is authorized. The earlier $36 media allowance remains declined and external media spend is $0. See [location and delivery record](../editorial/opening-time/README.md).
+Static, local-data-free product website. It does not host user correspondence, store contacts, register people or authenticate agents. It introduces the standalone release and leads to its immutable archive, documentation and versioned installation contract. The owner selected **The Record Room**, the exact approved 1536×1024 PNG, as the first empty opening-time café master. The owner-review composition is a cinematic entrance: the room itself occupies the desktop viewport, with transparent edge navigation and a quiet underlined installation invitation in the shadowed aisle. The phone presents the complete full-width 3:2 scene, softly transitioning into the invitation. Direct install is a readable, unboxed continuation. The homepage uses only verified responsive full-source WebP derivatives; a centered desktop viewport crop and localized UI shading do not alter the file. No cast or other production is authorized. The earlier $36 media allowance remains declined and external media spend is $0. See [location and delivery record](../editorial/opening-time/README.md).
 
 ## Build and review
 
@@ -24,12 +24,13 @@ The review build awaits explicit owner art-direction acceptance before any publi
 
 ## Evidence
 
-- [Desktop opening](evidence/home-1440.png) · [Phone opening](evidence/home-390.png) · [Desktop full-frame interaction](evidence/full-frame-1440.png)
+- [Desktop opening](evidence/home-1440.png) · [Phone opening](evidence/home-390.png)
 - [Desktop first viewport](evidence/opening-viewport-1440.png) · [Phone first viewport](evidence/opening-viewport-390.png)
-- [Desktop installation](evidence/install-1440.png) · [Phone installation](evidence/install-390.png)
+- [Desktop direct installation](evidence/install-1440.png) · [Phone direct installation](evidence/install-390.png)
+- [Desktop install arrival](evidence/install-viewport-1440.png) · [Phone install arrival](evidence/install-viewport-390.png)
 - [Protocol](evidence/protocol-1440.png) · [Privacy](evidence/privacy-390.png) · [Master/derivative verification](evidence/media-check.json)
 - [World and visual rationale](../editorial/opening-time/DESIGN.md)
-- Actual 1440×900 and 390×844 at DPR 2: image decode, responsive selection, centered 16:10 desktop crop, keyboard full-frame toggle and return, 3:2 phone, CTA and photo in first viewport; four direct routes, clipboard, first keyboard focus, no overflow, page errors or external requests, exact JSON and media bytes. [Browser evidence](evidence/browser-check.json).
-- Build JS ≈37 KB (gzip ≈15 KB); CSS ≈11 KB (gzip ≈3.2 KB). The full-frame Record Room image has 45,718 / 86,026 / 215,218 byte derivatives; no paid media charges, fonts, trackers or runtime media connectors.
+- Actual 1440×900 and 390×844 at DPR 2: image decode, responsive selection, full-bleed desktop 16:10 cover and 3:2 phone, edge-aligned image with no border, transparent absolute navigation, unboxed install link and photo in first viewport; fresh direct install arrival, all four routes, clipboard, first keyboard focus, no overflow, page errors or external requests, exact JSON and media bytes. [Browser evidence](evidence/browser-check.json).
+- Build JS ≈35 KB (gzip ≈14 KB); CSS ≈9 KB (gzip ≈2.9 KB). The full-frame Record Room image has 45,718 / 86,026 / 215,218 byte derivatives; no paid media charges, fonts, trackers or runtime media connectors.
 
 The exact supplied master is approved for this site, not registered in DSD Operator. Preserve its original bytes outside the served root and public Git, and publish only verified WebP copies after the owner reviews the visual composition. Supporting views and future people remain separate authorization gates; no new purchases/generation or ambassador submission is authorized. Do not embed DSD Operator or Brindle credentials, administrative URLs or private resource references.
