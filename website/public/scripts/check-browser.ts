@@ -10,6 +10,7 @@ const root = resolve(import.meta.dirname, '../dist');
 const evidence = process.env.CYPHER_BROWSER_EVIDENCE ? resolve(process.env.CYPHER_BROWSER_EVIDENCE) : resolve(import.meta.dirname, '../evidence');
 await mkdir(evidence, { recursive: true });
 const knownPages = new Set(['/', '/install/', '/protocol/', '/privacy/']);
+const discoveryPaths = new Set(['/llms.txt','/robots.txt','/sitemap.xml']);
 const delivery = JSON.parse(await readFile(resolve(import.meta.dirname,'../../editorial/opening-time/delivery.json'),'utf8'));
 const mediaPaths = new Set<string>(delivery.derivatives.map((asset:{url:string})=>asset.url));
 const reviewBase = process.env.CYPHER_BROWSER_BASE;
@@ -17,7 +18,7 @@ if (reviewBase && !/^http:\/\/127\.0\.0\.1:\d+$/.test(reviewBase)) throw new Err
 const server = reviewBase ? undefined : Bun.serve({hostname:'127.0.0.1',port:0,fetch(req){
   const path = new URL(req.url).pathname;
   if (knownPages.has(path)) return new Response(Bun.file(`${root}${path}index.html`));
-  if (path === contractPath || mediaPaths.has(path) || /^\/assets\/[\w.-]+\.(css|js)$/.test(path)) return new Response(Bun.file(`${root}${path}`));
+  if (path === contractPath || discoveryPaths.has(path) || mediaPaths.has(path) || /^\/assets\/[\w.-]+\.(css|js)$/.test(path)) return new Response(Bun.file(`${root}${path}`));
   return new Response('Not found', {status:404});
 }});
 const base = reviewBase || `http://127.0.0.1:${server!.port}`;
@@ -26,8 +27,18 @@ try {
   browser = await chromium.launch({headless:true, executablePath:process.env.CYPHER_BROWSER_EXECUTABLE || undefined});
   const checks = [];
   const publicCopy = [];
+  const semanticParity = new Map<string,unknown>();
   const forbidden = /\b(?:brindle|dsd operator|placeholder|lorem ipsum|owner-approved installation|verified standalone linux candidate|pre-release candidate|review verification evidence|staging only|internal project|editorial review)\b|\/REVIEW\.md/i;
   const routes = [['/','Between you and yours.'],['/install/','Install Cypher.'],['/protocol/','Two ends. One connection.'],['/privacy/','Yours stays yours.']];
+  async function semanticContent(page: any) {
+    return page.evaluate(()=>({
+      title:document.title,
+      mainCount:document.querySelectorAll('#app main').length,
+      blocks:Array.from(document.querySelectorAll('#app main h1,#app main h2,#app main h3,#app main p,#app main li,#app main blockquote,#app main code'),el=>({tag:el.tagName,text:(el.textContent||'').replace(/\s+/g,' ').trim()})).filter(x=>x.text),
+      links:Array.from(document.querySelectorAll('#app a[href]'),el=>({text:(el.textContent||'').replace(/\s+/g,' ').trim(),href:el.getAttribute('href')})),
+      images:Array.from(document.querySelectorAll('#app img'),el=>({alt:el.getAttribute('alt'),src:el.getAttribute('src'),srcset:el.getAttribute('srcset')})),
+    }));
+  }
   async function auditRoute(page: any, route: string, width: number, state: string) {
     const copy = await page.evaluate(()=>({title:document.title,description:document.querySelector('meta[name=description]')?.getAttribute('content')||'',text:document.body.innerText,accessible:Array.from(document.querySelectorAll('[aria-label],img[alt]'),el=>el.getAttribute('aria-label')||el.getAttribute('alt')||''),links:Array.from(document.querySelectorAll('a[href]'),el=>el.getAttribute('href')||''),noscript:document.querySelector('noscript')?.textContent||''}));
     assert(!forbidden.test(JSON.stringify(copy)),`Internal copy at ${route} ${state}`);
@@ -40,6 +51,7 @@ try {
     const errors:string[] = [];
     const external:string[]=[];
     page.on('pageerror', (err) => errors.push(err.message));
+    page.on('console',msg=>{if(msg.type()==='error'||/hydration mismatch|hydration failed/i.test(msg.text())) errors.push(msg.text());});
     page.on('request', req => {if (!req.url().startsWith(base)) external.push(req.url())});
     await page.goto(base+'/');
     await page.getByRole('heading',{name:'Between you and yours.'}).waitFor();
@@ -87,6 +99,7 @@ try {
       await page.goto(base+route);
       await page.getByRole('heading',{name:heading}).waitFor();
       await auditRoute(page,route,viewport.width,'default');
+      if (viewport.width===390) semanticParity.set(route,await semanticContent(page));
       assert.equal(await page.locator('nav [aria-current=page]').count(),1);
       if (route==='/protocol/'||route==='/privacy/') await page.screenshot({path:`${evidence}/${route.slice(1,-1)}-${viewport.width}.png`,fullPage:true,scale:'css'});
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${viewport.width} overflow at ${route}`);
@@ -105,15 +118,61 @@ try {
     assert(await narrow.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`320px overflow at ${route}`);
   }
   await narrow.close();
-  // Verify no-JavaScript fallback text actually renders, not just its source markup.
+  // The HTTP body itself contains the complete app. A no-script browser must see the same semantic document.
+  const discovery = {routes:[] as unknown[],navigation:'',llms:'',contract:'',sitemap:'',hydration:''};
   const fallback=await browser.newContext({viewport:{width:390,height:844},javaScriptEnabled:false});
   const fallbackPage=await fallback.newPage();
-  for(const [route] of routes){
+  for(const [route,heading] of routes){
     const response=await fallbackPage.goto(base+route);assert.equal(response?.status(),200);
-    await fallbackPage.locator('noscript main').waitFor({state:'visible'});
+    const html=await response!.text();assert.match(html,/<div id="app"><!--\[-->/);
+    assert.equal((html.match(/<main\b/g)||[]).length,1);
+    assert(html.includes('href="/llms.txt"'));assert(html.includes('href="/install/v1.json"'));
+    await fallbackPage.getByRole('heading',{name:heading,exact:true}).waitFor({state:'visible'});
+    assert.equal(await fallbackPage.locator('#app main').count(),1);
+    assert.equal(await fallbackPage.locator('noscript main').count(),0);
+    assert.equal(await fallbackPage.locator('link[rel=stylesheet]').count(),1);
+    assert.deepEqual(await semanticContent(fallbackPage),semanticParity.get(route),`Static/hydrated content differs on ${route}`);
+    if(route==='/install/'){
+      assert.equal(await fallbackPage.getByRole('button',{name:'Copy agent brief'}).isVisible(),false);
+      assert.equal(await fallbackPage.locator('blockquote.agent-brief').innerText(),agentBrief);
+      assert.equal(await fallbackPage.getByRole('link',{name:'Download archive'}).getAttribute('href'),archive);
+    }
+    if(route==='/'){
+      const image=fallbackPage.locator('img.record-room-image');await image.evaluate((el:HTMLImageElement)=>el.decode());
+      assert.equal(await image.evaluate((el:HTMLImageElement)=>getComputedStyle(el).objectFit),'contain');
+    }
     await auditRoute(fallbackPage,route,390,'JavaScript disabled');
+    await fallbackPage.screenshot({path:`${evidence}/no-js-${route==='/'?'home':route.slice(1,-1)}-390.png`,fullPage:true,scale:'css'});
+    discovery.routes.push({route,http:200,htmlBytes:Buffer.byteLength(html),semanticParity:'exact',noJavaScript:'pass',title:await fallbackPage.title()});
   }
+  const llms=await fallbackPage.request.get(base+'/llms.txt');assert.equal(llms.status(),200);assert.match(llms.headers()['content-type'],/text\/plain/);
+  const text=await llms.text();assert.equal(text,await readFile(resolve(import.meta.dirname,'../public/llms.txt'),'utf8'));
+  for(const href of ['https://cypher.contact/','https://cypher.contact/install/v1.json',archive,'https://cypher.contact/protocol/','https://cypher.contact/privacy/'])assert(text.includes(href),href);
+  assert(!forbidden.test(text));discovery.llms='200 text/plain; canonical links and immutable package verified';
+  const contract=await fallbackPage.request.get(base+contractPath);assert.equal(contract.status(),200);assert.equal(await contract.text(),await readFile(resolve(import.meta.dirname,'../../../transport/install-v1.json'),'utf8'));discovery.contract='200 exact bytes';
+  for(const path of ['/robots.txt','/sitemap.xml']){const response=await fallbackPage.request.get(base+path);assert.equal(response.status(),200);assert.equal(await response.text(),await readFile(resolve(import.meta.dirname,'../public'+path),'utf8'));}discovery.sitemap='robots and sitemap 200, unchanged bytes';
+  await fallbackPage.goto(base+'/');
+  await fallbackPage.getByRole('link',{name:'Install Cypher',exact:true}).click();
+  await fallbackPage.waitForURL(base+'/install/');
+  await fallbackPage.getByRole('heading',{name:'Install Cypher.'}).waitFor();
+  discovery.navigation='JavaScript-disabled homepage to direct install passed';
   await fallback.close();
+  // Pause the browser module: prove the already-visible static DOM is adopted, not recreated.
+  const hydration=await browser.newContext({viewport:{width:1440,height:900},permissions:['clipboard-read','clipboard-write']});
+  const hydrationPage=await hydration.newPage();let releaseModule!:()=>void;
+  const gate=new Promise<void>(resolve=>{releaseModule=resolve});
+  await hydrationPage.route('**/assets/*.js',async route=>{await gate;await route.continue()});
+  try{
+    await hydrationPage.goto(base+'/install/',{waitUntil:'commit'});
+    await hydrationPage.getByRole('heading',{name:'Install Cypher.'}).waitFor();
+    await hydrationPage.evaluate(()=>{(window as any).__cypherStaticMain=document.querySelector('#app main');});
+    releaseModule();await hydrationPage.waitForLoadState('load');
+    await hydrationPage.getByRole('button',{name:'Copy agent brief'}).click();
+    await hydrationPage.getByRole('status').getByText('Agent brief copied.').waitFor();
+    assert(await hydrationPage.evaluate(()=>document.querySelector('#app main')===(window as any).__cypherStaticMain));
+    discovery.hydration='same static main node; Ripple clipboard interaction passed';
+  }finally{releaseModule();await hydration.close()}
+  await writeFile(`${evidence}/agent-discovery-check.json`,JSON.stringify({base,...discovery},null,2)+'\n');
   // Exercise the existing human-readable clipboard denial message without any actual clipboard read.
   const denied=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
   await denied.addInitScript(()=>{Object.defineProperty(navigator,'clipboard',{value:{writeText:()=>Promise.reject(new Error('unavailable'))}})});

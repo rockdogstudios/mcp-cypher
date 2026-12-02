@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "bun scripts/stage-contract.ts && bun --bun vite build",
+    "build": "bun scripts/stage-contract.ts && bun --bun vite build && bun --bun vite build --ssr src/prerender.ts --outDir .prerender && bun .prerender/prerender.mjs",
     "test": "bun test",
     "test:browser": "bun scripts/check-browser.ts"
   },

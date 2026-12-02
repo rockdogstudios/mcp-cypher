@@ -14,9 +14,11 @@ bun test
 bun run test:browser
 ```
 
+The build compiles the same four Ripple page roots for browser hydration and build-time prerender, then writes full semantic HTML into the four static route files. The `.prerender/` intermediate is not served. The browser hydrates the existing DOM; no additional runtime server or provider is required. JavaScript-disabled visitors receive the complete content, image and links; only clipboard buttons are hidden and the instructions/checksum remain selectable.
+
 The browser test uses Playwright Chromium (install its matching browser using `bunx playwright install chromium` if needed; `CYPHER_BROWSER_EXECUTABLE` can select an installed compatible Chromium). It starts only a disposable loopback server on an OS-assigned port, stops it on exit, and emits [rendered review evidence](evidence/browser-check.json). The build checks public derivative SHA-256/dimensions/byte budgets and the approved source pin, checks the archive SHA-256, and mirrors the exact versioned installation contract from `transport/install-v1.json` into `dist/install/v1.json`. The contract is not generated from site copy. For owner-local original verification, run `CYPHER_REQUIRE_MASTER=1 bun run build` and `CYPHER_REQUIRE_MASTER=1 bun test`. The exact PNG is retained locally outside the public Git branch and served root.
 
-Public host serves **only `dist/`**, never repository root, correspondence archives/state, private staging, location masters, or website-production sources. Deploy as static files with directory index handling, JSON content type for `/install/v1.json`, and HTTPS for the exact host. Direct entry/reload must work at `/`, `/install/`, `/protocol/`, `/privacy/`; `/install/v1.json` must return the exact bytes. `robots.txt`, sitemap and canonical links are included. Serve `/media/record-room-{600,900,1536}.webp` with `image/webp`; do not serve the original PNG or editorial archive. Content has no runtime external dependency; installation download and guides point at the immutable GitHub source commit. Site outage cannot interrupt installed correspondence.
+Public host serves **only `dist/`**, never repository root, correspondence archives/state, private staging, location masters, or website-production sources. Deploy as static files with directory index handling, JSON content type for `/install/v1.json`, and HTTPS for the exact host. Direct entry/reload must work at `/`, `/install/`, `/protocol/`, `/privacy/`; `/install/v1.json` must return the exact bytes. `robots.txt`, sitemap and canonical links remain included. `/llms.txt` is a concise plain-text discovery document with canonical product/install/protocol/privacy links and the immutable contract, package and checksum; every page advertises it as an alternate resource. Serve it as `text/plain`. Serve `/media/record-room-{600,900,1536}.webp` with `image/webp`; do not serve the original PNG or editorial archive. Content has no runtime external dependency; installation download and guides point at the immutable GitHub source commit. Site outage cannot interrupt installed correspondence.
 
 ## Rollout boundary
 
@@ -25,6 +27,7 @@ The review build awaits explicit owner art-direction acceptance before any publi
 ## Evidence
 
 - [Public copy audit](COPY-AUDIT.md) · [Rendered copy inventory](evidence/public-copy-check.json)
+- [Agent discovery and no-JavaScript parity](evidence/agent-discovery-check.json) · [No-JS opening](evidence/no-js-home-390.png) · [No-JS install](evidence/no-js-install-390.png)
 
 - [Desktop opening](evidence/home-1440.png) · [Phone opening](evidence/home-390.png)
 - [Desktop first viewport](evidence/opening-viewport-1440.png) · [Phone first viewport](evidence/opening-viewport-390.png)
@@ -33,6 +36,6 @@ The review build awaits explicit owner art-direction acceptance before any publi
 - [Protocol](evidence/protocol-1440.png) · [Privacy](evidence/privacy-390.png) · [Master/derivative verification](evidence/media-check.json)
 - [World and visual rationale](../editorial/opening-time/DESIGN.md)
 - Actual 1440×900 and 390×844 at DPR 2: image decode, responsive selection, full-bleed desktop 16:10 cover and 3:2 phone, edge-aligned image with no border, transparent absolute navigation, unboxed install link and photo in first viewport; fresh direct install arrival, all four routes, clipboard, first keyboard focus, no overflow, page errors or external requests, exact JSON and media bytes. [Browser evidence](evidence/browser-check.json).
-- Build JS ≈35 KB (gzip ≈14 KB); CSS ≈9 KB (gzip ≈2.9 KB). The full-frame Record Room image has 45,718 / 86,026 / 215,218 byte derivatives; no paid media charges, fonts, trackers or runtime media connectors.
+- Hydration-enabled build JS ≈49 KB (gzip ≈19 KB); CSS ≈9 KB (gzip ≈2.9 KB). The four full prerendered route documents are approximately 3.7–5.9 KB each. The full-frame Record Room image has 45,718 / 86,026 / 215,218 byte derivatives; no paid media charges, fonts, trackers or runtime media connectors.
 
 The exact supplied master is approved for this site, not registered in DSD Operator. Preserve its original bytes outside the served root and public Git, and publish only verified WebP copies after the owner reviews the visual composition. Supporting views and future people remain separate authorization gates; no new purchases/generation or ambassador submission is authorized. Do not embed DSD Operator or Brindle credentials, administrative URLs or private resource references.

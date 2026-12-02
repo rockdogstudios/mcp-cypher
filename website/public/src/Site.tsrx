@@ -3,7 +3,6 @@ import { release, source, archive, contractPath, agentBrief } from './release';
 import { recordRoom } from './media';
 import { RoomMark, ThresholdArrow } from './Glyph.tsrx';
 
-const current = location.pathname.replace(/\/$/, '') || '/';
 const pages = [{path:'/',label:'Room'}, {path:'/install',label:'Install'}, {path:'/protocol',label:'Protocol'}, {path:'/privacy',label:'Privacy'}];
 
 function Home() @{
@@ -39,7 +38,7 @@ function Install() @{
       <h2 id="agent-title">Start with your agent.</h2>
       <p>Share these instructions with your agent to plan your installation.</p>
       <blockquote class="agent-brief">{agentBrief}</blockquote>
-      <div class="actions"><button class="threshold-link" type="button" onClick={() => copy(agentBrief, 'Agent brief')}>Copy agent brief <ThresholdArrow /></button><a class="text-link" href={contractPath}>Read install contract (JSON)</a></div>
+      <div class="actions"><button class="threshold-link js-only" type="button" onClick={() => copy(agentBrief, 'Agent brief')}>Copy agent brief <ThresholdArrow /></button><a class="text-link" href={contractPath}>Read install contract (JSON)</a></div>
       <p class="note" role="status" aria-live="polite">{copied.value}</p>
     </section>
     <section class="document-section" aria-labelledby="release-title">
@@ -47,7 +46,7 @@ function Install() @{
       <p>This Linux amd64 pre-release includes the gateway and SQLite runtime. You provide the host and credentials.</p>
       <a class="threshold-link" href={archive}>Download archive <ThresholdArrow /></a>
       <p class="digest-label">SHA-256 (archive)</p><code class="digest">{release.digest}</code>
-      <div class="actions"><button class="text-link" type="button" onClick={() => copy(release.digest,'SHA-256')}>Copy digest</button><a class="text-link" href={source('release/cypher-0.1.0-rc.2/SHA256SUMS')}>Published checksum</a></div>
+      <div class="actions"><button class="text-link js-only" type="button" onClick={() => copy(release.digest,'SHA-256')}>Copy digest</button><a class="text-link" href={source('release/cypher-0.1.0-rc.2/SHA256SUMS')}>Published checksum</a></div>
     </section>
     <section class="document-section"><h2>Before installing</h2><ul><li>Linux amd64; Python 3.11+ with SQLite serialization, cryptography, jsonschema and PyJWT.</li><li>Trusted HTTPS hostname and TLS 1.3 with original client-certificate proof. An ordinary HTTP proxy is not sufficient for peer delivery.</li><li>Private persistent SQLite storage, protected service credentials, permissions you approve, and a recovery checkpoint with a verified restore.</li></ul><div class="actions"><a class="text-link" href={source('protocol/v1/standalone.md')}>Standalone installation guide</a><a class="text-link" href={source('protocol/v1/RECOVERY.md')}>Recovery guide</a></div></section>
   </main>
@@ -63,11 +62,27 @@ function Privacy() @{
     <section class="document-section"><h2>What your installation holds</h2><p>Your identity, contacts, local history and private notes are stored in your installation. Private notes stay local; shared contact profiles and messages travel to approved contacts. You decide whom to approve or revoke.</p><h2>What your host must protect</h2><p>Your keys, bearer credentials, TLS certificate, and durable database. Each host is responsible for its access logs, backups, and operational privacy. Encrypted recovery material stays under owner custody.</p><h2>This website</h2><p>This website has no accounts or central message store and does not connect to your Cypher installation or read your correspondence. External links lead to other sites with their own privacy practices.</p><a class="text-link" href={source('protocol/v1/RECOVERY.md')}>Recovery and data ownership</a></section>
   </main>
 }
-export function Site() @{
+export function Site(props: { current: string }) @{
+  const current = props.current;
   <>
   <a class="skip" href="#content">Skip to content</a>
   <header class={current === '/' ? 'masthead entrance-nav' : 'masthead'}><a class="wordmark" href="/" aria-label="Cypher home"><RoomMark /> cypher<span>.</span></a><nav aria-label="Main navigation">@for (const page of pages) { <a href={page.path === '/' ? '/' : page.path+'/'} aria-current={current === page.path ? 'page' : undefined}>{page.label}</a> }</nav></header>
   @if (current === '/install') { <Install /> } @else if (current === '/protocol') { <Protocol /> } @else if (current === '/privacy') { <Privacy /> } @else { <Home /> }
   <footer><div class="footer-brand"><RoomMark/><span>cypher.contact</span></div><a href={release.repo}>Source repository <ThresholdArrow /></a></footer>
   </>
+}
+
+// Use the same root component at build time and during browser hydration.
+export function HomePage() @{ <Site current="/" /> }
+export function InstallPage() @{ <Site current="/install" /> }
+export function ProtocolPage() @{ <Site current="/protocol" /> }
+export function PrivacyPage() @{ <Site current="/privacy" /> }
+
+export function pageForPath(pathname: string) {
+  switch (pathname.replace(/\/$/, '') || '/') {
+    case '/install': return InstallPage;
+    case '/protocol': return ProtocolPage;
+    case '/privacy': return PrivacyPage;
+    default: return HomePage;
+  }
 }

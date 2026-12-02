@@ -1,3 +1,4 @@
 node_modules/
 dist/
 public/install/v1.json
+.prerender/

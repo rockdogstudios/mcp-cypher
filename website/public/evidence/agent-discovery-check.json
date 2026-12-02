@@ -1,0 +1,42 @@
+{
+  "base": "http://127.0.0.1:33265",
+  "routes": [
+    {
+      "route": "/",
+      "http": 200,
+      "htmlBytes": 4415,
+      "semanticParity": "exact",
+      "noJavaScript": "pass",
+      "title": "Cypher — correspondence, on your terms"
+    },
+    {
+      "route": "/install/",
+      "http": 200,
+      "htmlBytes": 5858,
+      "semanticParity": "exact",
+      "noJavaScript": "pass",
+      "title": "Install Cypher"
+    },
+    {
+      "route": "/protocol/",
+      "http": 200,
+      "htmlBytes": 4057,
+      "semanticParity": "exact",
+      "noJavaScript": "pass",
+      "title": "Cypher protocol"
+    },
+    {
+      "route": "/privacy/",
+      "http": 200,
+      "htmlBytes": 3726,
+      "semanticParity": "exact",
+      "noJavaScript": "pass",
+      "title": "Cypher privacy"
+    }
+  ],
+  "navigation": "JavaScript-disabled homepage to direct install passed",
+  "llms": "200 text/plain; canonical links and immutable package verified",
+  "contract": "200 exact bytes",
+  "sitemap": "robots and sitemap 200, unchanged bytes",
+  "hydration": "same static main node; Ripple clipboard interaction passed"
+}
