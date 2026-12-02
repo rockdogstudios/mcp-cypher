@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"mime"
 	"net"
 	"net/http"
@@ -22,6 +23,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"cypher.contact/transport/own"
 )
 
 //go:embed install-v1.json
@@ -41,7 +44,46 @@ func NewGateway(policy OwnerPolicy, secret []byte, socket string, issuerTrust *t
 	if err != nil {
 		return nil, err
 	}
-	u, _ := httpsAddress(policy.Resource)
+	return newGateway(owner, socket)
+}
+
+// NewEmbeddedGateway preserves the resource and peer gateway, replacing only
+// owner-token verification with the local issuer.
+func NewEmbeddedGateway(ctx context.Context, policy OwnerPolicy, key []byte, socket, database string) (*Gateway, error) {
+	if policy.Mode != "embedded-oauth" || policy.ClientID != "" || policy.Introspection != "" {
+		return nil, errors.New("embedded OAuth requires only issuer, subject and resource")
+	}
+	settings := EmbeddedSettings(policy, database)
+	if err := settings.Validate(); err != nil {
+		return nil, err
+	}
+	owner := &verifier{policy: policy}
+	gateway, err := newGateway(owner, socket)
+	if err != nil {
+		return nil, err
+	}
+	owner.embedded, err = own.Open(ctx, settings, key)
+	if err != nil {
+		// Access fails closed even at startup, but enrolled peers are independent
+		// of the owner authority. Repair the private auth state and restart.
+		slog.Error("embedded owner authority unavailable; peer routes remain available", "error", err)
+	}
+	return gateway, nil
+}
+
+func EmbeddedSettings(policy OwnerPolicy, database string) own.Settings {
+	return own.Settings{Issuer: policy.Issuer, Resource: policy.Resource, Subject: policy.Subject, Database: database, Scopes: supportedScopes()}
+}
+
+func (g *Gateway) Close() error {
+	if g.owner.embedded != nil {
+		return g.owner.embedded.Close()
+	}
+	return nil
+}
+
+func newGateway(owner *verifier, socket string) (*Gateway, error) {
+	u, _ := httpsAddress(owner.policy.Resource)
 	base := strings.TrimSuffix(u.Path, "/")
 	if !filepath.IsAbs(socket) || u.EscapedPath() != u.Path || (base != "" && path.Clean(base) != base) || strings.HasSuffix(base, "/") {
 		return nil, errors.New("expected an absolute private socket and canonical installation base path")
@@ -85,7 +127,21 @@ func currentPeer(state *tls.ConnectionState) ([]byte, bool) {
 func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	if r.TLS == nil || r.TLS.Version != tls.VersionTLS13 || r.TLS.DidResume || !strings.EqualFold(r.Host, g.host) ||
-		r.URL.EscapedPath() != r.URL.Path || r.URL.RawQuery != "" || r.URL.ForceQuery {
+		r.URL.EscapedPath() != r.URL.Path {
+		http.Error(w, "invalid endpoint", 400)
+		return
+	}
+	// Only the explicit issuer namespace admits OAuth query parameters.
+	// The original strict query rule still applies to MCP and every peer route.
+	if g.owner.policy.Mode == "embedded-oauth" && own.Handles(r.URL.Path) {
+		if g.owner.embedded == nil {
+			http.Error(w, "owner authority unavailable", 503)
+			return
+		}
+		g.owner.embedded.ServeHTTP(w, r)
+		return
+	}
+	if r.URL.RawQuery != "" || r.URL.ForceQuery {
 		http.Error(w, "invalid endpoint", 400)
 		return
 	}

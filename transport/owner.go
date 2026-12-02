@@ -15,6 +15,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"cypher.contact/transport/own"
 )
 
 type OwnerPolicy struct {
@@ -31,10 +33,11 @@ type localGrant struct {
 }
 
 type verifier struct {
-	local  *localGrant
-	policy OwnerPolicy
-	secret string
-	client *http.Client
+	local    *localGrant
+	embedded *own.Authority
+	policy   OwnerPolicy
+	secret   string
+	client   *http.Client
 }
 
 func httpsAddress(raw string) (*url.URL, error) {
@@ -139,6 +142,12 @@ func (v *verifier) grant(ctx context.Context, headers []string) ([]string, int) 
 	method, token, _ := strings.Cut(headers[0], " ")
 	if !strings.EqualFold(method, "Bearer") || token == "" || strings.ContainsAny(token, " \t\r\n,") {
 		return nil, http.StatusUnauthorized
+	}
+	if v.policy.Mode == "embedded-oauth" {
+		if v.embedded == nil {
+			return nil, http.StatusServiceUnavailable
+		}
+		return v.embedded.Grant(ctx, token)
 	}
 	if v.local != nil {
 		digest := sha256.Sum256([]byte(token))

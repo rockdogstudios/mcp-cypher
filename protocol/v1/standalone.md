@@ -96,3 +96,52 @@ Every rc.2 gateway serves the bundled `protocol/v1/install.json` as a public GET
 For a token-capable client, set `Owner.Mode` to `local-bearer` and set only its `Resource` and `Subject`. Use an independently generated, cryptographically random bearer of at least 32 bytes. The gateway receives the encrypted `owner-token-grant` credential with JSON fields `resource`, `subject`, `sha256` (hex SHA-256 of the exact token bytes), `expires_at` (UTC Unix seconds), and `scopes` (an explicit nonempty list of owner scopes). Keep the bearer on the owner device. With systemd, reset the gateway's `LoadCredentialEncrypted=` list in a drop-in and load only its TLS certificate, TLS key and this grant. Rotate by replacing the grant and restarting the gateway. Stop it to revoke immediately; an expired grant fails closed. The backend and enrolled peer keys are independent of this operation.
 
 The OAuth configuration above remains the supported browser authorization profile. Select exactly one owner mode. The peer TLS and registration checks apply identically to both.
+
+## Embedded owner authority (opt-in review candidate)
+
+The candidate adds native WebAuthn owner enrollment and OAuth authorization-code + S256 PKCE for explicitly registered personal agents, using the existing gateway process and a separate Go-owned SQLite file. Existing `oauth` (external issuer) and `local-bearer` modes retain their original contracts; do not switch an existing installation automatically. This is owner-access authentication, **not** peer enrollment, peer-key rotation, QR handling or the Black Book client.
+
+### Private configuration and administrator custody
+
+An administrator first verifies that the installation's configured resource is exactly its existing stored Cypher endpoint, that its identity and key custody are unchanged, and that the configured subject is the intended stable owner binding. Use a browser-compatible trusted HTTPS service certificate at the same stable RP origin (for example ECDSA or RSA). The peer's Ed25519 key/certificate remains independent.
+
+Example configuration (illustrative paths/subject, not deployed):
+
+```json
+{
+  "Listen": "127.0.0.1:8443",
+  "Socket": "/run/cypher/backend.sock",
+  "AuthDatabase": "/var/lib/cypher/auth/owner-auth.sqlite",
+  "Owner": {
+    "Mode": "embedded-oauth",
+    "Issuer": "https://correspondence.example",
+    "Subject": "existing-verified-owner-subject",
+    "Resource": "https://correspondence.example/cypher"
+  }
+}
+```
+
+The issuer is the canonical HTTPS **origin** of the resource, with no trailing slash or path. The `/oauth/` namespace and `/.well-known/oauth-authorization-server` are reserved for the issuer. Existing MCP/peer paths retain their original query, TLS and client-certificate checks. Owner mode does not use `ClientID` or `Introspection` config fields. Embedded verification is the OAuth provider's stateful introspection API **in-process**, not an exposed RFC 7662 endpoint.
+
+Create the auth directory on the existing private state volume, owned by the service UID, mode 0700. Set the service's private umask to 0077. Only the gateway owns `owner-auth.sqlite` (mode 0600, SQLite rollback journal in the same directory); the Python correspondence database is not opened for auth writes. Configure a distinct protected gateway credential named `owner-oauth-key` containing 32 or more cryptographically random bytes. On systemd use the existing encrypted-credential pattern, replacing the external-mode `oauth-client-secret` setting and allowing writes only to the auth directory with a reviewed unit drop-in. Do not change the packaged default unit for existing installations.
+
+With the gateway stopped, run the offline administrator commands as the dedicated installation UID. The private database is bound to issuer/resource/subject and fenced against a second instance. Bootstrap prints one short-lived, single-use enrollment secret to the direct administrator terminal; do not redirect that output into service logs, shell history, ticketing, URLs or agent prompts.
+
+```sh
+bin/cypher-gateway -config /etc/cypher/gateway.json -auth-admin bootstrap
+bin/cypher-gateway -config /etc/cypher/gateway.json -auth-admin register-client -auth-client-file /private/approved-client.json
+```
+
+An approved public-client record contains its exact client ID, exact redirect URIs and maximum approved scopes, e.g. `{"id":"my-agent","redirect_uris":["https://agent.example/callback"],"scopes":["identity.read","contacts.read"]}`. HTTPS or explicitly registered loopback IP HTTP callbacks are allowed. There is no public registration, dynamic client metadata fetch, password, social identity, implicit grant, or automatic consent. Register only supported, reviewed client configurations. A new client or scope profile requires an administrator-approved registration; each authorization still requires owner consent. The requested scopes must be within that client’s approved set. Clients that default to requesting every advertised MCP scope must be configured to request only their approved subset before using a restricted registration.
+
+Start the gateway. Visit `https://correspondence.example/oauth/owner` directly to use the enrollment secret, register a passkey and complete a subsequent sign-in. A device biometric/PIN/security key is verified by the browser and authenticator; Cypher stores credential public data, never biometric data or the passkey private key. Use a second independently controlled authenticator where possible. Sign in with it before retiring another credential; retiring a passkey clears browser sessions, not agent grants. Revoke any affected grants separately. The owner page is an authorization-only surface, not a correspondence frontend. Ceremonies expire after two minutes and are consumed on submission; authenticated browser sessions use secure, HTTP-only cookies, same-origin requests and a one-time consent token.
+
+Agents discover RFC 9728 resource metadata and RFC 8414 issuer metadata then use authorization code + S256 PKCE, registered callback, explicit `resource` in authorization and token requests, and the standard bearer token endpoint. Owner consent displays the client, scopes, resource and registered callback. Access lasts up to 10 minutes; refresh rotation has a 7-day inactivity limit and 30-day absolute grant bound, without a grace period. The agent stores renewable credentials only in its protected transport/secret store. Refresh sends the same resource and cannot elevate scope. Review/revoke a particular grant via the authenticated owner page; the agent may also revoke its own token using the advertised revocation endpoint. Renewal and revocation do not change Cypher identities, contacts, receipts or queued messages.
+
+### Recovery and release boundary
+
+For loss of all owner passkeys or a compromised owner account, the protected installation administrator stops the gateway and invokes `-auth-admin recover`. This atomically retires the existing browser sessions, passkeys, code/refresh/access grants and pending ceremonies, preserving the owner binding and explicitly registered clients. It prints a fresh single-use enrollment secret. Start the gateway, enroll and verify a new passkey and approve only the desired new grants. Existing correspondence and peer keys are untouched. Other agents must reauthorize. If the embedded authority cannot open its private state or key at startup, the gateway reports the unavailable authority and fails owner access closed (503 for a presented bearer); peer routes remain available. Restore the private auth state under local administrator custody and restart the gateway to recover owner access. Owner bootstrap/recovery is never available through MCP or a public recovery endpoint.
+
+The correspondence checkpoint remains the authoritative encrypted backup of communication state and peer keys. **Do not restore an old authorization SQLite file or copy its live journal.** Authorization state is intentionally recovered by fresh local administrator enrollment; preserve the reviewed nonsecret configuration and local administrator custody, not a stale authorization snapshot. If the auth state is lost or a snapshot was restored, recover before opening the listener and replace the separate `owner-oauth-key` with a freshly generated independently protected key before restart. This deliberately prevents old access/refresh credentials from being reactivated by a supported restoration. Never reset or reinitialize `owner.sqlite` for authentication recovery. The candidate does not implement automatic auth-backup merging, cross-host RP migration, credential synchronization or a public lost-device workflow.
+
+This prerelease candidate requires actual-client review, independent physical passkey/recovery acceptance, verified deployment permissions, appropriate request/resource limits, dependency/security and license review, and owner approval before production. The normal isolated tests use synthetic identities and a real browser with a virtual authenticator; they do not attest physical hardware or live issuer compatibility. No public website, QR, Black Book or peer protocol changes are implied.

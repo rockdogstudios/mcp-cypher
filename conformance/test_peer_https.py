@@ -19,7 +19,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 from cryptography import x509
-from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 from jsonschema import ValidationError
@@ -44,7 +44,7 @@ def credential(folder, name, key, usage):
         cert = cert.add_extension(x509.SubjectAlternativeName(
             [x509.IPAddress(ipaddress.ip_address("127.0.0.1")),x509.DNSName("cypher-release.test")]), critical=False)
     cert_file = folder / (name + ".pem")
-    cert_file.write_bytes(cert.sign(key, None).public_bytes(serialization.Encoding.PEM))
+    cert_file.write_bytes(cert.sign(key, None if isinstance(key, Ed25519PrivateKey) else hashes.SHA256()).public_bytes(serialization.Encoding.PEM))
     key_file = folder / (name + ".key")
     key_file.touch(mode=0o600)
     key_file.write_bytes(key.private_bytes(serialization.Encoding.PEM,

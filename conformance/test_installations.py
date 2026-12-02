@@ -24,6 +24,7 @@ from cryptography import x509
 from cryptography.fernet import Fernet
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import ExtendedKeyUsageOID as Usage
 
 from key_lifecycle import offer as issue_offer
@@ -164,7 +165,9 @@ class Installations(unittest.TestCase):
             folder.mkdir(mode=0o700)
         self.token=secrets.token_urlsafe(32)
         secret=secrets.token_urlsafe(32).encode()
-        service,key=credential(self.dir,"public",Ed25519PrivateKey.generate(),Usage.SERVER_AUTH)
+        # Chromium accepts ordinary ECDSA HTTPS certificates; peer signing keys stay Ed25519.
+        service_signer=ec.generate_private_key(ec.SECP256R1()) if self._testMethodName=="test_embedded_owner_lifecycle" else Ed25519PrivateKey.generate()
+        service,key=credential(self.dir,"public",service_signer,Usage.SERVER_AUTH)
         self.service=service
         private_write(self.edge_dir/"tls.crt",service.read_bytes())
         private_write(self.edge_dir/"tls.key",key.read_bytes())
@@ -224,7 +227,10 @@ class Installations(unittest.TestCase):
             "Issuer":issuer_url,"Subject":"kit-owner","Resource":self.address,"Introspection":issuer_url+"/introspect","ClientID":"gateway"}}
         path=self.dir/"config.json"
         path.write_bytes(encode(config))
-        self.gateway_args=[self.gateway,"-config",path]
+        gateway=self.gateway
+        if self._testMethodName=="test_embedded_owner_lifecycle" and os.environ.get("CYPHER_OWNER_AUTH_BASELINE"):
+            gateway=Path(os.environ["CYPHER_OWNER_AUTH_BASELINE"])
+        self.gateway_args=[gateway,"-config",path]
         self.gateway_env={"CREDENTIALS_DIRECTORY":str(self.edge_dir),"SSL_CERT_FILE":str(ca)}
         self.start_gateway()
 
@@ -379,6 +385,222 @@ class Installations(unittest.TestCase):
             "systemd/cypher-backend.service","systemd/cypher-gateway.service",
         }
         self.assertCountEqual(self.members, [(name, True) for name in expected])
+
+    @unittest.skipUnless(os.environ.get("CYPHER_OWNER_BROWSER"), "optional isolated native WebAuthn browser fixture")
+    def test_embedded_owner_lifecycle(self):
+        # Start from an already-enrolled relationship, unchanged identity and private state.
+        offer=self.op("offer")
+        rid=offer["invitation"]["id"]
+        self.owner("claim",{"offer":offer})
+        self.op("approve",self.identity)
+        self.owner("register",{"relationship_id":rid})
+        self.call("note",{"relationship_id":rid,"text":"Synthetic retained note"})
+        original_contacts=self.call("contacts")
+        self.assertEqual(self.op("send",{"body":"Before owner-auth migration"})["status"],"received")
+        first_message=self.call("send",{"relationship_id":rid,"body":"Before owner-auth migration"})
+        self.owner("deliver",{"message_id":first_message["id"]})
+        queued=self.call("send",{"relationship_id":rid,"body":"Pending across owner recovery"})
+        previous_identity=self.identity
+        old_external_token=self.token
+        def rss():
+            return int(next(line.split()[1] for line in Path(f"/proc/{self.gateway_process.pid}/status").read_text().splitlines()
+                            if line.startswith("VmRSS:")))
+        baseline_rss=rss()
+        samples=[]
+        sample_stop=threading.Event()
+        def sample():
+            while not sample_stop.wait(0.03):
+                try: samples.append(rss())
+                except (OSError, StopIteration): pass
+        stop(self.gateway_process)
+        self.gateway_args[0]=self.gateway
+
+        resource=self.address
+        destination=urlsplit(resource)
+        issuer=f"{destination.scheme}://{destination.netloc}"
+        config_path=Path(self.gateway_args[-1])
+        config=json.loads(config_path.read_text())
+        auth_dir=self.dir/"authorization"
+        auth_dir.mkdir(mode=0o700)
+        config["AuthDatabase"]=str(auth_dir/"owner-auth.sqlite")
+        config["Owner"]={"Mode":"embedded-oauth","Resource":resource,"Issuer":issuer,"Subject":"kit-owner"}
+        config_path.write_bytes(encode(config))
+        private_write(self.edge_dir/"owner-oauth-key",os.urandom(32))
+        admin=lambda action,*extra: subprocess.run([*self.gateway_args,"-auth-admin",action,*extra],
+                                                     env={**os.environ,**self.gateway_env},check=True,capture_output=True)
+        bootstrap=admin("bootstrap").stdout.decode().strip()
+        clients={"synthetic-full":self.good["scope"].split(),"synthetic-read":["identity.read"]}
+        class Callback(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header("Content-Type","text/plain")
+                self.end_headers()
+                self.wfile.write(b"Authorization callback received.")
+            def log_message(self,*_):
+                pass
+        callback=HTTPServer(("127.0.0.1",0),Callback)
+        callback_thread=threading.Thread(target=callback.serve_forever,kwargs={"poll_interval":0.02})
+        callback_thread.start()
+        self.addCleanup(callback.server_close)
+        self.addCleanup(callback_thread.join,3)
+        self.addCleanup(callback.shutdown)
+        redirect=f"http://127.0.0.1:{callback.server_port}/callback"
+        for client,scopes in clients.items():
+            approved=auth_dir/"client.json"
+            private_write(approved,encode({"id":client,"redirect_uris":[redirect],"scopes":scopes}))
+            admin("register-client","-auth-client-file",approved)
+            approved.unlink()
+        def start_embedded():
+            self.gateway_process=self.start(self.gateway_args,env=self.gateway_env)
+            self.await_ready(self.gateway_process,lambda: self.http(resource,"owner/identity",{},headers={"Authorization":"Bearer "+old_external_token})[0]==401)
+        startup=time.monotonic()
+        start_embedded()
+        startup_ms=int((time.monotonic()-startup)*1000)
+        idle_rss=rss()
+        sampler=threading.Thread(target=sample,daemon=True)
+        sampler.start()
+        self.addCleanup(sampler.join,2)
+        self.addCleanup(sample_stop.set)
+
+        def auth_http(method,path,form=None):
+            conn=http.client.HTTPSConnection(destination.hostname,destination.port,
+                    context=ssl.create_default_context(cafile=str(self.service)),timeout=10)
+            try:
+                conn.request(method,path,urlencode(form) if form else None,
+                             {"Content-Type":"application/x-www-form-urlencoded"} if form else {})
+                res=conn.getresponse()
+                return res.status,json.loads(res.read())
+            finally:
+                conn.close()
+        metadata=auth_http("GET","/.well-known/oauth-authorization-server")
+        self.assertEqual(metadata[0],200)
+        self.assertEqual(metadata[1]["issuer"],issuer)
+        self.assertEqual(metadata[1]["code_challenge_methods_supported"],["S256"])
+        protected=auth_http("GET","/.well-known/oauth-protected-resource/cypher")
+        self.assertEqual(protected[1]["authorization_servers"],[issuer])
+        browser=self.start([os.environ["CYPHER_OWNER_BROWSER"],ROOT/"conformance/sdk-client/owner-browser.mjs"],
+                           stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
+        def browser_op(op,**kw):
+            browser.stdin.write(json.dumps({"op":op,**kw})+"\n")
+            browser.stdin.flush()
+            self.assertTrue(select.select([browser.stdout],[],[],50)[0],"native ceremony timed out")
+            result=json.loads(browser.stdout.readline())
+            self.assertTrue(result.get("ok"),f"native ceremony failed: {result.get('stage')} {result.get('phase')} {result.get('location')} {result.get('error')} {result.get('oauthError')} {result.get('consentStatus')} {result.get('consentMessage')} {result.get('status')}")
+            return result
+        browser_op("start",issuer=issuer,bootstrap=bootstrap,callback=redirect)
+        def enroll(client):
+            verifier=secrets.token_urlsafe(32)
+            challenge=base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
+            state=secrets.token_urlsafe(24)
+            scope=" ".join(clients[client])
+            query=urlencode({"client_id":client,"redirect_uri":redirect,"response_type":"code","code_challenge":challenge,
+                             "code_challenge_method":"S256","scope":scope,"state":state,"resource":resource})
+            approval=browser_op("approve",url=metadata[1]["authorization_endpoint"]+"?"+query,client=client,scopes=scope,resource=resource)
+            self.assertEqual(approval.get("state"),state)
+            self.assertEqual(approval.get("iss"),issuer)
+            self.assertTrue(approval.get("code"),f"consent: {approval.get('error')}")
+            status,tokens=auth_http("POST","/oauth/token",{"client_id":client,"grant_type":"authorization_code","redirect_uri":redirect,
+                        "code":approval["code"],"code_verifier":verifier,"resource":resource})
+            self.assertEqual(status,200,tokens.get("error"))
+            self.assertEqual(tokens["token_type"].lower(),"bearer")
+            self.assertTrue(tokens["access_token"] and tokens["refresh_token"])
+            return tokens
+        def status_for(token,op="identity"):
+            return self.http(resource,"owner/"+op,{},headers={"Authorization":"Bearer "+token})[0]
+        def renew(client,grant):
+            status,replacement=auth_http("POST","/oauth/token",{"client_id":client,"grant_type":"refresh_token",
+                    "refresh_token":grant["refresh_token"],"resource":resource})
+            self.assertEqual(status,200,replacement.get("error"))
+            self.assertTrue(replacement["refresh_token"]!=grant["refresh_token"],"refresh credential did not rotate")
+            return replacement
+        if os.environ.get("CYPHER_OWNER_SDK_MODULE"):
+            sdk=browser_op("sdk",client="synthetic-full",scopes=" ".join(clients["synthetic-full"]),resource=resource,
+                           trust=str(self.service),owner=self.identity["id"])
+            self.assertGreater(sdk["toolCount"],1)
+            full=sdk["tokens"]
+            print("Official MCP TypeScript SDK connected and listed scoped tools.",flush=True)
+        else:
+            full=enroll("synthetic-full")
+        read=enroll("synthetic-read")
+        self.token=full["access_token"]
+        self.assertEqual(self.call("identity"),previous_identity)
+        self.assertEqual(self.call("contacts"),original_contacts)
+        self.assertEqual(self.call("read_note",{"relationship_id":rid})["text"],"Synthetic retained note")
+        self.assertEqual(status_for(read["access_token"],"contacts"),403)
+        self.assertEqual(status_for(read["refresh_token"]),401)
+        self.token=read["access_token"]
+        result=self.rpc("tools/list",{})[1]["result"]["tools"]
+        self.assertEqual([t["name"] for t in result],["cypher_identity"])
+        browser_op("second")
+        self.assertEqual(status_for(full["access_token"]),200)
+        self.assertEqual(status_for(read["access_token"]),200)
+        stop(self.gateway_process)
+        start_embedded()
+        self.assertEqual(status_for(full["access_token"]),200)
+        replacement=renew("synthetic-full",full)
+        self.assertEqual(status_for(full["access_token"]),401)
+        self.assertEqual(status_for(replacement["access_token"]),200)
+        browser_op("revoke",client="synthetic-read")
+        self.assertEqual(status_for(read["access_token"]),401)
+        self.assertEqual(status_for(replacement["access_token"]),200)
+        self.token=replacement["access_token"]
+        self.assertEqual(self.op("send",{"body":"During active owner grant"})["status"],"received")
+        active_state_bytes=sum(f.stat().st_size for f in auth_dir.iterdir())
+        stop(self.gateway_process)
+        # The issuer key can be unavailable while the TLS/peer credential and
+        # correspondence state remain healthy. Simulate that ordinary outage.
+        (self.edge_dir/"owner-oauth-key").rename(self.edge_dir/"disposable-old-oauth-key")
+        self.gateway_process=self.start(self.gateway_args,env=self.gateway_env)
+        self.await_ready(self.gateway_process,lambda: status_for(replacement["access_token"])==503)
+        self.assertEqual(self.op("send",{"body":"While owner authority unavailable"})["status"],"received")
+        stop(self.gateway_process)
+        # Restore the existing encrypted correspondence checkpoint independently.
+        # Auth state is not included and is reset under local administrator custody.
+        stop(self.backend)
+        self.store.db.close()
+        private_write(self.keys_dir/"recovery-vault-key",Fernet.generate_key())
+        private_write(self.keys_dir/"recovery-passphrase",os.urandom(32))
+        checkpoint_cli=["python3",self.installed/"runtime/checkpoint.py"]
+        checkpoint=self.dir/"owner-auth-recovery.zip"
+        saved=subprocess.run(checkpoint_cli+["backup","--database",self.database,"--owner="+self.identity["id"],
+                         "--output",checkpoint],env=self.key_env,check=True,capture_output=True)
+        restored=subprocess.run(checkpoint_cli+["restore","--owner="+self.identity["id"],"--checkpoint",checkpoint,
+                           "--trusted-sha256",saved.stdout.decode().strip(),"--into",self.dir],env=self.key_env,check=True,capture_output=True)
+        restored_dir=Path(restored.stdout.decode().strip())
+        self.assertFalse((restored_dir/"owner-auth.sqlite").exists())
+        self.database=restored_dir/"owner.sqlite"
+        self.keys_dir=restored_dir/"credentials"
+        self.store=Installation(self.database,self.identity)
+        self.addCleanup(self.store.db.close)
+        self.assertEqual(self.store.queued(),[queued])
+        self.start_backend()
+        recovered=admin("recover").stdout.decode().strip()
+        private_write(self.edge_dir/"owner-oauth-key",os.urandom(32))
+        start_embedded()
+        self.assertEqual(status_for(replacement["access_token"]),401)
+        # Existing peer delivery still works before there is any recovered owner credential.
+        self.assertEqual(self.op("send",{"body":"During owner recovery"})["status"],"received")
+        browser_op("recover",bootstrap=recovered)
+        fresh=enroll("synthetic-full")
+        self.token=fresh["access_token"]
+        self.assertEqual(self.call("identity"),previous_identity)
+        self.assertEqual(self.call("contacts"),original_contacts)
+        self.assertEqual(self.call("read_note",{"relationship_id":rid})["text"],"Synthetic retained note")
+        self.owner("deliver",{"message_id":queued["id"]})
+        self.assertEqual(self.store.queued(),[])
+        self.assertEqual(self.op("send",{"body":"After owner recovery"})["status"],"received")
+        after=self.call("send",{"relationship_id":rid,"body":"After owner recovery"})
+        self.owner("deliver",{"message_id":after["id"]})
+        self.assertEqual(len(self.call("inbox")["items"]),5)
+        for _ in range(10):
+            self.assertEqual(self.call("identity"),previous_identity)
+        print("Integrated footprint:",json.dumps({"baseline_gateway_rss_kib":baseline_rss,
+              "embedded_idle_rss_kib":idle_rss,"embedded_after_lifecycle_rss_kib":rss(),
+              "embedded_sampled_peak_rss_kib":max([idle_rss,*samples]),
+              "startup_to_owner_check_ms":startup_ms,"auth_state_before_recovery_bytes":active_state_bytes,
+              "auth_state_bytes":sum(f.stat().st_size for f in auth_dir.iterdir())}),flush=True)
+        browser.stdin.close()
+        browser.wait(timeout=10)
 
     def test_service_certificate_and_introspection_secret_renewal(self):
         stop(self.gateway_process)

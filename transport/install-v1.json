@@ -2,14 +2,14 @@
   "contract": "cypher.install",
   "version": 1,
   "protocol": "cypher-correspondence/1",
-  "release": "0.1.0-rc.2",
+  "release": "0.1.0-rc.3.auth.1",
   "repository": "https://github.com/rockdogstudios/mcp-cypher",
   "repository_path": "transport/install-v1.json",
   "endpoint_path_relative_to_mcp_base": "install/v1",
   "mcp": {"transport":"streamable-http","protocol_version":"2025-11-25","owner_scopes":["identity.read","contacts.read","contacts.manage","profiles.write","messages.read","messages.write","notes.read","notes.write"]},
   "clients": [
     {"type":"token-capable MCP client","owner_auth":"owner-provisioned scoped, expiring bearer"},
-    {"type":"browser-authorized MCP client","owner_auth":"OAuth authorization code with PKCE S256 and HTTPS introspection"}
+    {"type":"browser-authorized MCP client","owner_auth":"OAuth authorization code with PKCE S256; external HTTPS introspection or opt-in embedded owner passkey authority"}
   ],
   "requires": ["Owner approval", "Persistent private SQLite volume", "Trusted hostname certificate", "TLS 1.3 with original peer client-certificate proof", "Service-private credentials", "Linux Python 3.11+ with SQLite serialize, cryptography, jsonschema and PyJWT"],
   "install": [

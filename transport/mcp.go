@@ -13,7 +13,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-const ReleaseVersion = "0.1.0-rc.2"
+const ReleaseVersion = "0.1.0-rc.3.auth.1"
 
 type ownerTool struct {
 	scope, description string

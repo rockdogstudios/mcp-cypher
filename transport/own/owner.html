@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cypher owner access</title>
+<main>
+<h1>Cypher owner access</h1>
+<p id="message" role="status">Checking owner enrollment…</p>
+<section id="enroll" hidden>
+<label>Local enrollment code <input id="bootstrap" type="password" autocomplete="off"></label>
+<button id="register">Create passkey</button>
+</section>
+<button id="login" hidden>Sign in with passkey</button>
+<section id="consent" hidden>
+<h2>Approve agent access?</h2>
+<p id="client"></p><p id="resource"></p><p id="redirect"></p><p id="scopes"></p>
+<p>The agent may renew its access until expiry or owner revocation. Approving access does not approve individual messages or introductions.</p>
+<form method="post" action="/oauth/consent">
+<input type="hidden" name="csrf" id="csrf">
+<button name="decision" value="allow">Approve these permissions</button>
+<button name="decision" value="deny">Decline</button>
+</form>
+</section>
+<section id="manage" hidden>
+<h2>Approved agent grants</h2><ul id="grants"></ul>
+<h2>Passkeys</h2><ul id="passkeys"></ul>
+<button id="add">Add another passkey</button>
+<p>Sign in with the passkey you want to keep before retiring another. If you suspect compromise, revoke affected agent grants separately.</p>
+<button id="logout">Sign out</button>
+</section>
+</main>
+<script src="/oauth/app.js" defer></script>
+</html>

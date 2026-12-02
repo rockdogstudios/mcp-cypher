@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"flag"
+	"fmt"
 	"io"
 	"log/slog"
 	"net"
@@ -20,10 +21,13 @@ import (
 	"time"
 
 	"cypher.contact/transport"
+	"cypher.contact/transport/own"
 )
 
 func run() error {
 	filename := flag.String("config", "", "private host configuration file (non-secret settings)")
+	admin := flag.String("auth-admin", "", "offline embedded authority action: bootstrap, recover or register-client")
+	clientFile := flag.String("auth-client-file", "", "private approved client JSON for register-client")
 	flag.Parse()
 	f, err := os.Open(*filename)
 	if err != nil {
@@ -32,6 +36,7 @@ func run() error {
 	defer f.Close()
 	var config struct {
 		Listen, Socket string
+		AuthDatabase   string
 		Owner          transport.OwnerPolicy
 	}
 	dec := json.NewDecoder(f)
@@ -41,6 +46,41 @@ func run() error {
 	}
 	if dec.Decode(new(any)) != io.EOF || config.Listen == "" {
 		return errors.New("invalid host configuration")
+	}
+	if *admin != "" {
+		if config.Owner.Mode != "embedded-oauth" || config.Owner.ClientID != "" || config.Owner.Introspection != "" {
+			return errors.New("embedded-oauth owner mode required")
+		}
+		var client *own.Client
+		if *admin == "register-client" {
+			input, err := os.Open(*clientFile)
+			if err != nil {
+				return err
+			}
+			defer input.Close()
+			client = new(own.Client)
+			dec := json.NewDecoder(io.LimitReader(input, 65536))
+			dec.DisallowUnknownFields()
+			if err = dec.Decode(client); err != nil {
+				return err
+			}
+			if dec.Decode(new(any)) != io.EOF {
+				return errors.New("invalid approved client JSON")
+			}
+		} else if *clientFile != "" {
+			return errors.New("client file applies only to register-client")
+		}
+		result, err := own.Administer(context.Background(), transport.EmbeddedSettings(config.Owner, config.AuthDatabase), *admin, client)
+		if err != nil {
+			return err
+		}
+		if result != "" {
+			fmt.Fprintln(os.Stdout, result)
+		}
+		return nil
+	}
+	if *clientFile != "" {
+		return errors.New("client file applies only to offline auth administration")
 	}
 	directory := os.Getenv("CREDENTIALS_DIRECTORY")
 	cert, err := transport.Credential(directory, "tls.crt")
@@ -66,18 +106,26 @@ func run() error {
 		return errors.New("TLS credential must be valid for the canonical service hostname")
 	}
 	grantName := "oauth-client-secret"
-	if config.Owner.Mode == "local-bearer" {
+	if config.Owner.Mode == "embedded-oauth" {
+		grantName = "owner-oauth-key"
+	} else if config.Owner.Mode == "local-bearer" {
 		grantName = "owner-token-grant"
 	}
 	secret, err := transport.Credential(directory, grantName)
-	if err != nil {
+	if err != nil && config.Owner.Mode != "embedded-oauth" {
 		return err
 	}
-	handler, err := transport.NewGateway(config.Owner, secret, config.Socket, &tls.Config{MinVersion: tls.VersionTLS12})
+	var handler *transport.Gateway
+	if config.Owner.Mode == "embedded-oauth" {
+		handler, err = transport.NewEmbeddedGateway(context.Background(), config.Owner, secret, config.Socket, config.AuthDatabase)
+	} else {
+		handler, err = transport.NewGateway(config.Owner, secret, config.Socket, &tls.Config{MinVersion: tls.VersionTLS12})
+	}
 	clear(secret)
 	if err != nil {
 		return err
 	}
+	defer handler.Close()
 	listener, err := net.Listen("tcp", config.Listen)
 	if err != nil {
 		return err
