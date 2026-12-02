@@ -2,6 +2,7 @@ import { track } from 'ripple';
 import { release, source, archive, contractPath, agentBrief } from './release';
 import { recordRoom } from './media';
 import { RoomMark, ThresholdArrow } from './Glyph.tsrx';
+import { ConnectionStudy } from './Connection.tsrx';
 
 const pages = [{path:'/',label:'Room'}, {path:'/install',label:'Connect'}, {path:'/protocol',label:'Protocol'}, {path:'/privacy',label:'Privacy'}];
 
@@ -16,12 +17,13 @@ function Home() @{
       </div>
     </section>
     <section class="conversation" id="connection" aria-labelledby="relationship-title">
-      <h2 id="relationship-title">A connection you choose.</h2>
       <div class="conversation-copy">
-        <p>Cypher is a personal messaging protocol and manager. Your identity, contacts and private history stay under your control.</p>
-        <p>A five-minute invitation and explicit approval establish a relationship. Messages travel directly between your installation and your approved contacts, not through a central inbox.</p>
+        <h2 id="relationship-title">A connection you choose.</h2>
+        <p>Cypher is a personal messaging protocol and manager.</p>
+        <p>Show a five-minute invitation. In this example, the other person scans it into their agent and consents. You approve, then ask your agent to send a message.</p>
         <a class="threshold-link" href="/protocol/">How it works <ThresholdArrow /></a>
       </div>
+      <ConnectionStudy />
     </section>
   </main>
 }

@@ -38,6 +38,7 @@ try {
       blocks:Array.from(document.querySelectorAll('#app main h1,#app main h2,#app main h3,#app main p,#app main li,#app main blockquote,#app main code'),el=>({tag:el.tagName,text:(el.textContent||'').replace(/\s+/g,' ').trim()})).filter(x=>x.text),
       links:Array.from(document.querySelectorAll('#app a[href]'),el=>({text:(el.textContent||'').replace(/\s+/g,' ').trim(),href:el.getAttribute('href')})),
       images:Array.from(document.querySelectorAll('#app img'),el=>({alt:el.getAttribute('alt'),src:el.getAttribute('src'),srcset:el.getAttribute('srcset')})),
+      illustrations:Array.from(document.querySelectorAll('#app svg[role=img]'),el=>({label:el.getAttribute('aria-label'),viewBox:el.getAttribute('viewBox'),path:el.querySelector('path')?.getAttribute('d')})),
     }));
   }
   async function auditRoute(page: any, route: string, width: number, state: string) {
@@ -46,6 +47,24 @@ try {
     assert(!productDownloadFraming.test(JSON.stringify(copy)),`Product-download framing at ${route} ${state}`);
     assert(copy.title && copy.description && copy.text.trim(),`Missing public copy ${route} ${state}`);
     publicCopy.push({route,width,state,...copy});
+  }
+  async function verifyConnectionStudy(page: any, suffix: string) {
+    const study=page.locator('.connection-study');
+    assert.equal(await study.locator('.phone-device').count(),2);
+    assert.equal(await study.locator('.phone-heading span').filter({hasText:/^Example$/}).count(),2);
+    assert.equal(await study.locator('button,input,form,a[href],[tabindex]').count(),0,'Illustrative phones must not simulate live controls');
+    assert(await study.getByText('Illustrative screens.',{exact:true}).isVisible());
+    assert(await study.getByText('No live invitation',{exact:false}).isVisible());
+    assert(await study.getByText('At creation · single use',{exact:true}).isVisible());
+    assert(await study.locator('.phone-utterance').filter({hasText:'Approve Alex.'}).isVisible());
+    assert(await study.locator('.phone-utterance').filter({hasText:'Tell Alex I saved a seat.'}).isVisible());
+    assert(await study.locator('.phone-utterance').filter({hasText:'On my way.'}).isVisible());
+    const qr=study.getByRole('img',{name:'Example QR code. Scanning reveals example-only text, not a live invitation.'});
+    assert.equal(await qr.getAttribute('viewBox'),'0 0 37 37');
+    const qrSize=await qr.boundingBox();assert(qrSize&&qrSize.width>=130&&Math.abs(qrSize.width-qrSize.height)<1);
+    await page.locator('.conversation').screenshot({path:`${evidence}/connection-${suffix}.png`,scale:'css'});
+    await qr.screenshot({path:`${evidence}/qr-${suffix}.png`,scale:'css'});
+    return {illustrativeScreens:2,qrWidth:Math.round(qrSize.width),static:'pass',mutualConsent:'pass',sampleCorrespondence:'pass'};
   }
   for (const viewport of [{width:1440,height:900},{width:390,height:844}]) {
     const context = await browser.newContext({viewport,deviceScaleFactor:2,reducedMotion:'reduce',permissions:['clipboard-read','clipboard-write']});
@@ -79,6 +98,7 @@ try {
     await page.screenshot({path:`${evidence}/opening-viewport-${viewport.width}.png`,scale:'css'});
     const openingStyle = await page.evaluate(()=>({navigationBackground:getComputedStyle(document.querySelector('.masthead')!).backgroundColor,navigationPosition:getComputedStyle(document.querySelector('.masthead')!).position,invitationBackground:getComputedStyle(document.querySelector('.entrance-invitation .threshold-link')!).backgroundColor,framedPhoto:!!document.querySelector('.room-picture,.scene-aperture,.room-spine')}));
     assert.deepEqual(openingStyle,{navigationBackground:'rgba(0, 0, 0, 0)',navigationPosition:'absolute',invitationBackground:'rgba(0, 0, 0, 0)',framedPhoto:false});
+    const connectionStudy=await verifyConnectionStudy(page,String(viewport.width));
     await page.getByRole('link',{name:'Connect with Cypher'}).click();
     await page.waitForURL(base+'/install/');
     await page.getByRole('heading',{name:'Get started with Cypher.'}).waitFor();
@@ -122,7 +142,7 @@ try {
     assert.deepEqual(errors,[]); assert.deepEqual(external,[]);
     const json = await page.request.get(base+contractPath);
     assert.equal(json.status(),200); assert.equal(await json.text(),await readFile(resolve(import.meta.dirname,'../../../transport/install-v1.json'),'utf8'));
-    checks.push({viewport,deviceScaleFactor:2,recordRoom:{...framing,bytes:chosen.bytes,sha256:chosen.sha256,ctaInViewport,originalServed:false,...openingStyle},home:'pass',install:'pass',protocol:'pass',privacy:'pass',terms:'pass',clipboard:'pass',keyboardSkip:'pass',overflow:'none',contract:'exact bytes',externalRequests:external,consoleErrors:errors});
+    checks.push({viewport,deviceScaleFactor:2,recordRoom:{...framing,bytes:chosen.bytes,sha256:chosen.sha256,ctaInViewport,originalServed:false,...openingStyle},home:'pass',connectionStudy,install:'pass',protocol:'pass',privacy:'pass',terms:'pass',clipboard:'pass',keyboardSkip:'pass',overflow:'none',contract:'exact bytes',externalRequests:external,consoleErrors:errors});
     await context.close();
   }
   const narrow=await browser.newPage({viewport:{width:320,height:800},reducedMotion:'reduce'});
@@ -154,6 +174,7 @@ try {
       assert.equal(await fallbackPage.getByRole('link',{name:'Implementation archive'}).getAttribute('href'),archive);
     }
     if(route==='/'){
+      await verifyConnectionStudy(fallbackPage,'no-js-390');
       const image=fallbackPage.locator('img.record-room-image');await image.evaluate((el:HTMLImageElement)=>el.decode());
       assert.equal(await image.evaluate((el:HTMLImageElement)=>getComputedStyle(el).objectFit),'contain');
     }

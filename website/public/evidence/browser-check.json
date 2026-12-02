@@ -28,6 +28,13 @@
         "framedPhoto": false
       },
       "home": "pass",
+      "connectionStudy": {
+        "illustrativeScreens": 2,
+        "qrWidth": 185,
+        "static": "pass",
+        "mutualConsent": "pass",
+        "sampleCorrespondence": "pass"
+      },
       "install": "pass",
       "protocol": "pass",
       "privacy": "pass",
@@ -67,6 +74,13 @@
         "framedPhoto": false
       },
       "home": "pass",
+      "connectionStudy": {
+        "illustrativeScreens": 2,
+        "qrWidth": 185,
+        "static": "pass",
+        "mutualConsent": "pass",
+        "sampleCorrespondence": "pass"
+      },
       "install": "pass",
       "protocol": "pass",
       "privacy": "pass",

@@ -1,5 +1,5 @@
 {
-  "base": "http://127.0.0.1:39959",
+  "base": "http://127.0.0.1:37549",
   "surfaces": [
     {
       "route": "/install/",
@@ -63,11 +63,15 @@
       "state": "default",
       "title": "Cypher — correspondence, on your terms",
       "description": "Cypher is a personal messaging protocol and manager for private, direct, one-to-one correspondence through your own agent.",
-      "text": "Skip to content\ncypher\n.\nRoom\nConnect\nProtocol\nPrivacy\nBetween you\nand yours.\n\nPrivate, one-to-one correspondence through your own agent.\n\nConnect with Cypher\nA connection you choose.\n\nCypher is a personal messaging protocol and manager. Your identity, contacts and private history stay under your control.\n\nA five-minute invitation and explicit approval establish a relationship. Messages travel directly between your installation and your approved contacts, not through a central inbox.\n\nHow it works\ncypher.contact\n© 2026 Rock Dog Studios\nTerms & licensing\nSource repository",
+      "text": "Skip to content\ncypher\n.\nRoom\nConnect\nProtocol\nPrivacy\nBetween you\nand yours.\n\nPrivate, one-to-one correspondence through your own agent.\n\nConnect with Cypher\nA connection you choose.\n\nCypher is a personal messaging protocol and manager.\n\nShow a five-minute invitation. In this example, the other person scans it into their agent and consents. You approve, then ask your agent to send a message.\n\nHow it works\nTwo moments, one connection.\nIllustrative screens.\n\nYour agent\nExample\n\nYou\nShow my invitation.\n\n5:00\nAt creation · single use\n\nExample QR\nNo live invitation\n\nShare it privately.\n\nYour agent\nExample\n\nAgent\nAlex wants to connect.\n\nYou\nApprove Alex.\n\n✓ Connected\n\nYou\nTell Alex I saved a seat.\n\n✓ Delivered\n\nAlex\nOn my way.\n\ncypher.contact\n© 2026 Rock Dog Studios\nTerms & licensing\nSource repository",
       "accessible": [
         "Cypher home",
         "Main navigation",
-        "An empty café in warm morning sunlight, with a burgundy banquette and two round tables on the left, a coffee counter under an arch at the rear, and a wooden record shelf on the right."
+        "An empty café in warm morning sunlight, with a burgundy banquette and two round tables on the left, a coffee counter under an arch at the rear, and a wooden record shelf on the right.",
+        "Illustrative personal agent connection and correspondence",
+        "First moment: a private invitation",
+        "Example QR code. Scanning reveals example-only text, not a live invitation.",
+        "Later moment: approval and direct correspondence"
       ],
       "links": [
         "#content",
@@ -253,11 +257,15 @@
       "state": "default",
       "title": "Cypher — correspondence, on your terms",
       "description": "Cypher is a personal messaging protocol and manager for private, direct, one-to-one correspondence through your own agent.",
-      "text": "Skip to content\ncypher\n.\nRoom\nConnect\nProtocol\nPrivacy\nBetween you\nand yours.\n\nPrivate, one-to-one correspondence through your own agent.\n\nConnect with Cypher\nA connection you choose.\n\nCypher is a personal messaging protocol and manager. Your identity, contacts and private history stay under your control.\n\nA five-minute invitation and explicit approval establish a relationship. Messages travel directly between your installation and your approved contacts, not through a central inbox.\n\nHow it works\ncypher.contact\n© 2026 Rock Dog Studios\nTerms & licensing\nSource repository",
+      "text": "Skip to content\ncypher\n.\nRoom\nConnect\nProtocol\nPrivacy\nBetween you\nand yours.\n\nPrivate, one-to-one correspondence through your own agent.\n\nConnect with Cypher\nA connection you choose.\n\nCypher is a personal messaging protocol and manager.\n\nShow a five-minute invitation. In this example, the other person scans it into their agent and consents. You approve, then ask your agent to send a message.\n\nHow it works\nTwo moments, one connection.\nIllustrative screens.\n\nYour agent\nExample\n\nYou\nShow my invitation.\n\n5:00\nAt creation · single use\n\nExample QR\nNo live invitation\n\nShare it privately.\n\nYour agent\nExample\n\nAgent\nAlex wants to connect.\n\nYou\nApprove Alex.\n\n✓ Connected\n\nYou\nTell Alex I saved a seat.\n\n✓ Delivered\n\nAlex\nOn my way.\n\ncypher.contact\n© 2026 Rock Dog Studios\nTerms & licensing\nSource repository",
       "accessible": [
         "Cypher home",
         "Main navigation",
-        "An empty café in warm morning sunlight, with a burgundy banquette and two round tables on the left, a coffee counter under an arch at the rear, and a wooden record shelf on the right."
+        "An empty café in warm morning sunlight, with a burgundy banquette and two round tables on the left, a coffee counter under an arch at the rear, and a wooden record shelf on the right.",
+        "Illustrative personal agent connection and correspondence",
+        "First moment: a private invitation",
+        "Example QR code. Scanning reveals example-only text, not a live invitation.",
+        "Later moment: approval and direct correspondence"
       ],
       "links": [
         "#content",
@@ -387,11 +395,15 @@
       "state": "JavaScript disabled",
       "title": "Cypher — correspondence, on your terms",
       "description": "Cypher is a personal messaging protocol and manager for private, direct, one-to-one correspondence through your own agent.",
-      "text": "Skip to content\ncypher\n.\nRoom\nConnect\nProtocol\nPrivacy\nBetween you\nand yours.\n\nPrivate, one-to-one correspondence through your own agent.\n\nConnect with Cypher\nA connection you choose.\n\nCypher is a personal messaging protocol and manager. Your identity, contacts and private history stay under your control.\n\nA five-minute invitation and explicit approval establish a relationship. Messages travel directly between your installation and your approved contacts, not through a central inbox.\n\nHow it works\ncypher.contact\n© 2026 Rock Dog Studios\nTerms & licensing\nSource repository",
+      "text": "Skip to content\ncypher\n.\nRoom\nConnect\nProtocol\nPrivacy\nBetween you\nand yours.\n\nPrivate, one-to-one correspondence through your own agent.\n\nConnect with Cypher\nA connection you choose.\n\nCypher is a personal messaging protocol and manager.\n\nShow a five-minute invitation. In this example, the other person scans it into their agent and consents. You approve, then ask your agent to send a message.\n\nHow it works\nTwo moments, one connection.\nIllustrative screens.\n\nYour agent\nExample\n\nYou\nShow my invitation.\n\n5:00\nAt creation · single use\n\nExample QR\nNo live invitation\n\nShare it privately.\n\nYour agent\nExample\n\nAgent\nAlex wants to connect.\n\nYou\nApprove Alex.\n\n✓ Connected\n\nYou\nTell Alex I saved a seat.\n\n✓ Delivered\n\nAlex\nOn my way.\n\ncypher.contact\n© 2026 Rock Dog Studios\nTerms & licensing\nSource repository",
       "accessible": [
         "Cypher home",
         "Main navigation",
-        "An empty café in warm morning sunlight, with a burgundy banquette and two round tables on the left, a coffee counter under an arch at the rear, and a wooden record shelf on the right."
+        "An empty café in warm morning sunlight, with a burgundy banquette and two round tables on the left, a coffee counter under an arch at the rear, and a wooden record shelf on the right.",
+        "Illustrative personal agent connection and correspondence",
+        "First moment: a private invitation",
+        "Example QR code. Scanning reveals example-only text, not a live invitation.",
+        "Later moment: approval and direct correspondence"
       ],
       "links": [
         "#content",
