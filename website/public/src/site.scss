@@ -92,6 +92,9 @@ body:has(.document){background:radial-gradient(ellipse at 90% 12%,#6344292b,tran
 .document-section>.text-link{display:flex;width:fit-content}
 footer{display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap;border-top:1px solid #424a3e;padding:20px clamp(24px,4vw,64px);color:var(--sage);font-size:.9rem}
 footer a,.footer-brand{display:inline-flex;align-items:center;gap:10px;min-height:44px}
+.footer-identity,.footer-links{display:flex;align-items:center;flex-wrap:wrap;column-gap:24px;row-gap:4px}
+.footer-copyright{color:var(--sage)}
+.footer-links a{min-width:44px}
 .footer-brand .mark{width:26px;height:26px}
 footer .arrow{color:var(--amber)}
 

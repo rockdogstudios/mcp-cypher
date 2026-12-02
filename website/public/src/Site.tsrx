@@ -62,13 +62,38 @@ function Privacy() @{
     <section class="document-section"><h2>What your installation holds</h2><p>Your identity, contacts, local history and private notes are stored in your installation. Private notes stay local; shared contact profiles and messages travel to approved contacts. You decide whom to approve or revoke.</p><h2>What your host must protect</h2><p>Your keys, bearer credentials, TLS certificate, and durable database. Each host is responsible for its access logs, backups, and operational privacy. Encrypted recovery material stays under owner custody.</p><h2>This website</h2><p>This website has no accounts or central message store and does not connect to your Cypher installation or read your correspondence. External links lead to other sites with their own privacy practices.</p><a class="text-link" href={source('protocol/v1/RECOVERY.md')}>Recovery and data ownership</a></section>
   </main>
 }
+function Terms() @{
+  <main id="content" class="document terms-document">
+    <h1>Terms <em>&amp; licensing.</em></h1>
+    <p class="lede">Cypher is a self-hosted correspondence component. This website, from Rock Dog Studios, provides product information, links to release files and installation guidance. It is not a hosted messaging or account service.</p>
+    <section class="document-section" aria-labelledby="licensing-title">
+      <h2 id="licensing-title">Software and source</h2>
+      <p>Cypher’s source code and pre-release are publicly available. No project-wide software license is included in version {release.version}. Publication of the source is not itself an open-source license grant. Consult the project repository for current licensing information; these website terms do not replace or expand any applicable license.</p>
+      <a class="text-link" href={release.repo}>Project source and licensing information</a>
+      <a class="text-link" href={`${release.repo}/tree/${release.revision}`}>Source for {release.version}</a>
+      <p>The release archive includes THIRD-PARTY.txt with notices and licenses for bundled dependencies. Their respective rights holders retain their attribution. Follow the applicable license terms and retain required notices.</p>
+      <a class="text-link" href={archive}>Release archive with third-party notices</a>
+    </section>
+    <section class="document-section" aria-labelledby="operator-title">
+      <h2 id="operator-title">Your installation</h2>
+      <p>You choose and operate your own host, MCP client and credentials. Check the installation requirements, approve changes before they are made, keep your software and access controls up to date, and protect your keys, contact data and backups. Verify that your recovery process works.</p>
+      <p>Use hosts and accounts you are authorized to access, respect the consent and privacy of your contacts, and comply with applicable law. Do not use the website or installations to impersonate others, gain unauthorized access, or send unwanted or abusive correspondence.</p>
+      <a class="text-link" href="/install/">Installation requirements</a><a class="text-link" href="/privacy/">Privacy and data ownership</a>
+    </section>
+    <section class="document-section" aria-labelledby="scope-title">
+      <h2 id="scope-title">Scope and availability</h2>
+      <p>Cypher is a pre-release. Assess its suitability before relying on it. This website does not operate your installation or promise availability, security, compatibility, message delivery or ongoing support. Third-party services have their own terms and privacy practices.</p>
+      <p>Nothing here changes rights you have under applicable law or a software license. The Cypher name, site design and imagery are separate from software licensing; this page grants no additional rights to these materials.</p>
+    </section>
+  </main>
+}
 export function Site(props: { current: string }) @{
   const current = props.current;
   <>
   <a class="skip" href="#content">Skip to content</a>
   <header class={current === '/' ? 'masthead entrance-nav' : 'masthead'}><a class="wordmark" href="/" aria-label="Cypher home"><RoomMark /> cypher<span>.</span></a><nav aria-label="Main navigation">@for (const page of pages) { <a href={page.path === '/' ? '/' : page.path+'/'} aria-current={current === page.path ? 'page' : undefined}>{page.label}</a> }</nav></header>
-  @if (current === '/install') { <Install /> } @else if (current === '/protocol') { <Protocol /> } @else if (current === '/privacy') { <Privacy /> } @else { <Home /> }
-  <footer><div class="footer-brand"><RoomMark/><span>cypher.contact</span></div><a href={release.repo}>Source repository <ThresholdArrow /></a></footer>
+  @if (current === '/install') { <Install /> } @else if (current === '/protocol') { <Protocol /> } @else if (current === '/privacy') { <Privacy /> } @else if (current === '/terms') { <Terms /> } @else { <Home /> }
+  <footer><div class="footer-identity"><div class="footer-brand"><RoomMark/><span>cypher.contact</span></div><span class="footer-copyright">© 2026 Rock Dog Studios</span></div><div class="footer-links"><a href="/terms/" aria-current={current === '/terms' ? 'page' : undefined}>Terms &amp; licensing</a><a href={release.repo}>Source repository <ThresholdArrow /></a></div></footer>
   </>
 }
 
@@ -77,12 +102,14 @@ export function HomePage() @{ <Site current="/" /> }
 export function InstallPage() @{ <Site current="/install" /> }
 export function ProtocolPage() @{ <Site current="/protocol" /> }
 export function PrivacyPage() @{ <Site current="/privacy" /> }
+export function TermsPage() @{ <Site current="/terms" /> }
 
 export function pageForPath(pathname: string) {
   switch (pathname.replace(/\/$/, '') || '/') {
     case '/install': return InstallPage;
     case '/protocol': return ProtocolPage;
     case '/privacy': return PrivacyPage;
+    case '/terms': return TermsPage;
     default: return HomePage;
   }
 }

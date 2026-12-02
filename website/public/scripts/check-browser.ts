@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 const root = resolve(import.meta.dirname, '../dist');
 const evidence = process.env.CYPHER_BROWSER_EVIDENCE ? resolve(process.env.CYPHER_BROWSER_EVIDENCE) : resolve(import.meta.dirname, '../evidence');
 await mkdir(evidence, { recursive: true });
-const knownPages = new Set(['/', '/install/', '/protocol/', '/privacy/']);
+const knownPages = new Set(['/', '/install/', '/protocol/', '/privacy/', '/terms/']);
 const discoveryPaths = new Set(['/llms.txt','/robots.txt','/sitemap.xml']);
 const delivery = JSON.parse(await readFile(resolve(import.meta.dirname,'../../editorial/opening-time/delivery.json'),'utf8'));
 const mediaPaths = new Set<string>(delivery.derivatives.map((asset:{url:string})=>asset.url));
@@ -29,7 +29,7 @@ try {
   const publicCopy = [];
   const semanticParity = new Map<string,unknown>();
   const forbidden = /\b(?:brindle|dsd operator|placeholder|lorem ipsum|owner-approved installation|verified standalone linux candidate|pre-release candidate|review verification evidence|staging only|internal project|editorial review)\b|\/REVIEW\.md/i;
-  const routes = [['/','Between you and yours.'],['/install/','Install Cypher.'],['/protocol/','Two ends. One connection.'],['/privacy/','Yours stays yours.']];
+  const routes = [['/','Between you and yours.'],['/install/','Install Cypher.'],['/protocol/','Two ends. One connection.'],['/privacy/','Yours stays yours.'],['/terms/','Terms & licensing.']];
   async function semanticContent(page: any) {
     return page.evaluate(()=>({
       title:document.title,
@@ -95,13 +95,23 @@ try {
     await page.getByRole('status').getByText('SHA-256 copied.').waitFor();
     assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),release.digest);
     await auditRoute(page,'/install/',viewport.width,'checksum copied');
-    for (const [route, heading] of [['/protocol/','Two ends. One connection.'],['/privacy/','Yours stays yours.'],['/','Between you and yours.'],['/install/','Install Cypher.']]) {
+    for (const [route, heading] of routes) {
       await page.goto(base+route);
       await page.getByRole('heading',{name:heading}).waitFor();
       await auditRoute(page,route,viewport.width,'default');
       if (viewport.width===390) semanticParity.set(route,await semanticContent(page));
-      assert.equal(await page.locator('nav [aria-current=page]').count(),1);
-      if (route==='/protocol/'||route==='/privacy/') await page.screenshot({path:`${evidence}/${route.slice(1,-1)}-${viewport.width}.png`,fullPage:true,scale:'css'});
+      assert.equal(await page.locator('a[aria-current=page]').count(),1);
+      assert.equal(await page.locator('.footer-copyright').textContent(),'© 2026 Rock Dog Studios');
+      assert.equal(await page.getByRole('link',{name:'Terms & licensing',exact:true}).getAttribute('href'),'/terms/');
+      assert.equal(await page.getByRole('link',{name:'Source repository'}).getAttribute('href'),release.repo);
+      assert(await page.locator('.footer-links a').evaluateAll(els=>els.every(el=>{const r=el.getBoundingClientRect();return r.width>=44&&r.height>=44})));
+      if(route==='/terms/'){
+        assert.equal(await page.getByRole('link',{name:'Project source and licensing information'}).getAttribute('href'),release.repo);
+        assert.equal(await page.getByRole('link',{name:`Source for ${release.version}`}).getAttribute('href'),`${release.repo}/tree/${release.revision}`);
+        assert.equal(await page.getByRole('link',{name:'Release archive with third-party notices'}).getAttribute('href'),archive);
+        assert(await page.locator('main').getByText('No project-wide software license is included',{exact:false}).isVisible());
+      }
+      if (route==='/protocol/'||route==='/privacy/'||route==='/terms/') await page.screenshot({path:`${evidence}/${route.slice(1,-1)}-${viewport.width}.png`,fullPage:true,scale:'css'});
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${viewport.width} overflow at ${route}`);
       await page.keyboard.press('Tab');
       assert.equal(await page.evaluate(()=>document.activeElement?.textContent?.trim()),'Skip to content');
@@ -109,11 +119,11 @@ try {
     assert.deepEqual(errors,[]); assert.deepEqual(external,[]);
     const json = await page.request.get(base+contractPath);
     assert.equal(json.status(),200); assert.equal(await json.text(),await readFile(resolve(import.meta.dirname,'../../../transport/install-v1.json'),'utf8'));
-    checks.push({viewport,deviceScaleFactor:2,recordRoom:{...framing,bytes:chosen.bytes,sha256:chosen.sha256,ctaInViewport,originalServed:false,...openingStyle},home:'pass',install:'pass',protocol:'pass',privacy:'pass',clipboard:'pass',keyboardSkip:'pass',overflow:'none',contract:'exact bytes',externalRequests:external,consoleErrors:errors});
+    checks.push({viewport,deviceScaleFactor:2,recordRoom:{...framing,bytes:chosen.bytes,sha256:chosen.sha256,ctaInViewport,originalServed:false,...openingStyle},home:'pass',install:'pass',protocol:'pass',privacy:'pass',terms:'pass',clipboard:'pass',keyboardSkip:'pass',overflow:'none',contract:'exact bytes',externalRequests:external,consoleErrors:errors});
     await context.close();
   }
   const narrow=await browser.newPage({viewport:{width:320,height:800},reducedMotion:'reduce'});
-  for(const [route,heading] of [['/','Between you and yours.'],['/install/','Install Cypher.'],['/protocol/','Two ends. One connection.'],['/privacy/','Yours stays yours.']]) {
+  for(const [route,heading] of routes) {
     await narrow.goto(base+route); await narrow.getByRole('heading',{name:heading}).waitFor();
     assert(await narrow.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`320px overflow at ${route}`);
   }
@@ -129,8 +139,11 @@ try {
     assert(html.includes('href="/llms.txt"'));assert(html.includes('href="/install/v1.json"'));
     await fallbackPage.getByRole('heading',{name:heading,exact:true}).waitFor({state:'visible'});
     assert.equal(await fallbackPage.locator('#app main').count(),1);
+    assert.equal(await fallbackPage.locator('.footer-copyright').textContent(),'© 2026 Rock Dog Studios');
+    assert.equal(await fallbackPage.getByRole('link',{name:'Terms & licensing',exact:true}).getAttribute('href'),'/terms/');
     assert.equal(await fallbackPage.locator('noscript main').count(),0);
     assert.equal(await fallbackPage.locator('link[rel=stylesheet]').count(),1);
+    assert.equal(await fallbackPage.locator('link[rel=canonical]').getAttribute('href'),`https://cypher.contact${route}`);
     assert.deepEqual(await semanticContent(fallbackPage),semanticParity.get(route),`Static/hydrated content differs on ${route}`);
     if(route==='/install/'){
       assert.equal(await fallbackPage.getByRole('button',{name:'Copy agent brief'}).isVisible(),false);
@@ -147,15 +160,19 @@ try {
   }
   const llms=await fallbackPage.request.get(base+'/llms.txt');assert.equal(llms.status(),200);assert.match(llms.headers()['content-type'],/text\/plain/);
   const text=await llms.text();assert.equal(text,await readFile(resolve(import.meta.dirname,'../public/llms.txt'),'utf8'));
-  for(const href of ['https://cypher.contact/','https://cypher.contact/install/v1.json',archive,'https://cypher.contact/protocol/','https://cypher.contact/privacy/'])assert(text.includes(href),href);
+  for(const href of ['https://cypher.contact/','https://cypher.contact/install/v1.json',archive,'https://cypher.contact/protocol/','https://cypher.contact/privacy/','https://cypher.contact/terms/'])assert(text.includes(href),href);
   assert(!forbidden.test(text));discovery.llms='200 text/plain; canonical links and immutable package verified';
   const contract=await fallbackPage.request.get(base+contractPath);assert.equal(contract.status(),200);assert.equal(await contract.text(),await readFile(resolve(import.meta.dirname,'../../../transport/install-v1.json'),'utf8'));discovery.contract='200 exact bytes';
-  for(const path of ['/robots.txt','/sitemap.xml']){const response=await fallbackPage.request.get(base+path);assert.equal(response.status(),200);assert.equal(await response.text(),await readFile(resolve(import.meta.dirname,'../public'+path),'utf8'));}discovery.sitemap='robots and sitemap 200, unchanged bytes';
+  for(const path of ['/robots.txt','/sitemap.xml']){const response=await fallbackPage.request.get(base+path);assert.equal(response.status(),200);assert.equal(await response.text(),await readFile(resolve(import.meta.dirname,'../public'+path),'utf8'));}const sitemap=await fallbackPage.request.get(base+'/sitemap.xml'); const sitemapText=await sitemap.text(); for(const [route] of routes)assert(sitemapText.includes(`<loc>https://cypher.contact${route}</loc>`),route); discovery.sitemap='robots and sitemap 200; all five canonical routes listed';
   await fallbackPage.goto(base+'/');
   await fallbackPage.getByRole('link',{name:'Install Cypher',exact:true}).click();
   await fallbackPage.waitForURL(base+'/install/');
   await fallbackPage.getByRole('heading',{name:'Install Cypher.'}).waitFor();
-  discovery.navigation='JavaScript-disabled homepage to direct install passed';
+  await fallbackPage.goto(base+'/');
+  await fallbackPage.getByRole('link',{name:'Terms & licensing',exact:true}).click();
+  await fallbackPage.waitForURL(base+'/terms/');
+  await fallbackPage.getByRole('heading',{name:'Terms & licensing.'}).waitFor();
+  discovery.navigation='JavaScript-disabled homepage to direct install and footer to terms passed';
   await fallback.close();
   // Pause the browser module: prove the already-visible static DOM is adopted, not recreated.
   const hydration=await browser.newContext({viewport:{width:1440,height:900},permissions:['clipboard-read','clipboard-write']});
@@ -181,6 +198,6 @@ try {
   await deniedPage.getByRole('status').getByText('Clipboard unavailable. Select and copy the text instead.').waitFor();
   await auditRoute(deniedPage,'/install/',390,'clipboard unavailable');await denied.close();
   await writeFile(`${evidence}/public-copy-check.json`,JSON.stringify({base,surfaces:publicCopy,internalCopyMatches:0},null,2)+'\n');
-  await writeFile(`${evidence}/browser-check.json`,JSON.stringify({checks,narrow320:'all four routes no horizontal overflow'},null,2)+'\n');
+  await writeFile(`${evidence}/browser-check.json`,JSON.stringify({checks,narrow320:'all five routes no horizontal overflow'},null,2)+'\n');
   console.log(JSON.stringify({checks},null,2));
 } finally { await browser?.close(); server?.stop(true); }

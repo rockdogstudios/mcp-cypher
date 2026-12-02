@@ -1,10 +1,10 @@
 {
-  "base": "http://127.0.0.1:33265",
+  "base": "http://127.0.0.1:41825",
   "routes": [
     {
       "route": "/",
       "http": 200,
-      "htmlBytes": 4415,
+      "htmlBytes": 4587,
       "semanticParity": "exact",
       "noJavaScript": "pass",
       "title": "Cypher — correspondence, on your terms"
@@ -12,7 +12,7 @@
     {
       "route": "/install/",
       "http": 200,
-      "htmlBytes": 5858,
+      "htmlBytes": 6030,
       "semanticParity": "exact",
       "noJavaScript": "pass",
       "title": "Install Cypher"
@@ -20,7 +20,7 @@
     {
       "route": "/protocol/",
       "http": 200,
-      "htmlBytes": 4057,
+      "htmlBytes": 4229,
       "semanticParity": "exact",
       "noJavaScript": "pass",
       "title": "Cypher protocol"
@@ -28,15 +28,23 @@
     {
       "route": "/privacy/",
       "http": 200,
-      "htmlBytes": 3726,
+      "htmlBytes": 3898,
       "semanticParity": "exact",
       "noJavaScript": "pass",
       "title": "Cypher privacy"
+    },
+    {
+      "route": "/terms/",
+      "http": 200,
+      "htmlBytes": 5808,
+      "semanticParity": "exact",
+      "noJavaScript": "pass",
+      "title": "Cypher terms & licensing"
     }
   ],
-  "navigation": "JavaScript-disabled homepage to direct install passed",
+  "navigation": "JavaScript-disabled homepage to direct install and footer to terms passed",
   "llms": "200 text/plain; canonical links and immutable package verified",
   "contract": "200 exact bytes",
-  "sitemap": "robots and sitemap 200, unchanged bytes",
+  "sitemap": "robots and sitemap 200; all five canonical routes listed",
   "hydration": "same static main node; Ripple clipboard interaction passed"
 }

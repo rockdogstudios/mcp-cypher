@@ -7,7 +7,7 @@ const project=resolve(import.meta.dirname,'..');
 const forbidden=/\b(?:brindle|dsd operator|placeholder|lorem ipsum|owner-approved installation|verified standalone linux candidate|pre-release candidate|review verification evidence|staging only|internal project|editorial review)\b|\/REVIEW\.md/i;
 
 test('all public copy sources exclude internal/project review language', () => {
-  for(const file of ['src/Site.tsrx','src/media.ts','src/release.ts','index.html','install/index.html','protocol/index.html','privacy/index.html','public/llms.txt']) {
+  for(const file of ['src/Site.tsrx','src/media.ts','src/release.ts','index.html','install/index.html','protocol/index.html','privacy/index.html','terms/index.html','public/llms.txt']) {
     expect(readFileSync(resolve(project,file),'utf8')).not.toMatch(forbidden);
   }
 });

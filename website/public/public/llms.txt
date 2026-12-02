@@ -16,5 +16,6 @@
 - [Protocol](https://cypher.contact/protocol/): invitation, approval, and correspondence.
 - [Protocol v1 reference](https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/README.md): versioned technical specification.
 - [Privacy](https://cypher.contact/privacy/): data ownership and host responsibilities.
+- [Terms & licensing](https://cypher.contact/terms/): website scope, release licensing information and self-hosted responsibilities.
 
 Read the installation contract and obtain the owner's approval before installing or provisioning anything.

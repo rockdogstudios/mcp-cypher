@@ -13,6 +13,7 @@ export default defineConfig(({ isSsrBuild }) => ({
         install: resolve(import.meta.dirname, 'install/index.html'),
         protocol: resolve(import.meta.dirname, 'protocol/index.html'),
         privacy: resolve(import.meta.dirname, 'privacy/index.html'),
+        terms: resolve(import.meta.dirname, 'terms/index.html'),
       } },
     }),
   },

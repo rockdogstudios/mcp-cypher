@@ -31,6 +31,7 @@
       "install": "pass",
       "protocol": "pass",
       "privacy": "pass",
+      "terms": "pass",
       "clipboard": "pass",
       "keyboardSkip": "pass",
       "overflow": "none",
@@ -69,6 +70,7 @@
       "install": "pass",
       "protocol": "pass",
       "privacy": "pass",
+      "terms": "pass",
       "clipboard": "pass",
       "keyboardSkip": "pass",
       "overflow": "none",
@@ -77,5 +79,5 @@
       "consoleErrors": []
     }
   ],
-  "narrow320": "all four routes no horizontal overflow"
+  "narrow320": "all five routes no horizontal overflow"
 }

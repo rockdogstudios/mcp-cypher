@@ -5,7 +5,7 @@ import { pageForPath } from './Site.tsrx';
 
 // Build-time only: no listening socket, external service or server bundle in dist.
 const dist = resolve(import.meta.dirname, '../dist');
-const routes = ['/', '/install/', '/protocol/', '/privacy/'] as const;
+const routes = ['/', '/install/', '/protocol/', '/privacy/', '/terms/'] as const;
 for (const route of routes) {
   const { body, head, css, topLevelError } = await prerender(pageForPath(route));
   if (topLevelError) throw topLevelError;
