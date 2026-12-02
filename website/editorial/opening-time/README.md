@@ -1,6 +1,6 @@
 # Opening hour — an inhabitable world, not a cast
 
-**State:** proposed location design. No image generation, master acceptance, registration, or ambassador work has occurred. The technical launch does not depend on this record.
+**State:** proposed location design. Owner declined the $36 media-production allowance; authorized external media spend is $0. No image generation, master acceptance, registration, or ambassador work has occurred. The technical launch does not depend on this record.
 
 ## First create a world
 
@@ -21,7 +21,13 @@ This contemporary neighborhood corner café is intimate by design—not a showro
 
 Coordinate system is interior southwest (0,0,0); east is +x; north +y; up +z. Do not mirror the room in reverse views. Counter C1 is fixed to the north, windows W1/W2 to the east, entrance E1 to the south; B1 leads into prep north of the frame. Artwork, menu lettering and brands are absent. The six loose-chair and four table positions and seat geometry must be resolved against A01 before expanding the set. The declared opening light state stays locked to east-southeast, 18° elevation. Master A01 is a proposed 28 mm at 1.52 m with the named axis and target. A02/A03 are real camera movements, not crops. `python3 render-blockout.py` projects fixed geometry from A01 and verifies that key opening/counter anchors fit; this checks framing only, not photographic continuity. No claim of unseen architecture beyond the footprint is accepted.
 
-## Costed, gated image plan (USD planning allowance, not an external quote)
+## Launch decision: $0 external media spend
+
+Keep the already implemented typographic opening edition: warm paper, morning-window light, folio timestamp and the direct installation path. It requires no external image, generation, license purchase, talent work, or media service. No approved empty café photograph is available in the release workspace; historical casting studies are not approved publication assets and do not satisfy this brief. Do not substitute an unrelated stock café or a person-bearing asset.
+
+Retain the already-authored scene JSON and local plan/perspective SVGs as review-only continuity references. They are not photography and are not published as finished promotional imagery. Any later owner-authorized, exact approved empty location delivery can occupy the editorial field without changing product routes. The site can launch in this form without waiting for a photograph.
+
+## Declined historical image estimate (not an approved budget or provider quote)
 
 | Scope | Units | Allowance |
 |---|---:|---:|
@@ -31,7 +37,11 @@ Coordinate system is interior southwest (0,0,0); east is +x; north +y; up +z. Do
 | Location continuity review, export originals/derivatives, next-week reference handoff | 4 hours at assumed $75/hour internal planning rate | $300 labor allowance |
 | **Proposed ceiling** | 9 renders, 4 staff hours | **$36 external provider + $300 internal labor** |
 
-The $4/render ceiling is a conservative proposed budget allocation, **not an asserted Brindle model rate**. Before any render, Brindle must confirm exact provider/model, dimensions, estimated per-attempt cost, total authorization and private intake path. If the quote exceeds cap, reduce attempts or request a revised explicit spend decision. Zero external spend authorized or incurred here. No model/person generation is within the estimate or approval.
+The $36 was 9 possible attempts × an assumed $4 allowance: three initial alternatives to select the master ($12), two correction attempts for that selected view ($8), and two attempts each for two matching supporting angles ($16). The latter four attempts were for future continuity, not required for launch. The $300 labor estimate was separate hypothetical internal planning time, not a provider charge or a purchase. The $4 figure was an illustrative conservative allowance, **not a verified Brindle model rate or quote**; the owner has declined it. No charge was incurred and none is authorized.
+
+### Deferred continuity sequence (not an instruction to generate)
+
+Keep the following only as a future reference if the owner separately authorizes a specific scope and the provider confirms actual cost. It does not grant spend, intake, registration, or publication permission.
 
 1. Owner reviews proposed geometry, opening state and shot frame, and explicitly authorizes a named capped **empty location** generation run. Brindle/DSD independently selects resources within its grants. Cypher has no Operator access, credentials, mounts or catalog client.
 2. One empty establishing A01 master is proposed at >= 3072×2048, 3:2; no text overlay, people, silhouettes, reflections, or vehicles. Preserve full original and exact provider/settings receipt. Reject changed openings, furniture layout, key light or implausible floor contact. Review its exact SHA-256 and dimensions; **owner acceptance of A01 only** precedes all support generation.

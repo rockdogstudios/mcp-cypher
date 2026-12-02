@@ -1,6 +1,6 @@
 # cypher.contact · Opening edition
 
-Static, local-data-free product website. It does not host user correspondence, store contacts, register people or authenticate agents. It introduces the standalone release and leads to its immutable archive, documentation and versioned installation contract. The opening-time café is editorial only; no photography or cast is approved for publication yet. See [location proposal](../editorial/opening-time/README.md).
+Static, local-data-free product website. It does not host user correspondence, store contacts, register people or authenticate agents. It introduces the standalone release and leads to its immutable archive, documentation and versioned installation contract. The opening-time café is editorial only; no photography or cast is approved for publication. The owner declined the $36 image allowance: the implemented typographic opening edition is the no-cost media launch option. No image purchase, license, paid generation, or promotional master is required for release. See [location proposal](../editorial/opening-time/README.md).
 
 ## Build and review
 
@@ -29,4 +29,4 @@ The review build is not a public deployment. The observed `https://cypher.contac
 - Actual 1440×900 and 390×844 direct-route checks, CTA, scope-free installation copy, same-origin byte-exact JSON, clipboard, first keyboard focus, zero overflow, page errors and external requests.
 - Build JS ≈34 KB (gzip ≈14 KB); CSS ≈7 KB (gzip ≈2.4 KB). No paid images, fonts, trackers or runtime media connectors.
 
-A future approved café still is a separate delivery and rights review. Preserve its 3:2 master separately from responsive web derivatives; serve only approved published bytes and embed no DSD Operator or Brindle credentials, URLs for administrative calls, or private resource references. No current or planned ambassador submission is authorized.
+A future approved café still is a separate delivery and rights review, not an authorized expense. External media spend remains $0 until separately approved. Preserve its 3:2 master separately from responsive web derivatives; serve only approved published bytes and embed no DSD Operator or Brindle credentials, URLs for administrative calls, or private resource references. No current or planned ambassador submission is authorized.
