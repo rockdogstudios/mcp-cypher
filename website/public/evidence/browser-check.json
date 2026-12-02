@@ -5,6 +5,23 @@
         "width": 1440,
         "height": 900
       },
+      "deviceScaleFactor": 2,
+      "recordRoom": {
+        "src": "/media/record-room-1536.webp",
+        "ratio": 1.601865547020373,
+        "naturalRatio": 1.5,
+        "objectFit": "cover",
+        "width": 1049,
+        "height": 655,
+        "fullyInViewport": true,
+        "transform": "none",
+        "objectPosition": "50% 50%",
+        "bytes": 215218,
+        "sha256": "570876fa7f53ee259129511a7d018c17eac2a5c97cd67c3bf0a412e54084a82c",
+        "ctaInViewport": true,
+        "originalServed": false,
+        "frameInteraction": "keyboard full-frame and return passed; same derivative"
+      },
       "home": "pass",
       "install": "pass",
       "protocol": "pass",
@@ -20,6 +37,23 @@
       "viewport": {
         "width": 390,
         "height": 844
+      },
+      "deviceScaleFactor": 2,
+      "recordRoom": {
+        "src": "/media/record-room-900.webp",
+        "ratio": 1.5042110073774237,
+        "naturalRatio": 1.5020746887966805,
+        "objectFit": "contain",
+        "width": 360,
+        "height": 239,
+        "fullyInViewport": true,
+        "transform": "none",
+        "objectPosition": "50% 50%",
+        "bytes": 86026,
+        "sha256": "6d6ed890a451bfb229d0e846f40008cfab2c6ac7865dd521b95ba9006607f847",
+        "ctaInViewport": true,
+        "originalServed": false,
+        "frameInteraction": "phone already shows full 3:2"
       },
       "home": "pass",
       "install": "pass",

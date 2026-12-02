@@ -1,0 +1,70 @@
+{
+  "schema": "cypher.editorial.delivery/1",
+  "name": "The Record Room",
+  "edition": "opening-hour-01",
+  "approval": {
+    "scope": "Owner selected exact 1536x1024 PNG as first empty cafe master for Cypher promotional website; resizing and WebP encoding only.",
+    "status": "owner_approved_source",
+    "operator_registration": "not_registered_or_verified",
+    "external_media_spend_usd": 0,
+    "ambassadors": "on_hold"
+  },
+  "master": {
+    "path": "website/editorial/opening-time/masters/Cypher-02-Record-Room.png",
+    "format": "image/png",
+    "width": 1536,
+    "height": 1024,
+    "bytes": 2588384,
+    "sha256": "6291e1b5f62a926cf30e9d5237df638357eb49f04c7b7b29ebb8f9f178eb407b"
+  },
+  "derivatives": [
+    {
+      "path": "website/public/public/media/record-room-600.webp",
+      "url": "/media/record-room-600.webp",
+      "format": "image/webp",
+      "width": 600,
+      "height": 400,
+      "bytes": 45718,
+      "sha256": "3bbab4fcc9c95938993e32bf741cfce925d9abd78ddd81e6e017020dc8a5562b",
+      "encoding": {
+        "tool": "cwebp 1.3.2",
+        "quality": 84,
+        "method": 6,
+        "metadata": "none",
+        "transform": "resize full original 3:2; no cropping, flip, retouch, addition, or color-grade"
+      }
+    },
+    {
+      "path": "website/public/public/media/record-room-900.webp",
+      "url": "/media/record-room-900.webp",
+      "format": "image/webp",
+      "width": 900,
+      "height": 600,
+      "bytes": 86026,
+      "sha256": "6d6ed890a451bfb229d0e846f40008cfab2c6ac7865dd521b95ba9006607f847",
+      "encoding": {
+        "tool": "cwebp 1.3.2",
+        "quality": 84,
+        "method": 6,
+        "metadata": "none",
+        "transform": "resize full original 3:2; no cropping, flip, retouch, addition, or color-grade"
+      }
+    },
+    {
+      "path": "website/public/public/media/record-room-1536.webp",
+      "url": "/media/record-room-1536.webp",
+      "format": "image/webp",
+      "width": 1536,
+      "height": 1024,
+      "bytes": 215218,
+      "sha256": "570876fa7f53ee259129511a7d018c17eac2a5c97cd67c3bf0a412e54084a82c",
+      "encoding": {
+        "tool": "cwebp 1.3.2",
+        "quality": 83,
+        "method": 6,
+        "metadata": "none",
+        "transform": "resize full original 3:2; no cropping, flip, retouch, addition, or color-grade"
+      }
+    }
+  ]
+}

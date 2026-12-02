@@ -1,0 +1,330 @@
+{
+  "schema": "cypher.editorial.location-proposal/1",
+  "location_key": "cypher-opening-cafe",
+  "scene_key": "opening-hour",
+  "status": "proposed_geometry_not_approved_media",
+  "fictional_setting": "Neighborhood corner caf\u00e9 on a mixed-use urban block; opening time, 06:42 local solar time in a chosen late-spring light state. No named real venue.",
+  "frame": {
+    "units": "metres (authored design dimensions, not measured)",
+    "origin": "southwest inside floor corner",
+    "axes": "+x east (street glazing), +y north (service counter), +z up",
+    "interior_extent": [
+      6.8,
+      5.7,
+      3.15
+    ]
+  },
+  "fixed_landmarks": [
+    {
+      "id": "E1",
+      "kind": "street entrance",
+      "wall": "south",
+      "from": 0.38,
+      "to": 1.42,
+      "height": 2.35,
+      "adjacent": "south sidewalk, no step",
+      "door_swing": "inward, west hinge; held along west jamb when open"
+    },
+    {
+      "id": "W1",
+      "kind": "street window",
+      "wall": "east",
+      "from": 0.75,
+      "to": 2.45,
+      "sill": 0.62,
+      "head": 2.83
+    },
+    {
+      "id": "W2",
+      "kind": "street window",
+      "wall": "east",
+      "from": 2.85,
+      "to": 4.68,
+      "sill": 0.62,
+      "head": 2.83
+    },
+    {
+      "id": "B1",
+      "kind": "back-room door",
+      "wall": "north",
+      "from": 0.53,
+      "to": 1.53,
+      "height": 2.12,
+      "adjacent": "service/prep room north (unseen, not yet approved)"
+    },
+    {
+      "id": "C1",
+      "kind": "walnut counter with pale stone top",
+      "box": [
+        2.7,
+        4.65,
+        0,
+        3.63,
+        0.78,
+        1.05
+      ]
+    },
+    {
+      "id": "S1",
+      "kind": "west leather banquette",
+      "box": [
+        0.17,
+        2.13,
+        0,
+        0.63,
+        2.24,
+        0.47
+      ]
+    },
+    {
+      "id": "T1",
+      "kind": "street two-top",
+      "center": [
+        5.2,
+        1.63,
+        0.75
+      ],
+      "size": [
+        0.68,
+        0.68
+      ]
+    },
+    {
+      "id": "T2",
+      "kind": "street two-top",
+      "center": [
+        5.2,
+        3.55,
+        0.75
+      ],
+      "size": [
+        0.68,
+        0.68
+      ]
+    },
+    {
+      "id": "T3",
+      "kind": "banquette two-top",
+      "center": [
+        1.21,
+        2.7,
+        0.75
+      ],
+      "size": [
+        0.68,
+        0.68
+      ]
+    },
+    {
+      "id": "T4",
+      "kind": "banquette two-top",
+      "center": [
+        1.21,
+        3.9,
+        0.75
+      ],
+      "size": [
+        0.68,
+        0.68
+      ]
+    },
+    {
+      "id": "P1",
+      "kind": "painted plaster structural pier",
+      "box": [
+        6.55,
+        2.45,
+        0,
+        0.25,
+        0.4,
+        3.15
+      ]
+    },
+    {
+      "id": "L1",
+      "kind": "warm opal pendant trio",
+      "centers": [
+        [
+          3.25,
+          5.0,
+          2.42
+        ],
+        [
+          4.5,
+          5.0,
+          2.42
+        ],
+        [
+          5.75,
+          5.0,
+          2.42
+        ]
+      ]
+    },
+    {
+      "id": "CHAIRS",
+      "kind": "six bentwood loose chairs; facing their respective table",
+      "centers_xy": [
+        [
+          4.51,
+          1.63
+        ],
+        [
+          5.89,
+          1.63
+        ],
+        [
+          4.51,
+          3.55
+        ],
+        [
+          5.89,
+          3.55
+        ],
+        [
+          1.89,
+          2.7
+        ],
+        [
+          1.89,
+          3.9
+        ]
+      ],
+      "footprint_m": [
+        0.43,
+        0.43
+      ]
+    }
+  ],
+  "zones": {
+    "arrival": "southwest E1 to center aisle",
+    "street_tables": "east T1/T2, views onto empty pavement",
+    "west_nook": "west T3/T4 and banquette",
+    "service": "north, C1 and B1",
+    "clear_walk_lane": "x 2.25\u20134.35, y 0.65\u20134.35"
+  },
+  "staging_points_pending_future_approval": [
+    {
+      "id": "SP-A",
+      "position": [
+        4.16,
+        1.63,
+        0
+      ],
+      "use": "pause by T1; window-side and aisle-side occlusion test"
+    },
+    {
+      "id": "SP-B",
+      "position": [
+        3.8,
+        3.55,
+        0
+      ],
+      "use": "approach T2 or pass toward C1; keep walkway clear"
+    },
+    {
+      "id": "SP-C",
+      "position": [
+        2.2,
+        2.7,
+        0
+      ],
+      "use": "brief arrival near T3, leave E1 available"
+    }
+  ],
+  "lighting": {
+    "id": "morning-0642",
+    "solar_azimuth_deg_clockwise_from_north": 110,
+    "solar_elevation_deg": 18,
+    "key": "east street light, warm-gold, enters W1/W2; shadows fall west-northwest",
+    "secondary": "cool soft north/sky bounce; pendants at 2700 K dim and visibly on",
+    "exposure_intent": "natural highlight roll-off, interior detail; no night, rain, blown windows or theatrical artificial spots",
+    "outside": "empty concrete sidewalk, opposite brick shop frontage, no moving vehicles or people, no readable signage or trademarks"
+  },
+  "camera": {
+    "master": {
+      "id": "A01",
+      "position": [
+        0.65,
+        0.35,
+        1.52
+      ],
+      "look_at": [
+        4.5,
+        3.13,
+        1.3
+      ],
+      "lens_mm_full_frame": 28,
+      "sensor_mm": [
+        36,
+        24
+      ],
+      "roll_deg": 0,
+      "aspect": "3:2",
+      "crop": "full original; retain floor, entrance-side foreground, both windows and counter"
+    },
+    "supports": [
+      {
+        "id": "A02",
+        "position": [
+          3.75,
+          1.03,
+          1.52
+        ],
+        "look_at": [
+          1.1,
+          3.25,
+          1.28
+        ],
+        "lens_mm_full_frame": 35,
+        "sensor_mm": [
+          36,
+          24
+        ],
+        "roll_deg": 0,
+        "aspect": "3:2",
+        "purpose": "reverse toward west banquette and rear door; no mirrored master"
+      },
+      {
+        "id": "A03",
+        "position": [
+          3.05,
+          4.2,
+          1.52
+        ],
+        "look_at": [
+          5.82,
+          1.5,
+          1.26
+        ],
+        "lens_mm_full_frame": 35,
+        "sensor_mm": [
+          36,
+          24
+        ],
+        "roll_deg": 0,
+        "aspect": "3:2",
+        "purpose": "street-window staging and entry sightline"
+      }
+    ]
+  },
+  "material_palette": {
+    "floor": "muted warm ochre terrazzo, small irregular aggregate",
+    "counter": "dark walnut slatted face and cream honed limestone",
+    "wall": "warm ivory imperfect matte plaster with darkened base",
+    "glazing": "blackened steel frames and pale stone sills",
+    "seat": "worn cognac leather banquette and bentwood chairs",
+    "tables": "warm walnut, understated black steel legs"
+  },
+  "exclusions": [
+    "No people: no silhouettes, reflections, staff, faces, photos, figures or pedestrians",
+    "No ambassador intake, casting, wardrobes, personas or generated subjects",
+    "No product logos within the caf\u00e9, no invented storefront name; no signage text",
+    "No decorative neon, overt crypto/cyber motifs, sterile luxury or excessive room size",
+    "No changes to geometry or light state between matching references"
+  ],
+  "master": null,
+  "approval": null,
+  "provider": null,
+  "registration": null
+}

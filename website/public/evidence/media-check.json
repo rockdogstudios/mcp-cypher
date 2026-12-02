@@ -1,0 +1,18 @@
+{
+  "source": "6291e1b5f62a926cf30e9d5237df638357eb49f04c7b7b29ebb8f9f178eb407b",
+  "originalVerified": true,
+  "derivatives": [
+    {
+      "url": "/media/record-room-600.webp",
+      "bytes": 45718
+    },
+    {
+      "url": "/media/record-room-900.webp",
+      "bytes": 86026
+    },
+    {
+      "url": "/media/record-room-1536.webp",
+      "bytes": 215218
+    }
+  ]
+}

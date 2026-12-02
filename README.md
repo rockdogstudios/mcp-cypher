@@ -13,4 +13,4 @@ The standalone Linux/amd64 component has been published as the exact, verified [
 
 ## Public product website
 
-The [public site](website/public/README.md) is separated from the component and owner data. It supports direct installation, protocol, and privacy routes. The proposed [Opening hour location](website/editorial/opening-time/README.md) is an unoccupied urban café in early morning. Until approved location media arrives, use the typographic review edition; no ambassador, character generation, or intake submissions are authorized.
+The [public site](website/public/README.md) is separated from the component and owner data. It supports direct installation, protocol, and privacy routes. The owner selected [The Record Room](website/editorial/opening-time/README.md), an unoccupied café at first light, as the first exact promotional master. The [world-first opening edition](website/editorial/opening-time/DESIGN.md) uses verified responsive derivatives and awaits owner visual acceptance before public deployment. No new paid media, ambassador, character generation, or intake submissions are authorized.

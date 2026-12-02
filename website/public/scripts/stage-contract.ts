@@ -2,6 +2,9 @@ import { mkdir, copyFile, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { release } from '../src/release';
+import { verifyMedia } from './verify-media';
+
+verifyMedia();
 
 const root = resolve(import.meta.dirname, '../../..');
 const contract = resolve(root, 'transport/install-v1.json');
