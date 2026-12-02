@@ -1,15 +1,15 @@
 # Cypher
 
-> Private, one-to-one correspondence through your own agent. Independent installations exchange messages with approved contacts; there is no central inbox.
+> Cypher is a personal messaging protocol and manager for private, one-to-one correspondence through your own agent. Independent installations exchange messages with approved contacts; there is no central inbox.
 
 ## Start here
 
-- [Cypher](https://cypher.contact/): product overview.
-- [Install Cypher](https://cypher.contact/install/): setup guidance and system requirements.
+- [Cypher](https://cypher.contact/): protocol and manager overview.
+- [Get started with Cypher](https://cypher.contact/install/): connection guidance and system requirements.
 - [Installation contract v1 (JSON)](https://cypher.contact/install/v1.json): machine-readable installation requirements and authorization.
 - [Immutable installation contract v1](https://github.com/rockdogstudios/mcp-cypher/raw/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/transport/install-v1.json): equivalent published contract.
-- [Cypher 0.1.0-rc.2 for Linux amd64](https://github.com/rockdogstudios/mcp-cypher/raw/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/cypher-0.1.0-rc.2-linux-amd64.tar.gz): immutable pre-release package.
-- [Published SHA-256 checksum](https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/SHA256SUMS): verify the package before installation.
+- [Implementation 0.1.0-rc.2 for Linux amd64](https://github.com/rockdogstudios/mcp-cypher/raw/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/cypher-0.1.0-rc.2-linux-amd64.tar.gz): immutable technical release archive.
+- [Published SHA-256 checksum](https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/SHA256SUMS): verify the archive before installation.
 
 ## Learn more
 

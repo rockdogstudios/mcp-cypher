@@ -1,10 +1,10 @@
 {
-  "base": "http://127.0.0.1:41825",
+  "base": "http://127.0.0.1:39959",
   "routes": [
     {
       "route": "/",
       "http": 200,
-      "htmlBytes": 4587,
+      "htmlBytes": 4682,
       "semanticParity": "exact",
       "noJavaScript": "pass",
       "title": "Cypher — correspondence, on your terms"
@@ -12,15 +12,15 @@
     {
       "route": "/install/",
       "http": 200,
-      "htmlBytes": 6030,
+      "htmlBytes": 6188,
       "semanticParity": "exact",
       "noJavaScript": "pass",
-      "title": "Install Cypher"
+      "title": "Get started with Cypher"
     },
     {
       "route": "/protocol/",
       "http": 200,
-      "htmlBytes": 4229,
+      "htmlBytes": 4271,
       "semanticParity": "exact",
       "noJavaScript": "pass",
       "title": "Cypher protocol"
@@ -36,13 +36,13 @@
     {
       "route": "/terms/",
       "http": 200,
-      "htmlBytes": 5808,
+      "htmlBytes": 5868,
       "semanticParity": "exact",
       "noJavaScript": "pass",
       "title": "Cypher terms & licensing"
     }
   ],
-  "navigation": "JavaScript-disabled homepage to direct install and footer to terms passed",
+  "navigation": "JavaScript-disabled connection invitation to unchanged install route and footer to terms passed",
   "llms": "200 text/plain; canonical links and immutable package verified",
   "contract": "200 exact bytes",
   "sitemap": "robots and sitemap 200; all five canonical routes listed",

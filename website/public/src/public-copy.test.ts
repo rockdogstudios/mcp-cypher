@@ -18,3 +18,15 @@ test('the installation prompt uses a public immutable contract and preserves app
   expect(agentBrief).toContain('verify the archive SHA-256');
   expect(agentBrief).toContain('Do not install or provision anything until I approve.');
 });
+
+// Product identity must stay protocol-first; implementation references remain exact.
+test('public copy leads with connection rather than a packaged product', () => {
+  const files = ['src/Site.tsrx','index.html','install/index.html','protocol/index.html','privacy/index.html','terms/index.html','public/llms.txt'];
+  const forbiddenProduct = /\b(?:download|install cypher|self-hosted correspondence component|cypher is a pre-release|product overview)\b/i;
+  for (const file of files) expect(readFileSync(resolve(project,file),'utf8')).not.toMatch(forbiddenProduct);
+  const site=readFileSync(resolve(project,'src/Site.tsrx'),'utf8');
+  expect(site).toContain('personal messaging protocol and manager');
+  expect(site).toContain('Connect with Cypher');
+  expect(site).toContain('Get started with');
+  expect(site).toContain('Implementation archive');
+});

@@ -29,7 +29,8 @@ try {
   const publicCopy = [];
   const semanticParity = new Map<string,unknown>();
   const forbidden = /\b(?:brindle|dsd operator|placeholder|lorem ipsum|owner-approved installation|verified standalone linux candidate|pre-release candidate|review verification evidence|staging only|internal project|editorial review)\b|\/REVIEW\.md/i;
-  const routes = [['/','Between you and yours.'],['/install/','Install Cypher.'],['/protocol/','Two ends. One connection.'],['/privacy/','Yours stays yours.'],['/terms/','Terms & licensing.']];
+  const productDownloadFraming = /\b(?:download|install cypher|self-hosted correspondence component|cypher is a pre-release|product overview)\b/i;
+  const routes = [['/','Between you and yours.'],['/install/','Get started with Cypher.'],['/protocol/','Two ends. One connection.'],['/privacy/','Yours stays yours.'],['/terms/','Terms & licensing.']];
   async function semanticContent(page: any) {
     return page.evaluate(()=>({
       title:document.title,
@@ -42,6 +43,7 @@ try {
   async function auditRoute(page: any, route: string, width: number, state: string) {
     const copy = await page.evaluate(()=>({title:document.title,description:document.querySelector('meta[name=description]')?.getAttribute('content')||'',text:document.body.innerText,accessible:Array.from(document.querySelectorAll('[aria-label],img[alt]'),el=>el.getAttribute('aria-label')||el.getAttribute('alt')||''),links:Array.from(document.querySelectorAll('a[href]'),el=>el.getAttribute('href')||''),noscript:document.querySelector('noscript')?.textContent||''}));
     assert(!forbidden.test(JSON.stringify(copy)),`Internal copy at ${route} ${state}`);
+    assert(!productDownloadFraming.test(JSON.stringify(copy)),`Product-download framing at ${route} ${state}`);
     assert(copy.title && copy.description && copy.text.trim(),`Missing public copy ${route} ${state}`);
     publicCopy.push({route,width,state,...copy});
   }
@@ -70,22 +72,23 @@ try {
     const bytes = await page.request.get(base+framing.src);
     assert.equal(bytes.status(),200);assert.match(bytes.headers()['content-type'],/image\/webp/);
     assert.equal(createHash('sha256').update(await bytes.body()).digest('hex'),chosen.sha256);
-    const ctaInViewport = await page.getByRole('link',{name:'Install Cypher'}).evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight+1);
+    const ctaInViewport = await page.getByRole('link',{name:'Connect with Cypher'}).evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight+1);
     assert(ctaInViewport,`Primary install action should remain within first viewport ${viewport.width}x${viewport.height}`);
     assert.equal((await page.request.get(base+'/media/Cypher-02-Record-Room.png')).status(),404);
     await page.screenshot({path:`${evidence}/home-${viewport.width}.png`,fullPage:true,scale:'css'});
     await page.screenshot({path:`${evidence}/opening-viewport-${viewport.width}.png`,scale:'css'});
     const openingStyle = await page.evaluate(()=>({navigationBackground:getComputedStyle(document.querySelector('.masthead')!).backgroundColor,navigationPosition:getComputedStyle(document.querySelector('.masthead')!).position,invitationBackground:getComputedStyle(document.querySelector('.entrance-invitation .threshold-link')!).backgroundColor,framedPhoto:!!document.querySelector('.room-picture,.scene-aperture,.room-spine')}));
     assert.deepEqual(openingStyle,{navigationBackground:'rgba(0, 0, 0, 0)',navigationPosition:'absolute',invitationBackground:'rgba(0, 0, 0, 0)',framedPhoto:false});
-    await page.getByRole('link',{name:'Install Cypher'}).click();
+    await page.getByRole('link',{name:'Connect with Cypher'}).click();
     await page.waitForURL(base+'/install/');
-    await page.getByRole('heading',{name:'Install Cypher.'}).waitFor();
+    await page.getByRole('heading',{name:'Get started with Cypher.'}).waitFor();
     // Verify a fresh direct install arrival, not only the path from the environment.
     await page.goto(base+'/install/');
-    await page.getByRole('heading',{name:'Install Cypher.'}).waitFor();
+    await page.getByRole('heading',{name:'Get started with Cypher.'}).waitFor();
     await page.screenshot({path:`${evidence}/install-viewport-${viewport.width}.png`,scale:'css'});
     await page.screenshot({path:`${evidence}/install-${viewport.width}.png`,fullPage:true,scale:'css'});
-    assert.equal(await page.getByRole('link',{name:'Download archive'}).getAttribute('href'),archive);
+    assert.equal(await page.getByRole('link',{name:'Implementation archive'}).getAttribute('href'),archive);
+    assert.equal(await page.getByRole('heading',{name:`Implementation ${release.version}`}).count(),1);
     assert.equal(await page.locator('code.digest').textContent(),release.digest);
     await page.getByRole('button',{name:'Copy agent brief'}).click();
     await page.getByRole('status').getByText('Agent brief copied.').waitFor();
@@ -148,7 +151,7 @@ try {
     if(route==='/install/'){
       assert.equal(await fallbackPage.getByRole('button',{name:'Copy agent brief'}).isVisible(),false);
       assert.equal(await fallbackPage.locator('blockquote.agent-brief').innerText(),agentBrief);
-      assert.equal(await fallbackPage.getByRole('link',{name:'Download archive'}).getAttribute('href'),archive);
+      assert.equal(await fallbackPage.getByRole('link',{name:'Implementation archive'}).getAttribute('href'),archive);
     }
     if(route==='/'){
       const image=fallbackPage.locator('img.record-room-image');await image.evaluate((el:HTMLImageElement)=>el.decode());
@@ -161,18 +164,18 @@ try {
   const llms=await fallbackPage.request.get(base+'/llms.txt');assert.equal(llms.status(),200);assert.match(llms.headers()['content-type'],/text\/plain/);
   const text=await llms.text();assert.equal(text,await readFile(resolve(import.meta.dirname,'../public/llms.txt'),'utf8'));
   for(const href of ['https://cypher.contact/','https://cypher.contact/install/v1.json',archive,'https://cypher.contact/protocol/','https://cypher.contact/privacy/','https://cypher.contact/terms/'])assert(text.includes(href),href);
-  assert(!forbidden.test(text));discovery.llms='200 text/plain; canonical links and immutable package verified';
+  assert(!forbidden.test(text));assert(!productDownloadFraming.test(text));assert(text.includes('personal messaging protocol and manager'));discovery.llms='200 text/plain; canonical links and immutable package verified';
   const contract=await fallbackPage.request.get(base+contractPath);assert.equal(contract.status(),200);assert.equal(await contract.text(),await readFile(resolve(import.meta.dirname,'../../../transport/install-v1.json'),'utf8'));discovery.contract='200 exact bytes';
   for(const path of ['/robots.txt','/sitemap.xml']){const response=await fallbackPage.request.get(base+path);assert.equal(response.status(),200);assert.equal(await response.text(),await readFile(resolve(import.meta.dirname,'../public'+path),'utf8'));}const sitemap=await fallbackPage.request.get(base+'/sitemap.xml'); const sitemapText=await sitemap.text(); for(const [route] of routes)assert(sitemapText.includes(`<loc>https://cypher.contact${route}</loc>`),route); discovery.sitemap='robots and sitemap 200; all five canonical routes listed';
   await fallbackPage.goto(base+'/');
-  await fallbackPage.getByRole('link',{name:'Install Cypher',exact:true}).click();
+  await fallbackPage.getByRole('link',{name:'Connect with Cypher',exact:true}).click();
   await fallbackPage.waitForURL(base+'/install/');
-  await fallbackPage.getByRole('heading',{name:'Install Cypher.'}).waitFor();
+  await fallbackPage.getByRole('heading',{name:'Get started with Cypher.'}).waitFor();
   await fallbackPage.goto(base+'/');
   await fallbackPage.getByRole('link',{name:'Terms & licensing',exact:true}).click();
   await fallbackPage.waitForURL(base+'/terms/');
   await fallbackPage.getByRole('heading',{name:'Terms & licensing.'}).waitFor();
-  discovery.navigation='JavaScript-disabled homepage to direct install and footer to terms passed';
+  discovery.navigation='JavaScript-disabled connection invitation to unchanged install route and footer to terms passed';
   await fallback.close();
   // Pause the browser module: prove the already-visible static DOM is adopted, not recreated.
   const hydration=await browser.newContext({viewport:{width:1440,height:900},permissions:['clipboard-read','clipboard-write']});
@@ -181,7 +184,7 @@ try {
   await hydrationPage.route('**/assets/*.js',async route=>{await gate;await route.continue()});
   try{
     await hydrationPage.goto(base+'/install/',{waitUntil:'commit'});
-    await hydrationPage.getByRole('heading',{name:'Install Cypher.'}).waitFor();
+    await hydrationPage.getByRole('heading',{name:'Get started with Cypher.'}).waitFor();
     await hydrationPage.evaluate(()=>{(window as any).__cypherStaticMain=document.querySelector('#app main');});
     releaseModule();await hydrationPage.waitForLoadState('load');
     await hydrationPage.getByRole('button',{name:'Copy agent brief'}).click();
@@ -197,7 +200,7 @@ try {
   await deniedPage.getByRole('button',{name:'Copy agent brief'}).click();
   await deniedPage.getByRole('status').getByText('Clipboard unavailable. Select and copy the text instead.').waitFor();
   await auditRoute(deniedPage,'/install/',390,'clipboard unavailable');await denied.close();
-  await writeFile(`${evidence}/public-copy-check.json`,JSON.stringify({base,surfaces:publicCopy,internalCopyMatches:0},null,2)+'\n');
+  await writeFile(`${evidence}/public-copy-check.json`,JSON.stringify({base,surfaces:publicCopy,internalCopyMatches:0,productDownloadFramingMatches:0},null,2)+'\n');
   await writeFile(`${evidence}/browser-check.json`,JSON.stringify({checks,narrow320:'all five routes no horizontal overflow'},null,2)+'\n');
   console.log(JSON.stringify({checks},null,2));
 } finally { await browser?.close(); server?.stop(true); }
