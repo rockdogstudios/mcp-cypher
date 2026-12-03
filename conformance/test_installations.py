@@ -842,7 +842,10 @@ class Installations(unittest.TestCase):
         admin=lambda action,*extra: subprocess.run([*self.gateway_args,"-auth-admin",action,*extra],
                                                      env={**os.environ,**self.gateway_env},check=True,capture_output=True)
         bootstrap=admin("bootstrap").stdout.decode().strip()
-        clients={"synthetic-full":self.good["scope"].split(),"synthetic-read":["identity.read"]}
+        # Full-client fixture authorizes the complete advertised scope set.
+        # A separate read-only client must still retain its exact limited grant.
+        advertised=json.loads((self.installed/"protocol/v1/install.json").read_text())["mcp"]["owner_scopes"]
+        clients={"synthetic-full":advertised,"synthetic-read":["identity.read"]}
         class Callback(BaseHTTPRequestHandler):
             def do_GET(self):
                 self.send_response(200)
