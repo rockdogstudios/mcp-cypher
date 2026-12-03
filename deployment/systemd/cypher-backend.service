@@ -8,12 +8,15 @@ User=cypher
 Group=cypher
 UMask=0077
 EnvironmentFile=/etc/cypher/owner.env
+Environment=PYTHONPATH=/opt/cypher/deps
 RuntimeDirectory=cypher
 RuntimeDirectoryMode=0700
 StateDirectory=cypher
 StateDirectoryMode=0700
 LoadCredentialEncrypted=identity-1.key:/etc/credstore.encrypted/cypher-identity-1.key
 LoadCredentialEncrypted=identity-1.der:/etc/credstore.encrypted/cypher-identity-1.der
+LoadCredentialEncrypted=owner-storage-key:/etc/credstore.encrypted/cypher-owner-storage-key
+LimitCORE=0
 ExecStart=/usr/bin/python3 -B /opt/cypher/runtime/local_backend.py --database /var/lib/cypher/owner.sqlite --owner=${CYPHER_OWNER_ID} --socket /run/cypher/backend.sock
 Restart=on-failure
 NoNewPrivileges=yes

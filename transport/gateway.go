@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"mime"
 	"net"
 	"net/http"
@@ -22,26 +23,70 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"cypher.contact/transport/own"
+	"cypher.contact/transport/presentation"
 )
 
 //go:embed install-v1.json
 var installContract []byte
 
-var peerRoutes = map[string]bool{"claims": false, "rotations": false, "registrations": true, "messages": true, "profiles": true}
+var peerRoutes = map[string]bool{"invite": false, "claims": false, "rotations": false, "endpoint-migrations": true, "registrations": true, "messages": true, "profiles": true, "reference-messages": true, "reference-capability": true, "reference-content": true}
 
 type Gateway struct {
 	owner                *verifier
 	host, base, metadata string
 	backend              *http.Client
+	localDispatch        func(context.Context, string, []byte, []byte) (int, []byte)
+	style                *presentation.Style
 	mcpHandler           http.Handler
 }
 
-func NewGateway(policy OwnerPolicy, secret []byte, socket string, issuerTrust *tls.Config) (*Gateway, error) {
-	owner, err := newVerifier(policy, secret, issuerTrust)
+func NewGateway(policy OwnerPolicy, secret []byte, socket string) (*Gateway, error) {
+	owner, err := newVerifier(policy, secret)
 	if err != nil {
 		return nil, err
 	}
-	u, _ := httpsAddress(policy.Resource)
+	return newGateway(owner, socket)
+}
+
+// NewEmbeddedGateway preserves the resource and peer gateway, replacing only
+// owner-token verification with the local issuer.
+func NewEmbeddedGateway(ctx context.Context, policy OwnerPolicy, key []byte, socket, database string) (*Gateway, error) {
+	if policy.Mode != "embedded-oauth" || policy.ClientID != "" || policy.Introspection != "" {
+		return nil, errors.New("embedded OAuth requires only issuer, subject and resource")
+	}
+	settings := EmbeddedSettings(policy, database)
+	if err := settings.Validate(); err != nil {
+		return nil, err
+	}
+	owner := &verifier{policy: policy}
+	gateway, err := newGateway(owner, socket)
+	if err != nil {
+		return nil, err
+	}
+	owner.embedded, err = own.Open(ctx, settings, key)
+	if err != nil {
+		// Access fails closed even at startup, but enrolled peers are independent
+		// of the owner authority. Repair the private auth state and restart.
+		slog.Error("embedded owner authority unavailable; peer routes remain available", "error", err)
+	}
+	return gateway, nil
+}
+
+func EmbeddedSettings(policy OwnerPolicy, database string) own.Settings {
+	return own.Settings{Issuer: policy.Issuer, Resource: policy.Resource, Subject: policy.Subject, Database: database, Scopes: supportedScopes()}
+}
+
+func (g *Gateway) Close() error {
+	if g.owner.embedded != nil {
+		return g.owner.embedded.Close()
+	}
+	return nil
+}
+
+func newGateway(owner *verifier, socket string) (*Gateway, error) {
+	u, _ := httpsAddress(owner.policy.Resource)
 	base := strings.TrimSuffix(u.Path, "/")
 	if !filepath.IsAbs(socket) || u.EscapedPath() != u.Path || (base != "" && path.Clean(base) != base) || strings.HasSuffix(base, "/") {
 		return nil, errors.New("expected an absolute private socket and canonical installation base path")
@@ -58,7 +103,7 @@ func NewGateway(policy OwnerPolicy, secret []byte, socket string, issuerTrust *t
 		}
 		return d.DialContext(ctx, "unix", socket)
 	}}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	gateway := &Gateway{owner: owner, host: u.Host, base: base, metadata: "/.well-known/oauth-protected-resource" + base, backend: client}
+	gateway := &Gateway{owner: owner, host: u.Host, base: base, metadata: "/.well-known/oauth-protected-resource" + base, backend: client, style: presentation.Default()}
 	gateway.mcpHandler = gateway.newMCPHandler()
 	return gateway, nil
 }
@@ -85,7 +130,21 @@ func currentPeer(state *tls.ConnectionState) ([]byte, bool) {
 func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	if r.TLS == nil || r.TLS.Version != tls.VersionTLS13 || r.TLS.DidResume || !strings.EqualFold(r.Host, g.host) ||
-		r.URL.EscapedPath() != r.URL.Path || r.URL.RawQuery != "" || r.URL.ForceQuery {
+		r.URL.EscapedPath() != r.URL.Path {
+		http.Error(w, "invalid endpoint", 400)
+		return
+	}
+	// Only the explicit issuer namespace admits OAuth query parameters.
+	// The original strict query rule still applies to MCP and every peer route.
+	if g.owner.policy.Mode == "embedded-oauth" && own.Handles(r.URL.Path) {
+		if g.owner.embedded == nil {
+			http.Error(w, "owner authority unavailable", 503)
+			return
+		}
+		g.owner.embedded.ServeHTTP(w, r)
+		return
+	}
+	if r.URL.RawQuery != "" || r.URL.ForceQuery {
 		http.Error(w, "invalid endpoint", 400)
 		return
 	}
@@ -157,7 +216,13 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "JSON required", 415)
 		return
 	}
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
+	limit := int64(1 << 20)
+	if route == "invite" {
+		limit = 256
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+	}
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
 	if err != nil {
 		http.Error(w, "invalid request size", 413)
 		return
@@ -190,7 +255,22 @@ func (g *Gateway) authorize(w http.ResponseWriter, r *http.Request, scope string
 	return nil, false
 }
 
+// AttachNativeBook connects the in-process correspondence core before starting
+// the listener. Owner authorization and TLS pinning stay at the gateway boundary.
+func (g *Gateway) UsePresentation(style *presentation.Style) {
+	if style != nil {
+		g.style = style
+	}
+}
+
+func (g *Gateway) AttachNativeBook(dispatch func(context.Context, string, []byte, []byte) (int, []byte)) {
+	g.localDispatch = dispatch
+}
+
 func (g *Gateway) dispatch(ctx context.Context, route string, body, leaf []byte) (int, []byte) {
+	if g.localDispatch != nil {
+		return g.localDispatch(ctx, route, body, leaf)
+	}
 	upstream, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://local/v1/"+route, bytes.NewReader(body))
 	if err != nil {
 		return 503, []byte(`{"error":"backend unavailable"}`)

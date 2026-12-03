@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cypher owner access</title>
+<link rel="stylesheet" href="/oauth/owner.css">
+<script src="/oauth/app.js" defer></script>
+</head>
+<body data-view="loading">
+<div class="page">
+  <header class="masthead">
+    <div class="wordmark" aria-label="Cypher">
+      <svg class="room-mark" viewBox="0 0 40 40" aria-hidden="true" fill="none">
+        <path d="M5 34V20C5 11.7 11.7 5 20 5s15 6.7 15 15v14" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/>
+        <path d="M11 34V20a9 9 0 0 1 18 0v14M11 28h18" stroke="currentColor" stroke-width="1.35" stroke-linecap="square"/>
+        <circle cx="14" cy="28" r="2.6" fill="currentColor"/><circle cx="26" cy="28" r="2.6" fill="currentColor"/>
+      </svg>
+      <span>cypher<span class="wordmark-dot">.</span></span>
+    </div>
+    <div class="installation-label"><span class="installation-dot" aria-hidden="true"></span>Private installation</div>
+  </header>
+  <main class="workspace" aria-labelledby="page-title">
+    <aside class="room" aria-hidden="true">
+      <img src="/oauth/record-room.webp" width="900" height="600" alt="" decoding="async">
+    </aside>
+    <div class="access-desk">
+      <div class="desk-heading">
+        <p class="eyebrow">Owner access</p>
+        <h1 id="page-title">Your installation</h1>
+        <p id="message" class="status" role="status" data-tone="neutral">Checking owner enrollment…</p>
+      </div>
+      <section id="enroll" class="auth-action" aria-label="First passkey enrollment" hidden>
+        <input id="bootstrap" type="hidden" hidden>
+        <button id="register" class="button primary" type="button">Create passkey <svg class="threshold" viewBox="0 0 28 28" aria-hidden="true" fill="none"><path d="M4 21V9a6 6 0 0 1 12 0v2M9 16h15m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter"/></svg></button>
+      </section>
+      <button id="login" class="button primary sign-in" type="button" hidden>Sign in with passkey <svg class="threshold" viewBox="0 0 28 28" aria-hidden="true" fill="none"><path d="M4 21V9a6 6 0 0 1 12 0v2M9 16h15m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter"/></svg></button>
+      <section id="consent" aria-label="Agent authorization" hidden>
+        <dl class="consent-ledger">
+          <div><dt>Registered client</dt><dd id="client" class="client-name"></dd></div>
+          <div><dt>Resource</dt><dd id="resource" class="address"></dd></div>
+          <div><dt>Registered callback</dt><dd id="redirect" class="address"></dd></div>
+          <div><dt>Requested permissions</dt><dd id="scopes"><span class="visually-hidden" aria-hidden="true">Requested permissions: </span><span id="scope-values" class="scope-values"></span></dd></div>
+        </dl>
+        <p class="consent-note">The agent may renew its access until expiry or owner revocation. Approving access does not approve individual messages or introductions.</p>
+        <form class="actions" method="post" action="/oauth/consent">
+          <input type="hidden" name="csrf" id="csrf">
+          <button class="button primary" name="decision" value="allow">Approve these permissions <svg class="threshold" viewBox="0 0 28 28" aria-hidden="true" fill="none"><path d="M4 21V9a6 6 0 0 1 12 0v2M9 16h15m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter"/></svg></button>
+          <button class="button text-button" name="decision" value="deny">Decline</button>
+        </form>
+      </section>
+      <section id="manage" class="management" aria-label="Owner credential and grant management" hidden>
+        <div class="management-section">
+          <h2>Approved agent grants</h2>
+          <p id="grants-empty" class="empty" hidden>No approved agents yet.</p>
+          <ul id="grants" class="ledger-list"></ul>
+        </div>
+        <div class="management-section">
+          <h2>Passkeys</h2>
+          <ul id="passkeys" class="ledger-list"></ul>
+          <button id="add" class="button text-button add-passkey" type="button">Add another passkey <span class="plus" aria-hidden="true">+</span></button>
+          <p class="credential-note">Sign in with the passkey you want to keep before retiring another. If you suspect compromise, revoke affected agent grants separately.</p>
+        </div>
+        <div class="management-footer">
+          <button id="logout" class="button text-button" type="button">Sign out</button>
+        </div>
+      </section>
+      <noscript><p class="status" data-tone="error">Owner access requires JavaScript for the browser's native passkey ceremony.</p></noscript>
+    </div>
+  </main>
+</div>
+</body>
+</html>

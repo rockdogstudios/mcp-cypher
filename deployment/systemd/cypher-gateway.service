@@ -1,16 +1,24 @@
 [Unit]
-Description=Cypher TLS and owner MCP gateway
-Wants=network-online.target cypher-backend.service
-After=network-online.target cypher-backend.service
+Description=Cypher personal MCP and encrypted correspondence module
+Wants=network-online.target
+After=network-online.target
 
 [Service]
 Type=exec
 User=cypher
 Group=cypher
 UMask=0077
+LimitCORE=0
+StateDirectory=cypher
+StateDirectoryMode=0700
+RuntimeDirectory=cypher
+RuntimeDirectoryMode=0700
 LoadCredentialEncrypted=tls.crt:/etc/credstore.encrypted/cypher-tls.crt
 LoadCredentialEncrypted=tls.key:/etc/credstore.encrypted/cypher-tls.key
-LoadCredentialEncrypted=oauth-client-secret:/etc/credstore.encrypted/cypher-oauth-client-secret
+LoadCredentialEncrypted=identity-1.key:/etc/credstore.encrypted/cypher-identity-1.key
+LoadCredentialEncrypted=identity-1.der:/etc/credstore.encrypted/cypher-identity-1.der
+LoadCredentialEncrypted=owner-storage-key:/etc/credstore.encrypted/cypher-owner-storage-key
+LoadCredentialEncrypted=owner-oauth-key:/etc/credstore.encrypted/cypher-owner-oauth-key
 ExecStart=/opt/cypher/bin/cypher-gateway -config /etc/cypher/gateway.json
 Restart=on-failure
 NoNewPrivileges=yes

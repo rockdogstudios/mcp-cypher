@@ -1,5 +1,7 @@
 """Private SQLite handler for the Go TLS gateway. Run under a dedicated service UID."""
 import argparse
+import base64
+import hashlib
 import hmac
 import json
 import os
@@ -19,49 +21,16 @@ from cryptography.hazmat.primitives import serialization
 from jsonschema import ValidationError
 
 from key_lifecycle import (apply_rotation, enroll_claim, key_id, offer, request_enrollment,
-                           unb64)
-from outgoing import post_peer
+                           unb64, offer_reference, redeem_reference)
+from outgoing import post_peer, resolve_invitation_reference
 from reference import unique_keys, Installation, MessageConflict, encode, validate
+import blackbook as book
+import storage
+import endpoint
+from key_lifecycle import verify_offer
 
 
-def credential(directory, name):
-    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC
-    parent = os.open(directory, flags | os.O_DIRECTORY)
-    try:
-        st = os.fstat(parent)
-        if st.st_uid not in (0, os.geteuid()) or st.st_mode & 0o077:
-            raise PermissionError("private credential directory required")
-        with os.fdopen(os.open(name, flags | os.O_NONBLOCK, dir_fd=parent), "rb") as f:
-            st = os.fstat(f.fileno())
-            if (not stat.S_ISREG(st.st_mode) or st.st_nlink != 1 or st.st_uid not in (0, os.geteuid())
-                    or st.st_mode & 0o077 or not 0 < st.st_size <= 65536):
-                raise PermissionError("private credential file required")
-            return f.read(65537)
-    finally:
-        os.close(parent)
-
-
-def open_installation(path, owner_id):
-    # Require an already initialized installation in the host's private state directory.
-    require_private_directory(path.parent)
-    info = path.lstat()
-    if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o077 or info.st_nlink != 1:
-        raise PermissionError("private owner database required")
-    db = sqlite3.connect(path.resolve().as_uri() + "?mode=rw", uri=True)
-    db.row_factory = sqlite3.Row
-    try:
-        rows = db.execute("SELECT * FROM identity").fetchall()
-        if len(rows) != 1 or rows[0]["id"] != owner_id:
-            raise ValueError("local owner mismatch")
-        identity = dict(rows[0], type="identity", version=1)
-    finally:
-        db.close()
-    return Installation(path, identity)
-
-
-def identity_credentials(store, directory):
-    prefix = "identity-" + str(store.identity["key_version"])
-    return credential(directory, prefix + ".key"), credential(directory, prefix + ".der")
+from storage_admin import credential, open_installation, identity_credentials, require_private_directory
 
 
 def deliver_message(store, message_id, directory):
@@ -73,7 +42,7 @@ def deliver_message(store, message_id, directory):
         message = json.loads(row["envelope"])
         peer = contact(store, message["relationship_id"])
         store._contact(message["relationship_id"], peer, ("active",))
-        ack = post_peer(peer["endpoint"], "messages", message, identity_credentials(store, directory))
+        ack = post_peer(peer["endpoint"], "reference-messages" if message["type"]=="reference_message" else "messages", message, identity_credentials(store, directory))
         validate(ack, "ack")
         if (ack["message_id"], ack["relationship_id"]) != (message_id, message["relationship_id"]):
             raise ValueError("misdirected delivery receipt")
@@ -111,12 +80,57 @@ def owner_page(store, operation, arguments):
 
 
 def owner_operation(store, op, data, creds, now):
-    if op in ("contacts","inbox"):
-        return owner_page(store, op, data)
+    if op == "preview-offer" and set(data) == {"offer"}:
+        verify_offer(data["offer"], now)
+        return {"state": "review_required", "offer": data["offer"]}
+    if op == "preview-reference" and set(data) == {"reference"}:
+        endpoint, token, packet = resolve_invitation_reference(data["reference"],store.identity["endpoint"])
+        invite, _ = verify_offer(packet, now)
+        if invite["issuer"]["endpoint"].rstrip("/") != endpoint or not hmac.compare_digest(invite["token"],token):
+            raise ValueError("invitation reference does not match signed issuer")
+        return {"state":"review_required","offer":packet}
+    if op == "offer-reference" and not data:
+        pem, leaf = identity_credentials(store, creds)
+        key = serialization.load_pem_private_key(pem,password=None)
+        return offer_reference(store,key,leaf,now)
+    if op == "contacts": return book.contacts(store,data)
+    if op == "inbox": return owner_page(store,op,data)
+    if op == "invitations": return book.invitations(store,data,now)
+    if op == "messages": return book.messages(store,data)
+    if op == "resources": return book.resources(store,data)
+    if op == "contact-label" and set(data)=={"relationship_id","label"}:
+        rid=data["relationship_id"]; book.known_contact(store,rid); label=book.text_arg(data,"label",200)
+        with store.db: store.db.execute("INSERT OR REPLACE INTO private_contact_labels VALUES (?,?)",(rid,label))
+        return {"relationship_id":rid,"label":label}
+    if op == "cancel-invitation" and set(data)=={"relationship_id"}:
+        return book.cancel_invitation(store,data["relationship_id"],now)
+    if op == "message-state" and set(data)=={"message_id","action"}:
+        return book.message_state(store,data["message_id"],data["action"],now)
+    if op == "resource-add" and set(data)=={"filename","label","media_type"}:
+        return book.resource_add(store,data)
+    if op == "revoke-reference" and set(data)=={"reference_id"}:
+        return book.revoke_reference(store,data["reference_id"],now)
+    if op == "share-reference" and set(data)=={"relationship_id","resource_id","body"}:
+        rid=data["relationship_id"]; peer=contact(store,rid); store._contact(rid,peer,("active",))
+        packet={"version":1,"type":"reference_capability","relationship_id":rid}
+        response=post_peer(peer["endpoint"],"reference-capability",packet,identity_credentials(store,creds))
+        if response!={"profile":book.PROFILE}: raise ValueError("peer does not support references")
+        return book.share(store,rid,data["resource_id"],data["body"],now)
+    if op == "open-reference" and set(data)=={"message_id"}:
+        row=store.db.execute("SELECT envelope FROM messages WHERE id=? AND direction='inbound'",(data["message_id"],)).fetchone()
+        if not row:raise ValueError("unknown received reference")
+        m=json.loads(row[0]); validate(m,"reference_message"); rid=m["relationship_id"]
+        peer=contact(store,rid); store._contact(rid,peer,("active",))
+        packet={"version":1,"type":"reference_request","relationship_id":rid,"message_id":m["id"],"reference_id":m["reference"]["id"]}
+        response=post_peer(peer["endpoint"],"reference-content",packet,identity_credentials(store,creds));validate(response,"reference_content")
+        raw=unb64(response["content"],699056)
+        if response["reference"]!=m["reference"] or len(raw)!=m["reference"]["size"] or hashlib.sha256(raw).hexdigest()!=m["reference"]["sha256"]:
+            raise ValueError("reference content mismatch")
+        return response
     fields = {"read":{"message_id"}, "read-note":{"relationship_id"}, "identity": set(), "offer": set(), "claim": {"offer"}, "approve": {"relationship_id","claimant"},
               "send": {"relationship_id","body"}, "note": {"relationship_id","text"}, "block": {"relationship_id"},
               "claimant":{"relationship_id"}, "profile":{"relationship_id","id","base_revision","name","description"},
-              "deliver": {"message_id"}, "register": {"relationship_id"}, "deliver-rotation": {"relationship_id","key_version"}}
+              "deliver": {"message_id"}, "register": {"relationship_id"}, "deliver-rotation": {"relationship_id","key_version"}, "deliver-endpoint":{"relationship_id","endpoint_epoch"}}
     if op not in fields or set(data) != fields[op]:
         raise ValueError("unexpected owner operation or fields")
     if op == "identity":
@@ -166,6 +180,21 @@ def owner_operation(store, op, data, creds, now):
         if response != change:
             raise ValueError("invalid profile confirmation")
         return change if issuer else store.profile_change(change, peer, now)
+    if op == "deliver-endpoint":
+        peer = contact(store, rid)
+        store._contact(rid, peer, ("active",))
+        row = store.db.execute("SELECT envelope FROM endpoint_notices WHERE contact_id=? AND epoch=?",
+                               (rid, data["endpoint_epoch"])).fetchone()
+        if row is None:
+            raise ValueError("unknown endpoint notice")
+        notice = json.loads(row[0])
+        reply = post_peer(peer["endpoint"], "endpoint-migrations", notice, identity_credentials(store, creds))
+        if reply != {"relationship_id":rid, "endpoint_epoch":data["endpoint_epoch"]}:
+            raise ValueError("invalid endpoint receipt")
+        with store.db:
+            store.db.execute("UPDATE endpoint_notices SET acknowledged_at=COALESCE(acknowledged_at,?) WHERE contact_id=? AND epoch=?",
+                             (now, rid, data["endpoint_epoch"]))
+        return reply
     if op in ("register","deliver-rotation"):
         peer = contact(store, rid)
         if op == "deliver-rotation":
@@ -218,12 +247,20 @@ def contact(store, rid):
 def dispatch(store, route, record, verified_der, creds, now):
     if route.startswith("owner/"):
         return owner_operation(store, route[6:], record, creds, now)
+    if route == "invite":
+        if set(record)!={"token"}:
+            raise ValueError("invalid invitation reference request")
+        pem, leaf=identity_credentials(store,creds)
+        key=serialization.load_pem_private_key(pem,password=None)
+        return redeem_reference(store,record["token"],key,leaf,now)
     if route == "claims":
         return enroll_claim(store, record, now)
+    if route == "endpoint-migrations":
+        return endpoint.apply(store, record, unb64(verified_der,16384), now)
     if route == "rotations":
         apply_rotation(store, record, now)
         return {"relationship_id":record["relationship_id"],"key_version":record["identity"]["key_version"]}
-    kind = {"messages":"message", "profiles":"profile_change", "registrations":"relationship"}[route]
+    kind = {"messages":"message", "profiles":"profile_change", "registrations":"relationship", "reference-messages":"reference_message", "reference-capability":"reference_capability", "reference-content":"reference_request"}[route]
     validate(record, kind)
     rid = record["id"] if kind=="relationship" else record["relationship_id"]
     cert = unb64(verified_der, 16384)
@@ -239,7 +276,12 @@ def dispatch(store, route, record, verified_der, creds, now):
         return store.register(record, peer, now) or {"relationship_id":rid,"state":"active"}
     if kind == "profile_change":
         return store.profile_change(record, peer, now)
-    return store.receive(record, peer, now)
+    if kind == "reference_capability":
+        store._contact(rid,peer,("active",))
+        return {"profile":book.PROFILE}
+    if kind == "reference_request":
+        return book.read_reference(store,record,peer)
+    return store.receive(record, peer, now,kind)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -254,7 +296,7 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(length).decode(), object_pairs_hook=unique_keys)
             if not isinstance(data, dict):
                 raise ValueError("object required")
-            store = open_installation(self.server.database, self.server.owner)
+            store = open_installation(self.server.database, self.server.owner, self.server.credentials)
             if self.headers.get("Cypher-Resource") != store.identity["endpoint"]:
                 raise PermissionError("gateway resource differs from installation endpoint")
             reply = dispatch(store, self.path[4:], data, self.headers.get("Cypher-Peer-DER"),
@@ -265,9 +307,9 @@ class Handler(BaseHTTPRequestHandler):
         except MessageConflict:
             status,reply = 409, {"error":"conflicting message"}
         except (ValueError, TypeError, KeyError, ValidationError, InvalidSignature,
-                jwt.InvalidTokenError, x509.ExtensionNotFound, UnsupportedAlgorithm, RecursionError, sqlite3.IntegrityError):
+                jwt.InvalidTokenError, x509.ExtensionNotFound, UnsupportedAlgorithm, RecursionError, sqlite3.IntegrityError, storage.cipher.IntegrityError):
             status,reply = 400, {"error":"invalid operation"}
-        except (OSError, sqlite3.Error):
+        except (OSError, sqlite3.Error, storage.cipher.Error, RuntimeError):
             status,reply = 503, {"error":"local service unavailable"}
         finally:
             if store:
@@ -312,10 +354,6 @@ class Server(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
         return conn,address
 
 
-def require_private_directory(directory):
-    info = directory.lstat()
-    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o077:
-        raise PermissionError("use a private service directory")
 
 
 def main():
@@ -327,7 +365,7 @@ def main():
     os.umask(0o077)
     for directory in [args.socket.parent, args.database.parent]:
         require_private_directory(directory)
-    open_installation(args.database,args.owner).db.close()
+    open_installation(args.database,args.owner,os.environ["CREDENTIALS_DIRECTORY"]).db.close()
     def stop(*_):
         raise SystemExit(0)
     signal.signal(signal.SIGTERM, stop)

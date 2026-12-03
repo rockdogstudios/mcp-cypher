@@ -13,7 +13,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 from cryptography.x509.oid import ExtendedKeyUsageOID
 
-from reference import unique_keys, encode, validate
+from reference import unique_keys, encode, validate, valid_invitation_window
 
 
 def b64(data):
@@ -81,19 +81,67 @@ def claims_for(identity, der, rid, audience):
                 certificate_sha256=hashlib.sha256(der).hexdigest())
 
 
-def offer(issuer, key, der, now):
-    certificate_key(der, issuer.identity, now)
-    if key_id(key.public_key()) != issuer.identity["public_key"]:
-        raise ValueError("incorrect issuer key")
-    invite = issuer.issue(now)
+def _signed_offer(issuer, key, der, invite):
     claims = claims_for(issuer.identity, der, invite["id"], issuer.id)
     claims.update(created_at=invite["created_at"], expires_at=invite["expires_at"],
                   token_sha256=hashlib.sha256(invite["token"].encode()).hexdigest())
     return dict(version=1,type="enrollment_offer",invitation=invite, certificate=b64(der), proof=sign(key, claims, "cypher-offer-v1"))
 
 
-def request_enrollment(claimant, packet, key, der, now):
-    """Claimant owner follows a privately received offer and persists its issuer pin."""
+def offer(issuer, key, der, now):
+    certificate_key(der, issuer.identity, now)
+    if key_id(key.public_key()) != issuer.identity["public_key"]:
+        raise ValueError("incorrect issuer key")
+    return _signed_offer(issuer, key, der, issuer.issue(now))
+
+
+def offer_reference(issuer, key, der, now):
+    """Opt in one ordinary signed offer to one-time reference redemption."""
+    packet = offer(issuer, key, der, now)
+    rid = packet["invitation"]["id"]
+    with issuer.db:
+        issuer.db.execute("BEGIN IMMEDIATE")
+        issuer._check_local_key()
+        if not issuer.db.execute("SELECT 1 FROM invitations WHERE id=? AND issuer_id=? AND state='issued' AND expires_at>?",
+                                 (rid,issuer.id,now)).fetchone():
+            raise ValueError("invitation unavailable")
+        issuer.db.execute("INSERT INTO invitation_references(invitation_id,offer_digest) VALUES (?,?)",
+                          (rid,hashlib.sha256(encode(packet)).digest()))
+    return packet
+
+
+def redeem_reference(issuer, token, key, der, now):
+    """One-time fetch, not a relationship claim. Reconstruct the exact offer."""
+    if len(unb64(token,43)) != 32:
+        raise ValueError("invitation unavailable")
+    certificate_key(der, issuer.identity, now)
+    if key_id(key.public_key()) != issuer.identity["public_key"]:
+        raise ValueError("incorrect issuer key")
+    with issuer.db:
+        issuer.db.execute("BEGIN IMMEDIATE")
+        issuer._check_local_key()
+        row = issuer.db.execute("""SELECT i.id,i.created_at,i.expires_at,r.offer_digest
+            FROM invitations i JOIN invitation_references r ON r.invitation_id=i.id
+            WHERE i.token_digest=? AND i.issuer_id=? AND i.state='issued'
+            AND i.created_at<=? AND i.expires_at>? AND r.redeemed_at IS NULL""",
+            (hashlib.sha256(token.encode()).digest(),issuer.id,now,now)).fetchone()
+        if row is None:
+            raise ValueError("invitation unavailable")
+        invite = dict(version=1,type="invitation",id=row["id"],issuer=issuer.identity,
+                      token=token,created_at=row["created_at"],expires_at=row["expires_at"])
+        packet = _signed_offer(issuer,key,der,invite)
+        # Never return a different offer if the identity/certificate changed.
+        if not hmac.compare_digest(hashlib.sha256(encode(packet)).digest(),row["offer_digest"]):
+            raise ValueError("invitation unavailable")
+        changed = issuer.db.execute("UPDATE invitation_references SET redeemed_at=? WHERE invitation_id=? AND redeemed_at IS NULL",
+                                    (now,row["id"]))
+        if changed.rowcount != 1:
+            raise ValueError("invitation unavailable")
+    return packet
+
+
+def verify_offer(packet, now):
+    """Check a signed offer locally, without contacting its issuer or writing state."""
     validate(packet,"enrollment_offer")
     invite = packet["invitation"]
     validate(invite, "invitation")
@@ -104,6 +152,15 @@ def request_enrollment(claimant, packet, key, der, now):
     claims.update(created_at=invite["created_at"], expires_at=invite["expires_at"],
                   token_sha256=hashlib.sha256(invite["token"].encode()).hexdigest())
     verify(packet["proof"], public, claims, "cypher-offer-v1")
+    if not valid_invitation_window(invite, now):
+        raise ValueError("expired or invalid invitation")
+    return invite, leaf
+
+
+def request_enrollment(claimant, packet, key, der, now):
+    """Claimant owner follows a privately received offer and persists its issuer pin."""
+    invite, leaf = verify_offer(packet, now)
+    issuer = invite["issuer"]
     certificate_key(der, claimant.identity, now)
     if key_id(key.public_key()) != claimant.identity["public_key"]:
         raise ValueError("incorrect claimant key")
@@ -149,6 +206,9 @@ def rotate_owner(installation, old_key, new_key, new_der, now):
     db = installation.db
     with db:
         db.execute("BEGIN IMMEDIATE")
+        if db.execute("""SELECT 1 FROM endpoint_notices n JOIN contacts c ON c.id=n.contact_id
+                      WHERE c.status='active' AND n.acknowledged_at IS NULL""").fetchone():
+            raise ValueError("deliver endpoint notices before key rotation")
         if db.execute("SELECT 1 FROM contacts WHERE status='pending'").fetchone():
             raise ValueError("complete or explicitly block pending registrations before rotation")
         changed = db.execute("UPDATE identity SET public_key=?,key_version=? WHERE id=? AND public_key=? AND key_version=?",

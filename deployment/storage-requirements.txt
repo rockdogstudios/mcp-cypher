@@ -1,0 +1,6 @@
+# Verified official sqlcipher3 Community Edition wheels for CPython 3.11/3.12,
+# Linux x86-64 glibc >= 2.28. Install into an installation-private Python env.
+# https://pypi.org/project/sqlcipher3/0.6.5/#files
+sqlcipher3==0.6.5 \
+    --hash=sha256:140370061e5099d3aa659c6c8cba3e672240abb4b2dd296f85403cefa211c4a1 \
+    --hash=sha256:fc60aa16b9fe676797cdfcb9988f0b7cc0fda1fe1b2d7fc31a8648c7c786ebf1
