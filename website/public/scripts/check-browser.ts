@@ -2,7 +2,7 @@ import { chromium } from 'playwright';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { strict as assert } from 'node:assert';
-import { release, archive, offlineAdmin, offlineArchive, checksum, distributionPath, contractPath, agentBrief } from '../src/release';
+import { release, archive, checksum, distributionPath, contractPath, agentBrief } from '../src/release';
 import { recordRoom } from '../src/media';
 import { createHash } from 'node:crypto';
 
@@ -10,7 +10,7 @@ const root = resolve(import.meta.dirname, '../dist');
 const evidence = process.env.CYPHER_BROWSER_EVIDENCE ? resolve(process.env.CYPHER_BROWSER_EVIDENCE) : resolve(import.meta.dirname, '../evidence');
 await mkdir(evidence, { recursive: true });
 const knownPages = new Set(['/', '/install/', '/protocol/', '/privacy/', '/terms/']);
-const discoveryPaths = new Set(['/llms.txt','/robots.txt','/sitemap.xml',distributionPath,checksum,archive,offlineArchive,'/install/README.md','/install/RECOVERY.md']);
+const discoveryPaths = new Set(['/llms.txt','/robots.txt','/sitemap.xml',distributionPath,checksum,archive,'/install/README.md','/install/RECOVERY.md']);
 const delivery = JSON.parse(await readFile(resolve(import.meta.dirname,'../../editorial/opening-time/delivery.json'),'utf8'));
 const mediaPaths = new Set<string>(delivery.derivatives.map((asset:{url:string})=>asset.url));
 const reviewBase = process.env.CYPHER_BROWSER_BASE;
@@ -192,11 +192,7 @@ try {
   const contract=await fallbackPage.request.get(base+contractPath);assert.equal(contract.status(),200);assert.equal(createHash('sha256').update(await contract.body()).digest('hex'),release.contractDigest);discovery.contract='200 exact bytes';
   const manifestResp=await fallbackPage.request.get(base+distributionPath);assert.equal(manifestResp.status(),200);const manifest=await manifestResp.json();assert.equal(manifest.release,release.version);assert.equal(manifest.sha256,release.digest);assert.equal(manifest.source_revision,release.revision);assert.equal(manifest.installation_contract_sha256,release.contractDigest);assert.equal(manifest.verification.independent_cross_server_messaging,'pending');
   const tar=await fallbackPage.request.get(base+archive);assert.equal(tar.status(),200);const tarBytes=await tar.body();assert.equal(tarBytes.length,release.bytes);assert.equal(createHash('sha256').update(tarBytes).digest('hex'),release.digest);
-  assert.equal(manifest.offline_admin.archive, offlineArchive);
-  const companion = await fallbackPage.request.get(base+offlineArchive);
-  assert.equal(companion.status(), 200);
-  assert.equal(createHash('sha256').update(await companion.body()).digest('hex'), offlineAdmin.digest);
-  const sums=await fallbackPage.request.get(base+checksum);assert.equal(sums.status(),200);assert.equal(await sums.text(),`${release.digest}  ${archive.split('/').at(-1)}\n${offlineAdmin.digest}  ${offlineAdmin.name}\n`);
+  const sums=await fallbackPage.request.get(base+checksum);assert.equal(sums.status(),200);assert.equal(await sums.text(),`${release.digest}  ${archive.split('/').at(-1)}\n`);
   for(const path of ['/install/README.md','/install/RECOVERY.md']){const resp=await fallbackPage.request.get(base+path);assert.equal(resp.status(),200);const guide=await resp.text();assert(!guide.includes('## Build/review boundary'));}
   Object.assign(discovery,{distribution:'exact beta archive, checksum, manifest and guides; external cross-server pending'});
   for(const path of ['/robots.txt','/sitemap.xml']){const response=await fallbackPage.request.get(base+path);assert.equal(response.status(),200);assert.equal(await response.text(),await readFile(resolve(import.meta.dirname,'../public'+path),'utf8'));}const sitemap=await fallbackPage.request.get(base+'/sitemap.xml'); const sitemapText=await sitemap.text(); for(const [route] of routes)assert(sitemapText.includes(`<loc>https://cypher.contact${route}</loc>`),route); discovery.sitemap='robots and sitemap 200; all five canonical routes listed';

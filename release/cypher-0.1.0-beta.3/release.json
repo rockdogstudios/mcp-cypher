@@ -1,0 +1,21 @@
+{
+  "release": "0.1.0-beta.3",
+  "status": "beta",
+  "source_revision": "1fec6aedb5a53d9d75bf359eb41afc929eb63df3",
+  "tag": "v0.1.0-beta.3",
+  "archive": "/releases/cypher-0.1.0-beta.3-linux-amd64.tar.gz",
+  "sha256": "ce11c5e2f62d03667ceeef132d6448a12b485307ef3f8fc05d90d3ad091e02f1",
+  "bytes": 10174105,
+  "checksum": "/releases/SHA256SUMS.txt",
+  "installation_contract": "/install/v1.json",
+  "installation_contract_sha256": "7fbab8ff577e46bd7625fc712831d60b00ebfd48dd62996df4283df00aa15b1c",
+  "repository_archive": "https://raw.githubusercontent.com/rockdogstudios/mcp-cypher/refs/tags/v0.1.0-beta.3/release/cypher-0.1.0-beta.3/cypher-0.1.0-beta.3-linux-amd64.tar.gz",
+  "repository_checksum": "https://raw.githubusercontent.com/rockdogstudios/mcp-cypher/refs/tags/v0.1.0-beta.3/release/cypher-0.1.0-beta.3/SHA256SUMS",
+  "repository_installation_contract": "https://raw.githubusercontent.com/rockdogstudios/mcp-cypher/refs/tags/v0.1.0-beta.3/transport/install-v1.json",
+  "guide": "/install/README.md",
+  "recovery": "/install/RECOVERY.md",
+  "verification": {
+    "isolated_native_and_synthetic_owner_authorization": "passed",
+    "independent_cross_server_messaging": "pending"
+  }
+}

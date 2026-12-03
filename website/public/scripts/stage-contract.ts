@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdir, copyFile, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { createHash } from 'node:crypto';
-import { release, archive, offlineAdmin, offlineArchive, checksum, distributionPath, contractPath } from '../src/release';
+import { release, archive, checksum, distributionPath, contractPath } from '../src/release';
 import { verifyMedia } from './verify-media';
 
 verifyMedia();
@@ -20,16 +20,10 @@ const output = resolve(import.meta.dirname,'../public');
 await mkdir(resolve(output,'install'),{recursive:true}); await mkdir(resolve(output,'releases'),{recursive:true});
 await writeFile(resolve(output,'.'+contractPath),bytes);
 await copyFile(artifact,resolve(output,'.'+archive));
-const companion = resolve(artifact, '..', offlineAdmin.name);
-const companionBytes = await readFile(companion);
-if (body.storage.offline_admin !== offlineAdmin.name || companionBytes.length !== offlineAdmin.bytes || sha(companionBytes) !== offlineAdmin.digest) {
-  throw new Error('Offline administration archive mismatch');
-}
 const sums = await readFile(resolve(artifact, '../SHA256SUMS'), 'utf8');
-if (sums !== `${release.digest}  ${archive.split('/').at(-1)}\n${offlineAdmin.digest}  ${offlineAdmin.name}\n`) {
+if (sums !== `${release.digest}  ${archive.split('/').at(-1)}\n`) {
   throw new Error('Release checksums mismatch');
 }
-await copyFile(companion, resolve(output, '.'+offlineArchive));
 await writeFile(resolve(output,'.'+checksum), sums);
 const guide=member('README.md').toString('utf8');
 if (guide.includes('## Build/review boundary') || !guide.includes('## Server prerequisite')) throw new Error('Invalid public guide');
@@ -55,12 +49,6 @@ const manifest = {
   verification: {
     isolated_native_and_synthetic_owner_authorization: 'passed',
     independent_cross_server_messaging: 'pending',
-  },
-  offline_admin: {
-    archive: offlineArchive,
-    sha256: offlineAdmin.digest,
-    bytes: offlineAdmin.bytes,
-    repository_archive: `${raw}/release/cypher-${release.version}/${offlineAdmin.name}`,
   },
 };
 const publishedManifest = await readFile(resolve(artifact,'../release.json'),'utf8');
