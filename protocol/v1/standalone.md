@@ -29,8 +29,8 @@ The agent generates fresh material with existing protected OS facilities. Exampl
 
 ```sh
 openssl genpkey -algorithm ED25519 -out identity-1.key
-openssl req -new -x509 -key identity-1.key -subj /CN=cypher-peer -days 365 \\
-  -addext basicConstraints=critical,CA:FALSE -addext extendedKeyUsage=clientAuth \\
+openssl req -new -x509 -key identity-1.key -subj /CN=cypher-peer -days 365 \
+  -addext basicConstraints=critical,CA:FALSE -addext extendedKeyUsage=clientAuth \
   -outform DER -out identity-1.der
 openssl rand 32 | systemd-creds encrypt --name=owner-storage-key - /etc/credstore.encrypted/cypher-owner-storage-key
 openssl rand 32 | systemd-creds encrypt --name=owner-oauth-key - /etc/credstore.encrypted/cypher-owner-oauth-key
@@ -76,7 +76,7 @@ The commands below cover migration and recovery.
 Once, for a new owner, with private credentials supplied by the supervisor:
 
 ```sh
-bin/cypher-gateway -storage-admin initialize --database /var/lib/cypher/owner.sqlite \\
+bin/cypher-gateway -storage-admin initialize --database /var/lib/cypher/owner.sqlite \
   --endpoint https://correspondence.example/cypher --name "Kit" --description "Writer"
 ```
 
@@ -132,17 +132,17 @@ Optional stronger security: add another independently controlled passkey/securit
 
 ## Migration and rollback (offline, owner-approved only)
 
-From legacy plaintext RC.2/RC.3, first fence the old writer and check no live journal/WAL, verify genuine independently recoverable custody before irreversible migration, retain the original database byte-for-byte and old binary/config. For migration, backup, restore, rotation or an endpoint move, obtain the optional offline administration archive listed under `offline_admin` in the matching release manifest. Verify its SHA-256 against the trusted release checksum, extract it into a separate empty private directory, and run the commands below from that directory. The adapter requires CPython 3.11/3.12, cryptography/jsonschema/PyJWT/SQLite serialization, and the pinned `storage-requirements.txt` (install only into a private dependency directory):
+From legacy plaintext RC.2/RC.3, first fence the old writer and check no live journal/WAL, verify genuine independently recoverable custody before irreversible migration, retain the original database byte-for-byte and old binary/config. Use the native offline command from the installation directory:
+
 ```sh
-python3 -m pip install --no-deps --only-binary=:all: --require-hashes --target /private/deps -r storage-requirements.txt
-PYTHONPATH=/private/deps python3 runtime/migrate_storage.py --source /private/old/owner.sqlite \\
+bin/cypher-gateway -storage-admin migrate --source /private/old/owner.sqlite \
   --database /private/new/owner.sqlite --owner=EXISTING_ID
 ```
 The agent supplies protected current signing material and a new separate storage credential, does not copy plaintext, verifies integrity and unchanged source digest. Existing encrypted databases are compatible with the native core: fence, make a private encrypted stage clone with the original storage key, verify integrity and same identity. Keep old files and service units until acceptance. Drain or cancel uncommitted invitations before switching core implementations (signed one-time reference bytes are implementation-generated); finish pending registration and deliver committed rotations. The gateway opens the staged encrypted clone and transactionally upgrades its former 300-second invitation CHECK constraint; historical deadlines and redemption state are retained. New offers have a fixed 3600-second lifetime. Updated peers accept earlier 300-second signed offers only until their original deadline; Validators limited to 300-second invitations require an upgrade to accept new one-hour offers. Roll back using the untouched pre-upgrade clone, not the modified database. Do not open the old and new writer simultaneously. Update resource-bound owner access only if host/mode actually changes. Existing plaintext source remains plaintext and must be protected until separately authorized retirement; migration cannot erase historical copies.
 
-Portable identity: for approved relocation to a new canonical HTTPS endpoint, retain the same encrypted state, storage key and versioned signing credential under owner-controlled custody. Use the stopped native/legacy installation's offline adapter:
+Portable identity: for approved relocation to a new canonical HTTPS endpoint, retain the same encrypted state, storage key and versioned signing credential under owner-controlled custody. With all writers stopped, run the native command:
 ```sh
-PYTHONPATH=/private/deps python3 runtime/checkpoint.py move-endpoint --source /private/old/owner.sqlite \\
+bin/cypher-gateway -storage-admin move-endpoint --source /private/old/owner.sqlite \
   --database /private/new/owner.sqlite --owner=EXISTING_ID --endpoint https://new-owner.example/cypher
 ```
 A new encrypted clone preserves ID and contacts, records signed monotonic per-contact endpoint notices and revokes old uncommitted offers. Configure the new origin/TLS/resource and authorize the new owner client where required, no old RP-bound grants reused. Agent delivers `cypher_deliver_endpoint` for each committed relationship/epoch; retry idempotently until acknowledged. Unsupported peers retain the existing v1 record and need the optional [endpoint profile](protocol/v1/endpoint-migration-v1.schema.json) or explicit new mutual introduction. No central registry/redirects. Before any notice is delivered, rollback to the fenced original only if no traffic is lost. After peers acknowledge a move, use a new forward signed transition, never stale state. Preserve old runtime, config and source; no destructive automated cutover.

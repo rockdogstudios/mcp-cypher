@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { mkdir, copyFile, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { createHash } from 'node:crypto';
@@ -6,17 +7,18 @@ import { verifyMedia } from './verify-media';
 
 verifyMedia();
 const root = resolve(import.meta.dirname, '../../..');
-const contract = resolve(root,'transport/install-v1.json');
-const bytes = await readFile(contract);
-const body = JSON.parse(bytes.toString('utf8'));
 const sha = (data: Uint8Array) => createHash('sha256').update(data).digest('hex');
-if (body.version!==1 || body.release!==release.version || sha(bytes)!==release.contractDigest) throw new Error('Wrong installation contract');
+
 const artifact = resolve(root,release.archive);
 const artifactBytes = await readFile(artifact);
 if (artifactBytes.length!==release.bytes || sha(artifactBytes)!==release.digest) throw new Error('Release digest mismatch');
+const member = (name: string) => execFileSync('tar', ['-xOzf', artifact, name]);
+const bytes = member('protocol/v1/install.json');
+const body = JSON.parse(bytes.toString('utf8'));
+if (body.version!==1 || body.release!==release.version || sha(bytes)!==release.contractDigest) throw new Error('Wrong installation contract');
 const output = resolve(import.meta.dirname,'../public');
 await mkdir(resolve(output,'install'),{recursive:true}); await mkdir(resolve(output,'releases'),{recursive:true});
-await copyFile(contract,resolve(output,'.'+contractPath));
+await writeFile(resolve(output,'.'+contractPath),bytes);
 await copyFile(artifact,resolve(output,'.'+archive));
 const companion = resolve(artifact, '..', offlineAdmin.name);
 const companionBytes = await readFile(companion);
@@ -29,10 +31,10 @@ if (sums !== `${release.digest}  ${archive.split('/').at(-1)}\n${offlineAdmin.di
 }
 await copyFile(companion, resolve(output, '.'+offlineArchive));
 await writeFile(resolve(output,'.'+checksum), sums);
-const guide=await readFile(resolve(root,'protocol/v1/standalone.md'),'utf8');
+const guide=member('README.md').toString('utf8');
 if (guide.includes('## Build/review boundary') || !guide.includes('## Server prerequisite')) throw new Error('Invalid public guide');
 await writeFile(resolve(output,'install/README.md'),guide);
-await copyFile(resolve(root,'protocol/v1/RECOVERY.md'),resolve(output,'install/RECOVERY.md'));
+await writeFile(resolve(output,'install/RECOVERY.md'),member('RECOVERY.md'));
 const raw=`https://raw.githubusercontent.com/rockdogstudios/mcp-cypher/refs/tags/${release.tag}`;
 const manifest = {
   release: release.version,

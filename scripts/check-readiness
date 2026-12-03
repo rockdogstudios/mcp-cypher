@@ -13,6 +13,9 @@ if [ "$#" -gt 1 ]; then echo "Usage: check-readiness [candidate.tar.gz]" >&2; ex
 if [ "$#" -eq 1 ]; then
     candidate=$(realpath -e -- "$1")
     set -- --ro-bind "$candidate" /review/candidate.tar.gz --setenv CYPHER_REVIEW_CANDIDATE /review/candidate.tar.gz
+elif [ "${CYPHER_GO_ONLY:-}" != 1 ]; then
+    "$project/scripts/build-correspondence" "$inputs/candidate.tar.gz"
+    set -- --ro-bind "$inputs/candidate.tar.gz" /review/candidate.tar.gz --setenv CYPHER_REVIEW_CANDIDATE /review/candidate.tar.gz
 else
     set --
 fi
@@ -42,7 +45,7 @@ fi
 if [ -n "${CYPHER_NATIVE_LIBDIR:-}" ]; then
     native=$(realpath -e -- "$CYPHER_NATIVE_LIBDIR")
     # Only the pinned, temporarily vendored driver source is patched.
-    python3 "$project/scripts/sqlcipher-driver-overlay.py" "$inputs/transport"
+    patch -s -d "$inputs/transport" -p1 < "$project/scripts/sqlcipher-driver.patch"
     set -- "$@" --ro-bind "$native" /review/native-sqlcipher --ro-bind /usr/include /usr/include --ro-bind /usr/libexec /usr/libexec --setenv CYPHER_NATIVE_GO 1
 fi
 if [ "${CYPHER_GO_ONLY:-}" = 1 ]; then
@@ -58,6 +61,7 @@ bwrap --unshare-all --die-with-parent --new-session --clearenv "$@" \
     --ro-bind "$project/protocol" /cypher/protocol --ro-bind "$project/schema" /cypher/schema \
     --ro-bind "$inputs/transport" /cypher/transport --ro-bind "$project/conformance" /cypher/conformance \
     --ro-bind "$project/scripts/build-correspondence" /cypher/scripts/build-correspondence \
+    --ro-bind "$project/release/cypher-0.1.0-beta.2" /cypher/release/cypher-0.1.0-beta.2 \
     --ro-bind "$project/deployment" /cypher/deployment \
     --chdir /cypher -- /bin/sh -ec '
         echo "127.0.0.1 localhost cypher-release.test" > /etc/hosts
@@ -68,7 +72,7 @@ bwrap --unshare-all --die-with-parent --new-session --clearenv "$@" \
             if [ "${CYPHER_GO_ONLY:-}" != 1 ]; then python3 -m unittest discover -s conformance -v; fi
             if [ "${CYPHER_PYTHON_ONLY:-}" != 1 ]; then
                 if [ "${CYPHER_NATIVE_GO:-}" = 1 ]; then
-                    CGO_ENABLED=1 CGO_CFLAGS=-I/review/native-sqlcipher CGO_LDFLAGS="-L/review/native-sqlcipher -lcrypto -ldl -lm" go -C /cypher/transport test -tags "libsqlite3 sqlite_omit_load_extension" -count=1 ./...
+                    CGO_ENABLED=1 CGO_CFLAGS=-I/review/native-sqlcipher CGO_LDFLAGS="-L/review/native-sqlcipher -lcrypto -ldl -lm" go -C /cypher/transport test -tags "libsqlite3 sqlite_omit_load_extension sqlite_serialize" -count=1 ./...
                 else
                     go -C /cypher/transport test -count=1 ./...
                 fi

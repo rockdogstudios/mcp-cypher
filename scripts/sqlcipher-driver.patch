@@ -1,0 +1,11 @@
+--- a/vendor/github.com/mattn/go-sqlite3/sqlite3.go
++++ b/vendor/github.com/mattn/go-sqlite3/sqlite3.go
+@@ -544 +544,2 @@
+-	ConnectHook func(*SQLiteConn) error
++	ConnectHook func(*SQLiteConn) error
++	BeforePragmas func(*SQLiteConn) error
+@@ -1827 +1828,3 @@
+-	// Busy timeout
++	if d.BeforePragmas != nil { if err := d.BeforePragmas(conn); err != nil { return fail(err) } }
++
++	// Busy timeout

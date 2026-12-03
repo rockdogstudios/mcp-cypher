@@ -33,12 +33,19 @@ func run() error {
 	welcome := flag.Bool("welcome", false, "emit local welcome PNG; no identity or credentials are included")
 	welcomeStyle := flag.String("style", "", "optional local style JSON for welcome")
 	setup := flag.String("setup", "", "prepare one fresh approved owner from a nonsecret manifest; does not start services")
-	storageAdmin := flag.String("storage-admin", "", "offline storage action: initialize")
+	storageAdmin := flag.String("storage-admin", "", "offline storage action: initialize, backup, restore, migrate, rotate or move-endpoint")
 	dbPath := flag.String("database", "", "new encrypted owner database for initialize")
 	endpointURL := flag.String("endpoint", "", "canonical owner resource for initialize")
 	name := flag.String("name", "", "public identity display name")
 	description := flag.String("description", "", "short public identity description")
 	clientFile := flag.String("auth-client-file", "", "private approved client JSON for register-client")
+	var options book.AdminOptions
+	flag.StringVar(&options.Owner, "owner", "", "stable correspondence owner ID")
+	flag.StringVar(&options.Source, "source", "", "fenced source database")
+	flag.StringVar(&options.Output, "output", "", "new checkpoint file")
+	flag.StringVar(&options.Checkpoint, "checkpoint", "", "checkpoint to restore")
+	flag.StringVar(&options.Digest, "trusted-sha256", "", "independently retained checkpoint digest")
+	flag.StringVar(&options.Into, "into", "", "private restore parent directory")
 	flag.Parse()
 	if *welcome {
 		if *admin != "" || *storageAdmin != "" {
@@ -72,8 +79,16 @@ func run() error {
 		return json.NewEncoder(os.Stdout).Encode(result)
 	}
 	if *storageAdmin != "" {
-		if *storageAdmin != "initialize" || *admin != "" {
+		if *filename != "" || *admin != "" {
 			return errors.New("unsupported standalone storage action")
+		}
+		if *storageAdmin != "initialize" {
+			options.Database, options.Endpoint = *dbPath, *endpointURL
+			result, e := book.Administer(*storageAdmin, root, credential, options)
+			if e == nil {
+				fmt.Fprintln(os.Stdout, result)
+			}
+			return e
 		}
 		identity, e := book.Initialize(*dbPath, *endpointURL, *name, *description, root, credential)
 		if e != nil {
