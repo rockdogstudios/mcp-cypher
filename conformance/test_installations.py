@@ -587,6 +587,11 @@ class Installations(unittest.TestCase):
             old=(state/"owner.sqlite").read_bytes()
             self.assertNotEqual(subprocess.run([self.gateway,"-setup",manifest],env=env,capture_output=True).returncode,0)
             self.assertEqual((state/"owner.sqlite").read_bytes(),old)
+            if ".native.3" in (self.installed/"VERSION").read_text():
+                malformed=subprocess.run([self.gateway,"-config",result["config"]],env={**env,"CYPHER_PRIVATE_PEERS":json.dumps({address:"127.0.0.1"})},capture_output=True,timeout=5)
+                self.assertNotEqual(malformed.returncode,0)
+                self.assertIn(b"arrays of IP literals",malformed.stderr)
+                self.assertEqual((state/"owner.sqlite").read_bytes(),old)
             gw=self.start([self.gateway,"-config",result["config"]],env=env)
             if mode=="local-bearer":
                 self.await_ready(gw,lambda:self.http(address,"owner/identity",{},headers={"Authorization":"Bearer "+token})[0]==200)

@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net/netip"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -233,6 +234,7 @@ type Book struct {
 	wire, references, migration *schema.Schema
 	resourceDir                 string
 	capacity                    chan struct{}
+	privatePeers                map[string]map[netip.Addr]bool
 }
 
 func (b *Book) Close() {
@@ -391,6 +393,10 @@ func database(path string, key []byte, create bool) (*sql.DB, *os.File, error) {
 }
 
 func Open(path, owner, resource, root, resourceDir string, credential Credential) (*Book, error) {
+	peers, e := parsePrivatePeers(os.Getenv("CYPHER_PRIVATE_PEERS"))
+	if e != nil {
+		return nil, e
+	}
 	key, e := credential("owner-storage-key")
 	if e != nil {
 		return nil, e
@@ -400,7 +406,7 @@ func Open(path, owner, resource, root, resourceDir string, credential Credential
 	if e != nil {
 		return nil, e
 	}
-	b := &Book{db: db, lock: lock, owner: owner, resource: resource, credentials: credential, resourceDir: resourceDir, capacity: make(chan struct{}, 16)}
+	b := &Book{db: db, lock: lock, owner: owner, resource: resource, credentials: credential, resourceDir: resourceDir, capacity: make(chan struct{}, 16), privatePeers: peers}
 	success := false
 	defer func() {
 		if !success {

@@ -16,7 +16,6 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
-	"os"
 	"path"
 	"strings"
 	"time"
@@ -141,18 +140,40 @@ func publicIP(ip netip.Addr) bool {
 	}
 	return true
 }
+
+// Parse the host-admin allowlist at startup, before any owner accepts an
+// introduction. A malformed map cannot defer failure until peer registration.
+func parsePrivatePeers(raw string) (map[string]map[netip.Addr]bool, error) {
+	result := map[string]map[netip.Addr]bool{}
+	if raw == "" {
+		return result, nil
+	}
+	invalid := fmt.Errorf("CYPHER_PRIVATE_PEERS must map exact HTTPS endpoints to arrays of IP literals")
+	var values map[string][]string
+	if len(raw) > 65536 || json.Unmarshal([]byte(raw), &values) != nil || values == nil {
+		return nil, invalid
+	}
+	for endpoint, ips := range values {
+		u, e := url.Parse(endpoint)
+		if e != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.RawPath != "" || len(ips) == 0 || (u.Path != "" && path.Clean(u.Path) != u.Path) {
+			return nil, invalid
+		}
+		allowed := map[netip.Addr]bool{}
+		for _, value := range ips {
+			ip, e := netip.ParseAddr(value)
+			if e != nil {
+				return nil, invalid
+			}
+			allowed[ip.Unmap()] = true
+		}
+		result[endpoint] = allowed
+	}
+	return result, nil
+}
 func (b *Book) post(endpoint, route string, p object, withKey bool) object {
 	u := canonical(endpoint)
-	var allowed map[string][]string
-	if raw := os.Getenv("CYPHER_PRIVATE_PEERS"); raw != "" {
-		check(json.Unmarshal([]byte(raw), &allowed) == nil)
-	}
-	approved := map[netip.Addr]bool{}
-	for _, s := range allowed[endpoint] {
-		ip, e := netip.ParseAddr(s)
-		check(e == nil)
-		approved[ip.Unmap()] = true
-	}
+	approved := b.privatePeers[endpoint]
+
 	tlsConf := &tls.Config{MinVersion: tls.VersionTLS13, MaxVersion: tls.VersionTLS13, ServerName: u.Hostname()}
 	if withKey {
 		i := b.identity(b.db)
