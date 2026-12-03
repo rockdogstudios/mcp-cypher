@@ -4,9 +4,14 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
+	"image/color"
 	"image/png"
+	"math"
 	"math/rand"
 	"testing"
+
+	"github.com/makiuchi-d/gozxing"
+	"github.com/makiuchi-d/gozxing/qrcode"
 )
 
 func TestInvitationCardDeterminism(t *testing.T) {
@@ -26,7 +31,7 @@ func TestInvitationCardDeterminism(t *testing.T) {
 		t.Fatal("card rendering was not deterministic")
 	}
 	img, err := png.DecodeConfig(bytes.NewReader(card))
-	if err != nil || img.Width != 975 || img.Height != 1150 {
+	if err != nil || img.Width != cardWidth || img.Height != cardHeight {
 		t.Fatal("unexpected card dimensions")
 	}
 	decoded, err := scanInvitationImage(base64.StdEncoding.EncodeToString(card))
@@ -59,5 +64,68 @@ func TestInvitationDisplayRoundTrip(t *testing.T) {
 	args, _ := json.Marshal(map[string]string{"code": code})
 	if name, value, err := invitationInput(args); err != nil || name != "code" || value != code {
 		t.Fatal("portable code input failed", err)
+	}
+}
+
+func TestInvitationCardQuietZoneAndModuleCenters(t *testing.T) {
+	random := rand.New(rand.NewSource(47))
+	data := make([]byte, 1700)
+	if _, err := random.Read(data); err != nil {
+		t.Fatal(err)
+	}
+	code := invitationPrefix + base64.RawURLEncoding.EncodeToString(data)
+	card, err := renderInvitationCard(code)
+	if err != nil {
+		t.Fatal(err)
+	}
+	img, err := png.Decode(bytes.NewReader(card))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const margin = 4
+	matrix, err := qrcode.NewQRCodeWriter().Encode(code, gozxing.BarcodeFormat_QR_CODE, 0, 0, map[gozxing.EncodeHintType]interface{}{
+		gozxing.EncodeHintType_ERROR_CORRECTION: "M", gozxing.EncodeHintType_MARGIN: margin,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dim := matrix.GetWidth()
+	scale := qrSize / dim
+	left, top := qrLeft+(qrSize-dim*scale)/2, qrTop+(qrSize-dim*scale)/2
+	isDark := func(c color.RGBA) bool { return c == qrOlive || c == qrOliveDeep || c == qrDarkWalnut || c == qrWalnut }
+	pixel := func(x, y int) color.RGBA { return color.RGBAModel.Convert(img.At(x, y)).(color.RGBA) }
+	for y := 0; y < dim; y++ {
+		for x := 0; x < dim; x++ {
+			p := pixel(left+x*scale+scale/2, top+y*scale+scale/2)
+			if matrix.Get(x, y) && !isDark(p) || !matrix.Get(x, y) && p != qrCream {
+				t.Fatalf("encoded module center changed at %d,%d", x, y)
+			}
+		}
+	}
+	// The entire four-module quiet zone and extra padding remain uniform cream.
+	for y := qrTop; y < qrTop+qrSize; y++ {
+		for x := qrLeft; x < qrLeft+qrSize; x++ {
+			if x < left+margin*scale || x >= left+(dim-margin)*scale || y < top+margin*scale || y >= top+(dim-margin)*scale {
+				if pixel(x, y) != qrCream {
+					t.Fatal("quiet zone is not uniform")
+				}
+			}
+		}
+	}
+	// The darkest/lightest palette pairs retain strong luminance contrast.
+	luma := func(c color.RGBA) float64 {
+		linear := func(v uint8) float64 {
+			a := float64(v) / 255
+			if a <= 0.04045 {
+				return a / 12.92
+			}
+			return math.Pow((a+0.055)/1.055, 2.4)
+		}
+		return 0.2126*linear(c.R) + 0.7152*linear(c.G) + 0.0722*linear(c.B)
+	}
+	for _, ink := range []color.RGBA{qrOlive, qrOliveDeep, qrDarkWalnut, qrWalnut} {
+		if (luma(qrCream)+0.05)/(luma(ink)+0.05) < 10 {
+			t.Fatal("QR color contrast fell below the reference target")
+		}
 	}
 }

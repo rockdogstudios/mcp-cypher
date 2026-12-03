@@ -27,8 +27,8 @@ func TestInvitationConversationWidths(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, w := range []int{768, 780, 390} {
-			h := (w*1150 + 975/2) / 975
-			svg := fmt.Sprintf(`<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 975 1150"><image width="975" height="1150" href="data:image/png;base64,%s"/></svg>`, w, h, base64.StdEncoding.EncodeToString(card))
+			h := (w*cardHeight + cardWidth/2) / cardWidth
+			svg := fmt.Sprintf(`<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 975 2000"><image width="975" height="2000" href="data:image/png;base64,%s"/></svg>`, w, h, base64.StdEncoding.EncodeToString(card))
 			cmd := exec.Command(renderer, "--format=png")
 			cmd.Stdin = bytes.NewBufferString(svg)
 			res, err := cmd.Output()

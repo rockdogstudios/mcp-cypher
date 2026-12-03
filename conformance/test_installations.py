@@ -395,7 +395,7 @@ class Installations(unittest.TestCase):
             raw = base64.b64decode(content[0]["data"], validate=True)
             self.assertEqual(raw[:8], b"\x89PNG\r\n\x1a\n")
             self.assertEqual(int.from_bytes(raw[16:20],"big"), 975)
-            self.assertEqual(int.from_bytes(raw[20:24],"big"), 1150)
+            self.assertEqual(int.from_bytes(raw[20:24],"big"), 2000)
             return json.loads(content[1]["text"]), content[1]["text"], raw
 
         offer, fallback, card = offer_image()
@@ -417,8 +417,8 @@ class Installations(unittest.TestCase):
         if shutil.which("rsvg-convert"):
             b64 = base64.b64encode(card).decode()
             for width,label in [(768,"desktop"),(780,"desktop-aligned"),(390,"mobile")]:
-                height = round(width*1150/975)
-                svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 975 1150"><image width="975" height="1150" href="data:image/png;base64,{b64}"/></svg>'
+                height = round(width*2000/975)
+                svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 975 2000"><image width="975" height="2000" href="data:image/png;base64,{b64}"/></svg>'
                 resized = subprocess.run(["rsvg-convert","--format=png"],input=svg.encode(),capture_output=True,check=True).stdout
                 self.assertEqual(other("decode_invitation", {"image_base64":base64.b64encode(resized).decode()}), result, label)
                 variants[f"02-consumed-card-{label}-{width}.png"] = resized

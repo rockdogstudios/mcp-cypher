@@ -20,6 +20,7 @@ import (
 
 	"github.com/makiuchi-d/gozxing"
 	"github.com/makiuchi-d/gozxing/qrcode"
+	"github.com/makiuchi-d/gozxing/qrcode/decoder"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -29,6 +30,11 @@ const (
 	maxInvitationCode = 2300
 	maxImageBase64    = 900000 // Fits in the existing 1 MiB MCP request limit.
 	maxImagePixels    = 4_500_000
+	cardWidth         = 975
+	cardHeight        = 2000
+	qrLeft            = 25
+	qrTop             = 515
+	qrSize            = 925
 )
 
 // The fixed Record Room artwork is rendered once from card.svg. Only the
@@ -99,18 +105,61 @@ func decodeInvitationCode(code string) ([]byte, error) {
 	return raw, nil
 }
 
+// All dark modules retain their module centers and contrast. Walnut finder
+// rings and subtle diagonal olive/walnut fields carry the approved palette;
+// the original QR data, timing and alignment patterns are not embellished.
+var (
+	qrCream      = color.RGBA{0xf3, 0xe8, 0xd7, 0xff}
+	qrOlive      = color.RGBA{0x1b, 0x21, 0x1a, 0xff}
+	qrOliveDeep  = color.RGBA{0x13, 0x19, 0x13, 0xff}
+	qrDarkWalnut = color.RGBA{0x2e, 0x28, 0x20, 0xff}
+	qrWalnut     = color.RGBA{0x3c, 0x30, 0x28, 0xff}
+)
+
+func finderLocation(x, y, n int) (int, int, bool) {
+	switch {
+	case x < 7 && y < 7:
+		return x, y, true
+	case x >= n-7 && y < 7:
+		return x - (n - 7), y, true
+	case x < 7 && y >= n-7:
+		return x, y - (n - 7), true
+	default:
+		return 0, 0, false
+	}
+}
+
+// Keep timing, alignment and format/version fields at full square weight;
+// the bevel is limited to data modules (a conservative exclusion).
+func protectedQRModule(x, y, n int, centers []int) bool {
+	if x == 6 || y == 6 || x == 8 || y == 8 ||
+		(x < 9 && y < 9) || (x >= n-11 && y < 9) || (x < 9 && y >= n-11) {
+		return true
+	}
+	for _, cx := range centers {
+		if x < cx-2 || x > cx+2 {
+			continue
+		}
+		for _, cy := range centers {
+			if y >= cy-2 && y <= cy+2 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func renderInvitationCard(code string) ([]byte, error) {
 	if !strings.HasPrefix(code, invitationPrefix) || len(code) > maxInvitationCode {
 		return nil, errors.New("invitation exceeds QR capacity")
 	}
-	// Integer module sizes, error correction M, four-module quiet zone.
-	// The 975px card and aligned 925px square place dense five-pixel
-	// modules on a two-pixel grid at a 390px conversation width.
-	const size = 925
-	matrix, err := qrcode.NewQRCodeWriter().Encode(code, gozxing.BarcodeFormat_QR_CODE, size, size,
+	// One pixel per module including the library's four-module quiet zone.
+	// Render our palette with identical integer-sized module positions.
+	const margin = 4
+	matrix, err := qrcode.NewQRCodeWriter().Encode(code, gozxing.BarcodeFormat_QR_CODE, 0, 0,
 		map[gozxing.EncodeHintType]interface{}{
 			gozxing.EncodeHintType_ERROR_CORRECTION: "M",
-			gozxing.EncodeHintType_MARGIN:           4,
+			gozxing.EncodeHintType_MARGIN:           margin,
 		})
 	if err != nil {
 		return nil, err
@@ -121,14 +170,72 @@ func renderInvitationCard(code string) ([]byte, error) {
 	}
 	card := image.NewRGBA(background.Bounds())
 	draw.Draw(card, card.Bounds(), background, image.Point{}, draw.Src)
-	const x0, y0 = 25, 110
-	for y := 0; y < size; y++ {
-		for x := 0; x < size; x++ {
-			c := color.White
-			if matrix.Get(x, y) {
-				c = color.Black
+	draw.Draw(card, image.Rect(qrLeft, qrTop, qrLeft+qrSize, qrTop+qrSize), image.NewUniform(qrCream), image.Point{}, draw.Src)
+	dim := matrix.GetWidth()
+	scale := qrSize / dim
+	left := qrLeft + (qrSize-dim*scale)/2
+	top := qrTop + (qrSize-dim*scale)/2
+	symbol := dim - 2*margin
+	version, err := decoder.Version_GetProvisionalVersionForDimension(symbol)
+	if err != nil {
+		return nil, err
+	}
+	centers := version.GetAlignmentPatternCenters()
+	for y := margin; y < dim-margin; y++ {
+		for x := margin; x < dim-margin; x++ {
+			if !matrix.Get(x, y) {
+				continue
 			}
-			card.Set(x0+x, y0+y, c)
+			sx, sy := x-margin, y-margin
+			ink := qrOlive
+			if (sx+sy)/18%2 == 1 {
+				ink = qrDarkWalnut
+			}
+			fx, fy, finder := finderLocation(sx, sy, symbol)
+			protected := protectedQRModule(sx, sy, symbol, centers)
+			if protected {
+				ink = qrOliveDeep
+			}
+			if finder {
+				ink = qrWalnut
+				if fx >= 2 && fx <= 4 && fy >= 2 && fy <= 4 {
+					ink = qrOliveDeep
+				}
+			}
+			l, t := left+x*scale, top+y*scale
+			draw.Draw(card, image.Rect(l, t, l+scale, t+scale), image.NewUniform(ink), image.Point{}, draw.Src)
+			// Soften only the four extreme corners of each finder frame.
+			// The center of every module, the ring widths and quiet zone
+			// remain dark/light exactly as encoded.
+			if finder {
+				if fx == 0 && fy == 0 {
+					card.Set(l, t, qrCream)
+				}
+				if fx == 6 && fy == 0 {
+					card.Set(l+scale-1, t, qrCream)
+				}
+				if fx == 0 && fy == 6 {
+					card.Set(l, t+scale-1, qrCream)
+				}
+				if fx == 6 && fy == 6 {
+					card.Set(l+scale-1, t+scale-1, qrCream)
+				}
+			} else if !protected {
+				// A one-pixel bevel on exposed data corners preserves the
+				// square module center and connected strokes.
+				if x > margin && y > margin && !matrix.Get(x-1, y) && !matrix.Get(x, y-1) {
+					card.Set(l, t, qrCream)
+				}
+				if x < dim-margin-1 && y > margin && !matrix.Get(x+1, y) && !matrix.Get(x, y-1) {
+					card.Set(l+scale-1, t, qrCream)
+				}
+				if x > margin && y < dim-margin-1 && !matrix.Get(x-1, y) && !matrix.Get(x, y+1) {
+					card.Set(l, t+scale-1, qrCream)
+				}
+				if x < dim-margin-1 && y < dim-margin-1 && !matrix.Get(x+1, y) && !matrix.Get(x, y+1) {
+					card.Set(l+scale-1, t+scale-1, qrCream)
+				}
+			}
 		}
 	}
 	var buffer bytes.Buffer
@@ -170,7 +277,7 @@ func resizeQR(img image.Image, width, height int) *image.Gray {
 func cardPanel(img image.Image) image.Image {
 	b := img.Bounds()
 	w, h := b.Dx(), b.Dy()
-	panel := image.Rect((25*w+974)/975, (110*h+1149)/1150, 950*w/975, 1035*h/1150)
+	panel := image.Rect((qrLeft*w+cardWidth-1)/cardWidth, (qrTop*h+cardHeight-1)/cardHeight, (qrLeft+qrSize)*w/cardWidth, (qrTop+qrSize)*h/cardHeight)
 	cropped := image.NewGray(image.Rect(0, 0, panel.Dx(), panel.Dy()))
 	draw.Draw(cropped, cropped.Bounds(), img, b.Min.Add(panel.Min), draw.Src)
 	return cropped
@@ -206,14 +313,14 @@ func scanInvitationImage(encoded string) (string, error) {
 	// A complete card rendered by a conversation client has a known aspect
 	// ratio and an axis-aligned white QR panel. For downsampled cards, try
 	// that panel alone so surrounding typography cannot confuse detection.
-	difference := width*1150 - height*975
+	difference := width*cardHeight - height*cardWidth
 	if width >= 320 && width < 1500 && difference >= -1500 && difference <= 1500 {
 		if result, err := decodeQR(cardPanel(decoded), true); err == nil {
 			return result, nil
 		}
 		// Restore the card's aligned four-pixel desktop module grid for
 		// fractional chat thumbnails (e.g. a 768px desktop conversation).
-		normalized := resizeQR(decoded, 780, 920)
+		normalized := resizeQR(decoded, 780, 1600)
 		if result, err := decodeQR(cardPanel(normalized), true); err == nil {
 			return result, nil
 		}
