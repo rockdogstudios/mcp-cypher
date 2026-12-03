@@ -1,0 +1,1 @@
+{"name":"cypher-black-book","version":"0.1.0","private":true,"type":"module","scripts":{"build":"bun --bun vite build","test":"bun test"},"dependencies":{"ripple":"0.6.1","qrcode":"1.5.4","jsqr":"1.4.0","jsonc-parser":"3.3.1"},"devDependencies":{"@ripple-ts/vite-plugin":"0.6.1","sass":"1.108.2","vite":"8.3.8"}}

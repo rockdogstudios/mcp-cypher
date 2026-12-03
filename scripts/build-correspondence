@@ -9,8 +9,8 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-RUNTIME = ("initialize", "local_backend", "reference", "outgoing", "key_lifecycle", "recovery", "checkpoint")
-CONTRACT = ("schema/reference-v1.sql", "schema/key-lifecycle-v1.sql", "schema/inbox-v1.sql", "protocol/v1/wire.schema.json")
+RUNTIME = ("initialize", "blackbook", "local_backend", "reference", "outgoing", "key_lifecycle", "recovery", "checkpoint")
+CONTRACT = ("schema/reference-v1.sql", "schema/key-lifecycle-v1.sql", "schema/inbox-v1.sql", "schema/black-book-v1.sql", "protocol/v1/wire.schema.json", "protocol/v1/references-v1.schema.json", "protocol/v1/black-book.md")
 
 
 def build(destination):
@@ -41,6 +41,7 @@ def build(destination):
             if not license_files:
                 raise ValueError("Missing third-party license for "+name)
             notices.append((name+" "+version, "\n".join(f.read_text() for f in license_files if f.is_file())))
+        notices.append(("Black Book browser bundle", (module/"book/dist/notices.txt").read_text()))
         legal = work/"THIRD-PARTY.txt"
         legal.write_text("\n\n".join(name+"\n"+body for name,body in notices)+"\n")
         files["THIRD-PARTY.txt"] = legal

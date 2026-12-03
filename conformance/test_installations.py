@@ -166,7 +166,7 @@ class Installations(unittest.TestCase):
         self.token=secrets.token_urlsafe(32)
         secret=secrets.token_urlsafe(32).encode()
         # Chromium accepts ordinary ECDSA HTTPS certificates; peer signing keys stay Ed25519.
-        service_signer=ec.generate_private_key(ec.SECP256R1()) if self._testMethodName=="test_embedded_owner_lifecycle" else Ed25519PrivateKey.generate()
+        service_signer=ec.generate_private_key(ec.SECP256R1()) if self._testMethodName in ("test_embedded_owner_lifecycle","test_black_book_browser_journey") else Ed25519PrivateKey.generate()
         service,key=credential(self.dir,"public",service_signer,Usage.SERVER_AUTH)
         self.service=service
         private_write(self.edge_dir/"tls.crt",service.read_bytes())
@@ -242,7 +242,7 @@ class Installations(unittest.TestCase):
         self.backend=self.start(["python3",self.installed/"runtime/local_backend.py","--socket",self.uds,
                                  "--database",self.database,"--owner="+self.identity["id"]],
                                 env={"CREDENTIALS_DIRECTORY":str(self.keys_dir),"SSL_CERT_FILE":str(self.go_service),
-                                     "CYPHER_PRIVATE_PEERS":json.dumps({self.go_address:["127.0.0.1"]})})
+                                     "CYPHER_PRIVATE_PEERS":json.dumps({self.go_address:["127.0.0.1"],**getattr(self,"extra_peers",{})}), **getattr(self,"book_env",{})})
         self.await_ready(self.backend,self.uds.exists)
 
     def make_identity_files(self,version,key):
@@ -342,6 +342,96 @@ class Installations(unittest.TestCase):
         self.assertFalse(rpc["result"].get("isError"),rpc["result"])
         return json.loads(rpc["result"]["content"][0]["text"])
 
+    def start_book_peer(self, embedded=False):
+        # Separate packaged installation, identity/keys/SQLite, and an explicit local owner grant.
+        folder=self.dir/"book-peer"; folder.mkdir(mode=0o700)
+        keys=folder/"keys"; keys.mkdir(mode=0o700)
+        edge=folder/"edge"; edge.mkdir(mode=0o700)
+        for name in ("tls.crt","tls.key"): private_write(edge/name,(self.edge_dir/name).read_bytes())
+        key=Ed25519PrivateKey.generate(); cert,secret=credential(folder,"peer",key,Usage.CLIENT_AUTH)
+        private_write(keys/"identity-1.key",secret.read_bytes())
+        private_write(keys/"identity-1.der",x509.load_pem_x509_certificate(cert.read_bytes()).public_bytes(serialization.Encoding.DER))
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1",0)); port=probe.getsockname()[1]
+        address=f"https://cypher-release.test:{port}/cypher" if os.environ.get("CYPHER_DISPOSABLE_MACHINE") else f"https://127.0.0.1:{port}/cypher"
+        db=folder/"owner.sqlite"; uds=folder/"backend.sock"
+        identity=json.loads(subprocess.run(["python3",self.installed/"runtime/initialize.py","--database",db,"--endpoint",address,"--name","Bea","--description","Reader"],env={**os.environ,"CREDENTIALS_DIRECTORY":str(keys)},capture_output=True,check=True).stdout)
+        self.start(["python3",self.installed/"runtime/local_backend.py","--database",db,"--owner",identity["id"],"--socket",uds],env={"CREDENTIALS_DIRECTORY":str(keys),"SSL_CERT_FILE":str(self.service),"CYPHER_PRIVATE_PEERS":json.dumps({self.address:["127.0.0.1"]})})
+        token=secrets.token_urlsafe(32); scopes=self.good["scope"].split()+["messages.manage","references.read","references.manage","references.share"]
+        private_write(edge/"owner-token-grant",encode({"resource":address,"subject":"bea-owner","sha256":hashlib.sha256(token.encode()).hexdigest(),"expires_at":int(time.time())+900,"scopes":scopes}))
+        conf=folder/"config.json"; conf.write_bytes(encode({"Listen":f"127.0.0.1:{port}","Socket":str(uds),"Owner":{"Mode":"local-bearer","Resource":address,"Subject":"bea-owner"}}))
+        if embedded:
+            url=urlsplit(address); issuer=f"{url.scheme}://{url.netloc}"
+            private_write(edge/"owner-oauth-key",os.urandom(32))
+            auth=folder/"authorization";auth.mkdir(mode=0o700)
+            conf.write_bytes(encode({"Listen":f"127.0.0.1:{port}","Socket":str(uds),"AuthDatabase":str(auth/"owner-auth.sqlite"),"Owner":{"Mode":"embedded-oauth","Resource":address,"Issuer":issuer,"Subject":"bea-owner"}}))
+            token=subprocess.run([self.gateway,"-config",conf,"-auth-admin","bootstrap"],env={**os.environ,"CREDENTIALS_DIRECTORY":str(edge)},check=True,capture_output=True).stdout.decode().strip()
+        process=self.start([self.gateway,"-config",conf],env={"CREDENTIALS_DIRECTORY":str(edge)})
+        self.await_ready(process,lambda:self.http(address,"owner/identity",{},headers={"Authorization":"Bearer "+token})[0]==(401 if embedded else 200))
+        return address,token,identity
+
+    def peer_call(self,address,token,name,data=None):
+        old=(self.address,self.token)
+        try:
+            self.address,self.token=address,token
+            return self.call(name,data)
+        finally:
+            self.address,self.token=old
+
+    def test_black_book_management_and_references(self):
+        self.authority.record={**self.good,"scope":self.good["scope"]+" messages.manage references.read references.manage references.share"}
+        address,token,identity=self.start_book_peer()
+        other=lambda name,data=None:self.peer_call(address,token,name,data)
+        media=self.dir/"resources"; media.mkdir(mode=0o700)
+        raw=base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aU0cAAAAASUVORK5CYII=")
+        private_write(media/"synthetic.png",raw)
+        trust=self.dir/"peer-trust.pem"; trust.write_bytes(self.service.read_bytes()+self.go_service.read_bytes())
+        self.extra_peers={address:["127.0.0.1"]}; self.book_env={"SSL_CERT_FILE":str(trust),"CYPHER_RESOURCE_DIR":str(media)}
+        stop(self.backend); self.start_backend()
+        first=self.call("offer"); rid=first["invitation"]["id"]
+        self.assertEqual(other("claim",{"offer":first})["state"],"claimed")
+        self.assertEqual(self.call("claimant",{"relationship_id":rid}),identity)
+        self.assertEqual(self.call("cancel_invitation",{"relationship_id":rid})["state"],"cancelled")
+        self.assertEqual(other("cancel_invitation",{"relationship_id":rid})["state"],"abandoned")
+        self.assertEqual(self.call("invitations")["items"][0]["stage"],"cancelled")
+        offer=self.call("offer"); rid=offer["invitation"]["id"]
+        other("claim",{"offer":offer}); self.call("approve",{"relationship_id":rid,"claimant":self.call("claimant",{"relationship_id":rid})})
+        self.call("register",{"relationship_id":rid}); other("register",{"relationship_id":rid})
+        self.assertEqual(self.call("contacts",{"q":"Bea","status":"active"})["items"][0]["id"],rid)
+        self.call("contact_label",{"relationship_id":rid,"label":"Reading friend"})
+        self.assertEqual(self.call("contacts",{"q":"reading"})["items"][0]["label"],"Reading friend")
+        self.assertEqual(other("contacts",{"status":"active"})["items"][0]["label"],"Kit")
+        self.call("note",{"relationship_id":rid,"text":"Private synthetic note"})
+        self.assertEqual(other("read_note",{"relationship_id":rid})["text"],"")
+        outgoing=self.call("send",{"relationship_id":rid,"body":"Evening reading"})
+        self.assertEqual(self.call("messages",{"delivery_state":"queued"})["items"][0]["message"]["id"],outgoing["id"])
+        self.call("deliver",{"message_id":outgoing["id"]})
+        incoming=other("send",{"relationship_id":rid,"body":"Bring a book"}); other("deliver",{"message_id":incoming["id"]})
+        first_page=self.call("messages",{"relationship_id":rid,"limit":1}); self.assertEqual(first_page["items"][0]["direction"],"outbound")
+        self.assertEqual(self.call("messages",{"relationship_id":rid,"after":first_page["next"],"limit":1})["items"][0]["message"]["id"],incoming["id"])
+        self.assertEqual(self.call("messages",{"q":"BOOK","read_state":"unread"})["items"][0]["message"]["id"],incoming["id"])
+        self.call("message_state",{"message_id":incoming["id"],"action":"read"}); self.assertEqual(self.call("messages",{"read_state":"unread"})["items"],[])
+        self.call("message_state",{"message_id":incoming["id"],"action":"unread"});self.call("message_state",{"message_id":incoming["id"],"action":"archive"})
+        self.assertEqual(self.call("messages",{"direction":"inbound"})["items"],[])
+        stop(self.backend);self.start_backend()
+        self.assertEqual(self.call("messages",{"archive_state":"archived"})["items"][0]["message"]["id"],incoming["id"])
+        self.call("message_state",{"message_id":incoming["id"],"action":"unarchive"})
+        registered=self.call("resource_add",{"filename":"synthetic.png","label":"Sample image","media_type":"image/png"})
+        message=self.call("share_reference",{"relationship_id":rid,"resource_id":registered["id"],"body":"A picture for you"})
+        self.call("deliver",{"message_id":message["id"]})
+        content=other("open_reference",{"message_id":message["id"]}); self.assertEqual(base64.urlsafe_b64decode(content["content"]+"="*(-len(content["content"])%4)),raw)
+        self.call("revoke_reference",{"reference_id":message["reference"]["id"]})
+        old=(self.address,self.token); self.address,self.token=address,token
+        try:
+            status,result=self.rpc("tools/call",{"name":"cypher_open_reference","arguments":{"message_id":message["id"]}})
+            self.assertEqual(status,200); self.assertTrue(result["result"]["isError"])
+        finally:self.address,self.token=old
+        self.assertTrue(other("messages",{"q":"Sample image"})["items"])
+        self.authority.record={**self.good,"scope":"messages.read"}
+        listing=self.rpc("tools/list",{})[1]["result"]["tools"]
+        self.assertIn("cypher_messages",[tool["name"] for tool in listing]);self.assertNotIn("cypher_message_state",[tool["name"] for tool in listing])
+        self.assertEqual(self.rpc("tools/call",{"name":"cypher_message_state","arguments":{"message_id":incoming["id"],"action":"read"}})[0],403)
+
     def test_private_peer_requires_host_enrollment(self):
         from outgoing import post_peer
         with self.assertRaises(PermissionError):
@@ -379,12 +469,35 @@ class Installations(unittest.TestCase):
         expected = {
             "bin/cypher-gateway", "README.md", "protocol/v1/wire.schema.json",
             "schema/reference-v1.sql", "schema/key-lifecycle-v1.sql",
-            "runtime/initialize.py", "runtime/local_backend.py", "runtime/reference.py",
+            "runtime/initialize.py", "runtime/blackbook.py", "runtime/local_backend.py", "runtime/reference.py",
             "runtime/outgoing.py", "runtime/key_lifecycle.py", "runtime/recovery.py", "runtime/checkpoint.py",
-            "protocol/v1/install.json", "schema/inbox-v1.sql", "VERSION","RECOVERY.md","THIRD-PARTY.txt",
+            "protocol/v1/install.json", "schema/inbox-v1.sql", "schema/black-book-v1.sql", "protocol/v1/references-v1.schema.json", "protocol/v1/black-book.md", "VERSION","RECOVERY.md","THIRD-PARTY.txt",
             "systemd/cypher-backend.service","systemd/cypher-gateway.service",
         }
         self.assertCountEqual(self.members, [(name, True) for name in expected])
+
+    @unittest.skipUnless(os.environ.get("CYPHER_OWNER_BROWSER"), "optional isolated Black Book browser fixture")
+    def test_black_book_browser_journey(self):
+        address,bootstrap_b,identity=self.start_book_peer(embedded=True)
+        media=self.dir/"resources";media.mkdir(mode=0o700)
+        private_write(media/"sample.txt",b"A synthetic reading list.\n")
+        trust=self.dir/"peer-trust.pem";trust.write_bytes(self.service.read_bytes()+self.go_service.read_bytes())
+        self.extra_peers={address:["127.0.0.1"]};self.book_env={"SSL_CERT_FILE":str(trust),"CYPHER_RESOURCE_DIR":str(media)}
+        stop(self.backend);self.start_backend()
+        stop(self.gateway_process)
+        config_path=Path(self.gateway_args[-1]);config=json.loads(config_path.read_text())
+        auth=self.dir/"authorization";auth.mkdir(mode=0o700)
+        issuer=lambda address:f"{urlsplit(address).scheme}://{urlsplit(address).netloc}"
+        config["AuthDatabase"]=str(auth/"owner-auth.sqlite")
+        config["Owner"]={"Mode":"embedded-oauth","Resource":self.address,"Issuer":issuer(self.address),"Subject":"kit-owner"}
+        config_path.write_bytes(encode(config));private_write(self.edge_dir/"owner-oauth-key",os.urandom(32))
+        bootstrap_a=subprocess.run([*self.gateway_args,"-auth-admin","bootstrap"],env={**os.environ,**self.gateway_env},check=True,capture_output=True).stdout.decode().strip()
+        self.gateway_process=self.start(self.gateway_args,env=self.gateway_env)
+        self.await_ready(self.gateway_process,lambda:self.http(self.address,"owner/identity",{},owner=True)[0]==401)
+        browser=subprocess.run([os.environ["CYPHER_OWNER_BROWSER"],ROOT/"conformance/sdk-client/blackbook-browser.mjs"],input=encode({"a":issuer(self.address),"b":issuer(address),"bootstrapA":bootstrap_a,"bootstrapB":bootstrap_b}),capture_output=True,timeout=150)
+        self.assertEqual(browser.returncode,0,browser.stderr.decode()[-3000:])
+        self.assertEqual(json.loads(browser.stdout),{"result":"two-owner Black Book journey passed"})
+        print(browser.stdout.decode().strip(),flush=True)
 
     @unittest.skipUnless(os.environ.get("CYPHER_OWNER_BROWSER"), "optional isolated native WebAuthn browser fixture")
     def test_embedded_owner_lifecycle(self):

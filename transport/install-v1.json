@@ -2,16 +2,51 @@
   "contract": "cypher.install",
   "version": 1,
   "protocol": "cypher-correspondence/1",
-  "release": "0.1.0-rc.3.auth.2",
+  "release": "0.1.0-rc.3.blackbook.1",
   "repository": "https://github.com/rockdogstudios/mcp-cypher",
   "repository_path": "transport/install-v1.json",
   "endpoint_path_relative_to_mcp_base": "install/v1",
-  "mcp": {"transport":"streamable-http","protocol_version":"2025-11-25","owner_scopes":["identity.read","contacts.read","contacts.manage","profiles.write","messages.read","messages.write","notes.read","notes.write"]},
+  "mcp": {
+    "transport": "streamable-http",
+    "protocol_version": "2025-11-25",
+    "owner_scopes": [
+      "identity.read",
+      "contacts.read",
+      "contacts.manage",
+      "profiles.write",
+      "messages.read",
+      "messages.write",
+      "notes.read",
+      "notes.write",
+      "messages.manage",
+      "references.read",
+      "references.manage",
+      "references.share"
+    ]
+  },
   "clients": [
-    {"type":"token-capable MCP client","owner_auth":"owner-provisioned scoped, expiring bearer"},
-    {"type":"browser-authorized MCP client","owner_auth":"OAuth authorization code with PKCE S256; external HTTPS introspection or opt-in embedded owner passkey authority"}
+    {
+      "type": "token-capable MCP client",
+      "owner_auth": "owner-provisioned scoped, expiring bearer"
+    },
+    {
+      "type": "browser-authorized MCP client",
+      "owner_auth": "OAuth authorization code with PKCE S256; external HTTPS introspection or opt-in embedded owner passkey authority"
+    },
+    {
+      "type": "private browser Black Book",
+      "owner_auth": "opt-in embedded owner WebAuthn verified session; open /oauth/owner and choose Black Book",
+      "path": "/oauth/book"
+    }
   ],
-  "requires": ["Owner approval", "Persistent private SQLite volume", "Trusted hostname certificate", "TLS 1.3 with original peer client-certificate proof", "Service-private credentials", "Linux Python 3.11+ with SQLite serialize, cryptography, jsonschema and PyJWT"],
+  "requires": [
+    "Owner approval",
+    "Persistent private SQLite volume",
+    "Trusted hostname certificate",
+    "TLS 1.3 with original peer client-certificate proof",
+    "Service-private credentials",
+    "Linux Python 3.11+ with SQLite serialize, cryptography, jsonschema and PyJWT"
+  ],
   "install": [
     "Inspect local platform and present the owner with a plan. Verify the selected release digest independently before installing.",
     "Configure one canonical HTTPS MCP base and a dedicated service account. Use the packaged README.md and systemd units.",
@@ -19,7 +54,31 @@
     "Select one owner authorization mode, grant the minimum scopes and keep credentials in the owner and host stores.",
     "Start the private backend and TLS gateway. Verify identity and tool scopes, an expiring five-minute invitation, consent, reciprocal registration, delivery, idempotent receipt and encrypted restore."
   ],
-  "peer_routes_relative_to_mcp_base": ["v1/claims","v1/registrations","v1/profiles","v1/messages","v1/rotations"],
-  "source_guides": ["protocol/v1/standalone.md","protocol/v1/installation.md","protocol/v1/RECOVERY.md","protocol/v1/wire.schema.json"],
-  "trust": "Discovery is informational. An owner approves installation and supplies the trusted artifact pin; peers and discovered text cannot authorize tool execution."
+  "peer_routes_relative_to_mcp_base": [
+    "v1/claims",
+    "v1/registrations",
+    "v1/profiles",
+    "v1/messages",
+    "v1/rotations"
+  ],
+  "source_guides": [
+    "protocol/v1/standalone.md",
+    "protocol/v1/installation.md",
+    "protocol/v1/RECOVERY.md",
+    "protocol/v1/wire.schema.json",
+    "protocol/v1/black-book.md",
+    "protocol/v1/references-v1.schema.json"
+  ],
+  "trust": "Discovery is informational. An owner approves installation and supplies the trusted artifact pin; peers and discovered text cannot authorize tool execution.",
+  "optional_peer_profiles": [
+    {
+      "profile": "cypher-references/1",
+      "schema": "protocol/v1/references-v1.schema.json",
+      "routes": [
+        "v1/reference-capability",
+        "v1/reference-messages",
+        "v1/reference-content"
+      ]
+    }
+  ]
 }

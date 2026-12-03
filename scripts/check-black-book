@@ -1,0 +1,50 @@
+#!/bin/sh
+# Native passkey acceptance in a disposable offline namespace, using an
+# explicit locally installed Bun, Playwright module, and Chromium executable.
+set -eu
+if [ "$#" -lt 4 ] || [ "$#" -gt 6 ]; then
+    echo "Usage: check-black-book candidate.tar.gz bun playwright-module-dir chromium-executable [rc2-gateway [sdk-node-modules]]" >&2
+    exit 2
+fi
+project=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+archive=$(realpath -e -- "$1")
+bun=$(realpath -e -- "$2")
+playwright=$(realpath -e -- "$3")
+chrome=$(realpath -e -- "$4")
+goroot=$(go -C "$project/transport" env GOROOT)
+sdk=""
+baseline=""
+if [ "$#" -ge 5 ]; then baseline=$(realpath -e -- "$5"); fi
+if [ "$#" -eq 6 ]; then sdk=$(realpath -e -- "$6"); fi
+set --
+if [ -n "$baseline" ]; then
+    set -- "$@" --ro-bind "$baseline" /review/rc2-gateway --setenv CYPHER_OWNER_AUTH_BASELINE /review/rc2-gateway
+fi
+if [ -n "${CYPHER_OWNER_CAPTURE_DIR:-}" ]; then
+    captures=$(realpath -e -- "$CYPHER_OWNER_CAPTURE_DIR")
+    test -d "$captures"
+    set -- "$@" --bind "$captures" /visuals --setenv CYPHER_OWNER_CAPTURE_DIR /visuals
+fi
+if [ -n "$sdk" ]; then
+    set -- "$@" --ro-bind "$sdk" /review/agent/node_modules --setenv CYPHER_OWNER_SDK_MODULE /review/agent/node_modules/@modelcontextprotocol/sdk
+fi
+# No home, existing system state, real credentials, or external network.
+bwrap --unshare-all --die-with-parent --new-session --clearenv "$@" \
+  --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
+  --dev /dev --proc /proc --tmpfs /tmp --tmpfs /etc --ro-bind /etc/fonts /etc/fonts \
+  --ro-bind "$goroot" /toolchain --ro-bind "$project/conformance" /cypher/conformance \
+  --ro-bind "$project/protocol" /cypher/protocol --ro-bind "$project/schema" /cypher/schema --ro-bind "$archive" /review/candidate.tar.gz \
+  --ro-bind "$playwright" /review/node_modules --ro-bind "$bun" /review/bun \
+  --ro-bind "$(dirname -- "$chrome")" /review/chromium \
+  --setenv PATH /toolchain/bin:/usr/bin --setenv GOROOT /toolchain --setenv GOCACHE /tmp/gocache \
+  --setenv GOPATH /tmp/go --setenv GOPROXY off --setenv GOTOOLCHAIN local --setenv CGO_ENABLED 0 \
+  --setenv PYTHONDONTWRITEBYTECODE 1 --setenv CYPHER_DISPOSABLE_MACHINE 1 \
+  --setenv CYPHER_REVIEW_CANDIDATE /review/candidate.tar.gz --setenv CYPHER_OWNER_BROWSER /review/bun \
+  --setenv CYPHER_PLAYWRIGHT_MODULE /review/node_modules/playwright/index.mjs \
+  --setenv CYPHER_CHROMIUM "/review/chromium/$(basename -- "$chrome")" --setenv HOME /tmp/home \
+  --setenv GOMAXPROCS 2 --chdir /cypher/conformance -- /bin/sh -ec '
+    mkdir -m 700 /tmp/home
+    echo "127.0.0.1 localhost cypher-release.test" > /etc/hosts
+    cat /proc/sys/kernel/random/uuid | tr -d "-" > /etc/machine-id
+    python3 -m unittest -v test_installations.Installations.test_black_book_browser_journey
+  '

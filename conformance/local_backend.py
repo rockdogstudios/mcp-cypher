@@ -1,5 +1,7 @@
 """Private SQLite handler for the Go TLS gateway. Run under a dedicated service UID."""
 import argparse
+import base64
+import hashlib
 import hmac
 import json
 import os
@@ -22,6 +24,7 @@ from key_lifecycle import (apply_rotation, enroll_claim, key_id, offer, request_
                            unb64)
 from outgoing import post_peer
 from reference import unique_keys, Installation, MessageConflict, encode, validate
+import blackbook as book
 
 
 def credential(directory, name):
@@ -73,7 +76,7 @@ def deliver_message(store, message_id, directory):
         message = json.loads(row["envelope"])
         peer = contact(store, message["relationship_id"])
         store._contact(message["relationship_id"], peer, ("active",))
-        ack = post_peer(peer["endpoint"], "messages", message, identity_credentials(store, directory))
+        ack = post_peer(peer["endpoint"], "reference-messages" if message["type"]=="reference_message" else "messages", message, identity_credentials(store, directory))
         validate(ack, "ack")
         if (ack["message_id"], ack["relationship_id"]) != (message_id, message["relationship_id"]):
             raise ValueError("misdirected delivery receipt")
@@ -111,8 +114,40 @@ def owner_page(store, operation, arguments):
 
 
 def owner_operation(store, op, data, creds, now):
-    if op in ("contacts","inbox"):
-        return owner_page(store, op, data)
+    if op == "contacts": return book.contacts(store,data)
+    if op == "inbox": return owner_page(store,op,data)
+    if op == "invitations": return book.invitations(store,data,now)
+    if op == "messages": return book.messages(store,data)
+    if op == "resources": return book.resources(store,data)
+    if op == "contact-label" and set(data)=={"relationship_id","label"}:
+        rid=data["relationship_id"]; book.known_contact(store,rid); label=book.text_arg(data,"label",200)
+        with store.db: store.db.execute("INSERT OR REPLACE INTO private_contact_labels VALUES (?,?)",(rid,label))
+        return {"relationship_id":rid,"label":label}
+    if op == "cancel-invitation" and set(data)=={"relationship_id"}:
+        return book.cancel_invitation(store,data["relationship_id"],now)
+    if op == "message-state" and set(data)=={"message_id","action"}:
+        return book.message_state(store,data["message_id"],data["action"],now)
+    if op == "resource-add" and set(data)=={"filename","label","media_type"}:
+        return book.resource_add(store,data)
+    if op == "revoke-reference" and set(data)=={"reference_id"}:
+        return book.revoke_reference(store,data["reference_id"],now)
+    if op == "share-reference" and set(data)=={"relationship_id","resource_id","body"}:
+        rid=data["relationship_id"]; peer=contact(store,rid); store._contact(rid,peer,("active",))
+        packet={"version":1,"type":"reference_capability","relationship_id":rid}
+        response=post_peer(peer["endpoint"],"reference-capability",packet,identity_credentials(store,creds))
+        if response!={"profile":book.PROFILE}: raise ValueError("peer does not support references")
+        return book.share(store,rid,data["resource_id"],data["body"],now)
+    if op == "open-reference" and set(data)=={"message_id"}:
+        row=store.db.execute("SELECT envelope FROM messages WHERE id=? AND direction='inbound'",(data["message_id"],)).fetchone()
+        if not row:raise ValueError("unknown received reference")
+        m=json.loads(row[0]); validate(m,"reference_message"); rid=m["relationship_id"]
+        peer=contact(store,rid); store._contact(rid,peer,("active",))
+        packet={"version":1,"type":"reference_request","relationship_id":rid,"message_id":m["id"],"reference_id":m["reference"]["id"]}
+        response=post_peer(peer["endpoint"],"reference-content",packet,identity_credentials(store,creds));validate(response,"reference_content")
+        raw=unb64(response["content"],699056)
+        if response["reference"]!=m["reference"] or len(raw)!=m["reference"]["size"] or hashlib.sha256(raw).hexdigest()!=m["reference"]["sha256"]:
+            raise ValueError("reference content mismatch")
+        return response
     fields = {"read":{"message_id"}, "read-note":{"relationship_id"}, "identity": set(), "offer": set(), "claim": {"offer"}, "approve": {"relationship_id","claimant"},
               "send": {"relationship_id","body"}, "note": {"relationship_id","text"}, "block": {"relationship_id"},
               "claimant":{"relationship_id"}, "profile":{"relationship_id","id","base_revision","name","description"},
@@ -223,7 +258,7 @@ def dispatch(store, route, record, verified_der, creds, now):
     if route == "rotations":
         apply_rotation(store, record, now)
         return {"relationship_id":record["relationship_id"],"key_version":record["identity"]["key_version"]}
-    kind = {"messages":"message", "profiles":"profile_change", "registrations":"relationship"}[route]
+    kind = {"messages":"message", "profiles":"profile_change", "registrations":"relationship", "reference-messages":"reference_message", "reference-capability":"reference_capability", "reference-content":"reference_request"}[route]
     validate(record, kind)
     rid = record["id"] if kind=="relationship" else record["relationship_id"]
     cert = unb64(verified_der, 16384)
@@ -239,7 +274,12 @@ def dispatch(store, route, record, verified_der, creds, now):
         return store.register(record, peer, now) or {"relationship_id":rid,"state":"active"}
     if kind == "profile_change":
         return store.profile_change(record, peer, now)
-    return store.receive(record, peer, now)
+    if kind == "reference_capability":
+        store._contact(rid,peer,("active",))
+        return {"profile":book.PROFILE}
+    if kind == "reference_request":
+        return book.read_reference(store,record,peer)
+    return store.receive(record, peer, now,kind)
 
 
 class Handler(BaseHTTPRequestHandler):

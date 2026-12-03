@@ -30,7 +30,7 @@ import (
 //go:embed install-v1.json
 var installContract []byte
 
-var peerRoutes = map[string]bool{"claims": false, "rotations": false, "registrations": true, "messages": true, "profiles": true}
+var peerRoutes = map[string]bool{"claims": false, "rotations": false, "registrations": true, "messages": true, "profiles": true, "reference-messages": true, "reference-capability": true, "reference-content": true}
 
 type Gateway struct {
 	owner                *verifier
@@ -133,6 +133,10 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	// Only the explicit issuer namespace admits OAuth query parameters.
 	// The original strict query rule still applies to MCP and every peer route.
+	if g.owner.policy.Mode == "embedded-oauth" && (r.URL.Path == bookPath || strings.HasPrefix(r.URL.Path, bookPath+"/")) {
+		g.serveBook(w, r)
+		return
+	}
 	if g.owner.policy.Mode == "embedded-oauth" && own.Handles(r.URL.Path) {
 		if g.owner.embedded == nil {
 			http.Error(w, "owner authority unavailable", 503)
