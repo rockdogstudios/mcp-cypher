@@ -140,7 +140,7 @@ python3 -m pip install --no-deps --only-binary=:all: --require-hashes --target /
 PYTHONPATH=/private/deps python3 runtime/migrate_storage.py --source /private/old/owner.sqlite \\
   --database /private/new/owner.sqlite --owner=EXISTING_ID
 ```
-The agent supplies protected current signing material and a new separate storage credential, does not copy plaintext, verifies integrity and unchanged source digest. Existing encrypted Phase 1 databases are compatible with the native core: fence, make a private encrypted stage clone with the original storage key, verify integrity and same identity. Keep old files and service units until acceptance. Drain or cancel uncommitted five-minute invitations before switching core implementations (signed one-time reference bytes are implementation-generated); finish pending registration and deliver committed rotations. Do not open the old and new writer simultaneously. Update resource-bound owner access only if host/mode actually changes. Existing plaintext source remains plaintext and must be protected until separately authorized retirement; migration cannot erase historical copies.
+The agent supplies protected current signing material and a new separate storage credential, does not copy plaintext, verifies integrity and unchanged source digest. Existing encrypted Phase 1 databases are compatible with the native core: fence, make a private encrypted stage clone with the original storage key, verify integrity and same identity. Keep old files and service units until acceptance. Drain or cancel uncommitted invitations before switching core implementations (signed one-time reference bytes are implementation-generated); finish pending registration and deliver committed rotations. Native.4 opens the staged encrypted clone and transactionally upgrades its former 300-second invitation CHECK constraint; historical deadlines and redemption state are retained. New offers have a fixed 3600-second lifetime. Updated peers accept earlier 300-second signed offers only until their original deadline; pre-native.4 validators require an upgrade to accept new one-hour offers. Roll back using the untouched pre-upgrade clone, not the modified database. Do not open the old and new writer simultaneously. Update resource-bound owner access only if host/mode actually changes. Existing plaintext source remains plaintext and must be protected until separately authorized retirement; migration cannot erase historical copies.
 
 Portable identity: for approved relocation to a new canonical HTTPS endpoint, retain the same encrypted state, storage key and versioned signing credential under owner-controlled custody. Use the stopped native/legacy installation's offline adapter:
 ```sh
@@ -156,7 +156,7 @@ The accepted full-header Cypher card is the default invite. Its logo, wordmark a
 bin/cypher-gateway -welcome > welcome.png
 # Or: bin/cypher-gateway -welcome -style /private/style.json > welcome.png
 ```
-Welcome contains no invitation or private owner data. QR images are private, fresh five-minute one-use references; save only consumed/revoked synthetic previews for review.
+Welcome contains no invitation or private owner data. QR images are private, fresh one-hour one-use references; save only consumed/revoked synthetic previews for review.
 
 ## Build/review boundary
 

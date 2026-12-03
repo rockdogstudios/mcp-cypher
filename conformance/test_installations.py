@@ -435,7 +435,9 @@ class Installations(unittest.TestCase):
             self.assertEqual(raw[:8], b"\x89PNG\r\n\x1a\n")
             self.assertEqual(int.from_bytes(raw[16:20],"big"), 975)
             self.assertEqual(int.from_bytes(raw[20:24],"big"), 2000)
-            return json.loads(content[1]["text"]), content[1]["text"], raw
+            packet = json.loads(content[1]["text"])
+            self.assertEqual(packet["invitation"]["expires_at"] - packet["invitation"]["created_at"], 3600)
+            return packet, content[1]["text"], raw
 
         def reference_for(packet):
             return self.address.rstrip("/")+"/v1/invite#"+packet["invitation"]["token"]
@@ -457,7 +459,7 @@ class Installations(unittest.TestCase):
         offer,fallback,card=offer_image()
         rid=offer["invitation"]["id"]
         reference=reference_for(offer)
-        self.assertEqual(offer["invitation"]["expires_at"]-offer["invitation"]["created_at"],300)
+        self.assertEqual(offer["invitation"]["expires_at"]-offer["invitation"]["created_at"],3600)
         self.assertEqual(other("contacts")["items"],[])
         # An ordinary GET/link preview sends no fragment and cannot redeem.
         dest=urlsplit(self.address)
@@ -512,7 +514,7 @@ class Installations(unittest.TestCase):
         cancelled,_,_=offer_image()
         self.call("cancel_invitation",{"relationship_id":cancelled["invitation"]["id"]})
         unavailable(reference_for(cancelled))
-        expired=issue_reference(self.store,self.key,(self.keys_dir/"identity-1.der").read_bytes(),int(time.time())-300)
+        expired=issue_reference(self.store,self.key,(self.keys_dir/"identity-1.der").read_bytes(),int(time.time())-3600)
         unavailable(reference_for(expired))
         unavailable_text=encode(expired).decode()
         unavailable(unavailable_text)
@@ -587,7 +589,7 @@ class Installations(unittest.TestCase):
             old=(state/"owner.sqlite").read_bytes()
             self.assertNotEqual(subprocess.run([self.gateway,"-setup",manifest],env=env,capture_output=True).returncode,0)
             self.assertEqual((state/"owner.sqlite").read_bytes(),old)
-            if ".native.3" in (self.installed/"VERSION").read_text():
+            if self.native and int((self.installed/"VERSION").read_text().strip().rsplit(".",1)[-1]) >= 3:
                 malformed=subprocess.run([self.gateway,"-config",result["config"]],env={**env,"CYPHER_PRIVATE_PEERS":json.dumps({address:"127.0.0.1"})},capture_output=True,timeout=5)
                 self.assertNotEqual(malformed.returncode,0)
                 self.assertIn(b"arrays of IP literals",malformed.stderr)
@@ -840,7 +842,7 @@ class Installations(unittest.TestCase):
         }
         if self.native:
             expected.difference_update({"runtime/initialize.py","runtime/blackbook.py","runtime/local_backend.py","runtime/outgoing.py","systemd/cypher-backend.service"})
-            expected.update({"runtime/storage_admin.py","presentation/card.svg","presentation/card.png","presentation/welcome.svg","presentation/welcome.png","presentation/style.example.json"})
+            expected.update({"schema/invitation-lifetime-v1.sql","runtime/storage_admin.py","presentation/card.svg","presentation/card.png","presentation/welcome.svg","presentation/welcome.png","presentation/style.example.json"})
         if self.setup_supported:expected.add("setup.example.json")
         self.assertCountEqual(self.members, [(name, True) for name in expected])
 
@@ -1152,7 +1154,7 @@ class Installations(unittest.TestCase):
         self.exercise_active(rid)
 
     def test_python_issuer(self):
-        expired=issue_offer(self.store,self.key,(self.keys_dir/"identity-1.der").read_bytes(),int(time.time())-300)
+        expired=issue_offer(self.store,self.key,(self.keys_dir/"identity-1.der").read_bytes(),int(time.time())-3600)
         self.op("claim",expired,success=False)
         offer=self.owner("offer")
         rid=offer["invitation"]["id"]

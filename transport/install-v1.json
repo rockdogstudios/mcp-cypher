@@ -2,7 +2,7 @@
   "contract": "cypher.install",
   "version": 1,
   "protocol": "cypher-correspondence/1",
-  "release": "0.1.0-rc.4.native.3",
+  "release": "0.1.0-rc.4.native.4",
   "repository": "https://github.com/rockdogstudios/mcp-cypher",
   "repository_path": "transport/install-v1.json",
   "endpoint_path_relative_to_mcp_base": "install/v1",
@@ -28,7 +28,9 @@
       "preview": "cypher_decode_invitation",
       "portable_fallback": "unchanged signed v1 enrollment_offer JSON; legacy CY1 QR accepted",
       "qr_encoding": "canonical HTTPS installation base + /v1/invite# + invitation token",
-      "consent": "deliberate one-time reference redemption; preview is not a claim; claim and issuer approval are explicit; reciprocal registration required"
+      "lifetime_seconds": 3600,
+      "maximum_lifetime_seconds": 3600,
+      "consent": "issuer creation clock; original signed deadline is unchanged by render or scan; deliberate one-time reference redemption; preview is not a claim; claim and issuer approval are explicit; reciprocal registration required"
     }
   },
   "clients": [

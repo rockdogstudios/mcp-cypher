@@ -36,8 +36,8 @@ def credential(folder, name, key, usage):
     subject = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, name)])
     cert = (x509.CertificateBuilder().subject_name(subject).issuer_name(subject)
             .public_key(key.public_key()).serial_number(x509.random_serial_number())
-            .not_valid_before(now - datetime.timedelta(minutes=5))
-            .not_valid_after(now + datetime.timedelta(hours=1))
+            .not_valid_before(now - datetime.timedelta(hours=2))
+            .not_valid_after(now + datetime.timedelta(hours=2))
             .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
             .add_extension(x509.ExtendedKeyUsage([usage]), critical=False))
     if usage == ExtendedKeyUsageOID.SERVER_AUTH:
@@ -258,9 +258,9 @@ class PeerTLS(unittest.TestCase):
         self.assertEqual(self.post(encode(rejected),path="/cypher/v1/claims",bootstrap=True)[0],400)
         self.assertEqual(self.post(encode(dict(claim,certificate=self.claim["certificate"])),path="/cypher/v1/claims",bootstrap=True)[0],400)
         self.assertEqual(self.b.db.execute("SELECT COUNT(*) FROM contact_certificates").fetchone()[0],1)
-        self.now += 300
+        self.now += 3600
         self.assertEqual(self.post(encode(claim),path="/cypher/v1/claims",bootstrap=True)[0],400)
-        self.now -= 300
+        self.now -= 3600
         for _ in range(2):
             self.assertEqual(self.post(encode(claim),path="/cypher/v1/claims",bootstrap=True)[0],200)
         cal.identity = dict(cal.identity, name="Changed after claim")

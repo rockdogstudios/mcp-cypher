@@ -53,6 +53,12 @@ func saveRegistration(q query, m object, now int64) {
 	rid := text(m, "id")
 	exec(q, "INSERT INTO contact_events VALUES(?,?,'registration',?,1,?,?)", "registration:"+rid, rid, m["issuer_id"], now, encode(m))
 }
+
+// New invitations have one hour. Older signed five-minute invitations retain
+// their original (shorter) deadline during a staged upgrade.
+const invitationLifetime int64 = 3600
+const legacyInvitationLifetime int64 = 300
+
 func (b *Book) issue(reference bool, now int64) object {
 	return b.tx(func(q *sql.Tx) object {
 		i := b.identity(q)
@@ -60,9 +66,9 @@ func (b *Book) issue(reference bool, now int64) object {
 		defer clear(key)
 		rid, token := randomID(24), randomID(32)
 		inv := packet("invitation")
-		inv["id"], inv["issuer"], inv["token"], inv["created_at"], inv["expires_at"] = rid, i, token, now, now+300
+		inv["id"], inv["issuer"], inv["token"], inv["created_at"], inv["expires_at"] = rid, i, token, now, now+invitationLifetime
 		p := b.signedOffer(i, key, der, inv)
-		exec(q, "INSERT INTO invitations VALUES(?,?,?,?,?,'issued',NULL,NULL)", rid, b.owner, hash([]byte(token)), now, now+300)
+		exec(q, "INSERT INTO invitations VALUES(?,?,?,?,?,'issued',NULL,NULL)", rid, b.owner, hash([]byte(token)), now, now+invitationLifetime)
 		if reference {
 			exec(q, "INSERT INTO invitation_references(invitation_id,offer_digest) VALUES(?,?)", rid, hash(encode(p)))
 		}

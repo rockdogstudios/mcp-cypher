@@ -55,6 +55,15 @@ def new_identity(name, description, endpoint):
     return key, public_identity(name, description, endpoint, key.public_key())
 
 
+INVITATION_LIFETIME = 3600
+LEGACY_INVITATION_LIFETIME = 300
+
+
+def valid_invitation_window(invite, now):
+    return (invite['expires_at'] - invite['created_at'] in (INVITATION_LIFETIME, LEGACY_INVITATION_LIFETIME)
+            and invite['created_at'] <= now < invite['expires_at'])
+
+
 class MessageConflict(ValueError):
     """An existing message ID has different contents."""
 
@@ -83,6 +92,7 @@ class Installation:
             self.db.executescript((ROOT / 'schema/inbox-v1.sql').read_text())
         self._black_book_migration()
         self.db.executescript((ROOT / 'schema/invitation-ref-v1.sql').read_text())
+        self._invitation_lifetime_migration()
         self.db.executescript((ROOT / 'schema/endpoint-migration-v1.sql').read_text())
         self.db.create_function('fold', 1, lambda value: (value or '').casefold(), deterministic=True)
 
@@ -109,6 +119,27 @@ class Installation:
         finally:
             self.db.execute('PRAGMA foreign_keys=ON')
 
+    def _invitation_lifetime_migration(self):
+        definition = self.db.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='invitations'").fetchone()[0]
+        if 'CHECK(expires_at-created_at IN (300,3600))' in definition:
+            return
+        if 'CHECK(expires_at=created_at+300)' not in definition:
+            raise ValueError('unknown invitation expiry schema')
+        try:
+            self.db.execute('BEGIN IMMEDIATE')
+            pending = ''
+            for line in (ROOT / 'schema/invitation-lifetime-v1.sql').read_text().splitlines(True):
+                pending += line
+                if sqlite3.complete_statement(pending):
+                    self.db.execute(pending)
+                    pending = ''
+            if self.db.execute('PRAGMA foreign_key_check').fetchone():
+                raise ValueError('invitation lifetime migration foreign key check failed')
+            self.db.commit()
+        except BaseException:
+            self.db.rollback()
+            raise
+
     def _check_local_key(self):
         current = self.db.execute('SELECT public_key,key_version FROM identity WHERE id=?', (self.id,)).fetchone()
         if tuple(current) != (self.identity['public_key'], self.identity['key_version']):
@@ -117,12 +148,12 @@ class Installation:
     def issue(self, now):
         token = secrets.token_urlsafe(32)
         invite = dict(version=1, type='invitation', id=secrets.token_urlsafe(24), issuer=self.identity,
-                      token=token, created_at=now, expires_at=now+300)
+                      token=token, created_at=now, expires_at=now+INVITATION_LIFETIME)
         with self.db:
             self.db.execute("BEGIN IMMEDIATE")
             self._check_local_key()
             self.db.execute("INSERT INTO invitations VALUES(?,?,?,?,?,'issued',NULL,NULL)",
-                            (invite['id'], self.id, hashlib.sha256(token.encode()).digest(), now, now+300))
+                            (invite['id'], self.id, hashlib.sha256(token.encode()).digest(), now, now+INVITATION_LIFETIME))
         return invite
 
     def _pending(self, rid, peer, now):
@@ -138,7 +169,7 @@ class Installation:
     def request(self, invite, now, *, certificate=None):
         """Claimant owner's consent to this issuer. Persist before sending claim."""
         validate(invite, 'invitation')
-        if invite['expires_at'] != invite['created_at']+300 or not invite['created_at'] <= now < invite['expires_at']:
+        if not valid_invitation_window(invite, now):
             raise ValueError('expired or invalid invitation')
         with self.db:
             self.db.execute('BEGIN IMMEDIATE')

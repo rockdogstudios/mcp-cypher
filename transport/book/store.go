@@ -429,6 +429,9 @@ func Open(path, owner, resource, root, resourceDir string, credential Credential
 	if e = db.QueryRow("SELECT count(*) FROM identity WHERE id=? AND endpoint=?", owner, resource).Scan(&n); e != nil || n != 1 {
 		return nil, errors.New("owner/resource does not match existing identity")
 	}
+	if e = migrateInvitationLifetime(db, root); e != nil {
+		return nil, e
+	}
 	success = true
 	return b, nil
 }

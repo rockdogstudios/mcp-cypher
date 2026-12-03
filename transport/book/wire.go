@@ -115,7 +115,9 @@ func (b *Book) verifyOffer(p object, now int64) (object, []byte) {
 	c := claims(issuer, der, text(i, "id"), text(issuer, "id"))
 	c["created_at"], c["expires_at"], c["token_sha256"] = i["created_at"], i["expires_at"], hexhash([]byte(text(i, "token")))
 	proof(text(p, "proof"), key, c, "cypher-offer-v1")
-	check(number(i, "expires_at") == number(i, "created_at")+300 && number(i, "created_at") <= now && now < number(i, "expires_at"))
+	created, expires := number(i, "created_at"), number(i, "expires_at")
+	lifetime := expires - created
+	check(created >= 0 && expires > created && (lifetime == invitationLifetime || lifetime == legacyInvitationLifetime) && created <= now && now < expires)
 	return i, der
 }
 
