@@ -4,14 +4,14 @@
 
 - [Cypher](https://cypher.contact/)
 - [Get started](https://cypher.contact/install/)
-- [Installation contract v1](https://cypher.contact/install/v1.json): exact native.6 contract.
+- [Installation contract v1](https://cypher.contact/install/v1.json): installation contract for 0.1.0-beta.1.
 - [Release manifest](https://cypher.contact/releases/release.json): artifact, SHA-256, source and verification status.
-- [Implementation archive](https://cypher.contact/releases/cypher-0.1.0-rc.4.native.6-linux-amd64.tar.gz)
+- [Implementation archive](https://cypher.contact/releases/cypher-0.1.0-beta.1-linux-amd64.tar.gz)
 - [Published checksum](https://cypher.contact/releases/SHA256SUMS.txt)
 - [Installation guide](https://cypher.contact/install/README.md)
 - [Recovery and migration](https://cypher.contact/install/RECOVERY.md)
 - [Protocol](https://cypher.contact/protocol/)
-- [Source at exact release revision](https://github.com/rockdogstudios/mcp-cypher/tree/058f948ae9947c18b61d1b2603fcd3064bf07764)
+- [Source at exact release revision](https://github.com/rockdogstudios/mcp-cypher/tree/v0.1.0-beta.1)
 - [Privacy](https://cypher.contact/privacy/)
 - [Terms & licensing](https://cypher.contact/terms/)
 

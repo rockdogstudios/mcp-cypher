@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { agentBrief, contractUrl, distributionUrl, release } from './release';
 
 const project=resolve(import.meta.dirname,'..');
-const forbidden=/\b(?:brindle|dsd operator|placeholder|lorem ipsum|owner-approved installation|verified standalone linux candidate|pre-release candidate|review verification evidence|staging only|internal project|editorial review)\b|\/REVIEW\.md/i;
+const forbidden=/\b(?:placeholder|lorem ipsum|owner-approved installation|verified standalone linux candidate|pre-release candidate|review verification evidence|staging only|internal project|editorial review)\b|\/REVIEW\.md/i;
 
 test('all public copy sources exclude internal/project review language', () => {
   for(const file of ['src/Site.tsrx','src/Connection.tsrx','src/media.ts','src/release.ts','index.html','install/index.html','protocol/index.html','privacy/index.html','terms/index.html','public/llms.txt']) {

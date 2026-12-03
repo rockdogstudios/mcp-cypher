@@ -93,7 +93,9 @@ class Installations(unittest.TestCase):
             cls.members = [(item.name, item.isfile()) for item in package.getmembers()]
             package.extractall(cls.installed, filter="data")
         cls.gateway = cls.installed / "bin/cypher-gateway"
-        cls.native = ".native." in (cls.installed/"VERSION").read_text()
+        cls.version = (cls.installed/"VERSION").read_text().strip()
+        cls.native = not (cls.installed/"systemd/cypher-backend.service").is_file()
+        cls.strict_private_peer_policy = cls.native and (".native." not in cls.version or int(cls.version.rsplit(".",1)[-1]) >= 3)
         cls.setup_supported = (cls.installed/"setup.example.json").is_file()
         cls.second = Path(cls.bin.name)/"second"
         subprocess.run(["go","build","-o",cls.second,ROOT/"conformance/gopair/main.go",ROOT/"conformance/gopair/schema.go"],check=True)
@@ -541,7 +543,7 @@ class Installations(unittest.TestCase):
             old=(state/"owner.sqlite").read_bytes()
             self.assertNotEqual(subprocess.run([self.gateway,"-setup",manifest],env=env,capture_output=True).returncode,0)
             self.assertEqual((state/"owner.sqlite").read_bytes(),old)
-            if self.native and int((self.installed/"VERSION").read_text().strip().rsplit(".",1)[-1]) >= 3:
+            if self.strict_private_peer_policy:
                 malformed=subprocess.run([self.gateway,"-config",result["config"]],env={**env,"CYPHER_PRIVATE_PEERS":json.dumps({address:"127.0.0.1"})},capture_output=True,timeout=5)
                 self.assertNotEqual(malformed.returncode,0)
                 self.assertIn(b"arrays of IP literals",malformed.stderr)

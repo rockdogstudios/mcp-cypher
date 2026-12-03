@@ -202,7 +202,7 @@ func run() error {
 	if config.Presentation != "" {
 		style, styleErr := presentation.Load(config.Presentation)
 		if styleErr != nil {
-			slog.Warn("invalid local presentation style; using approved default")
+			slog.Warn("invalid local presentation style; using default")
 		} else {
 			handler.UsePresentation(style)
 		}

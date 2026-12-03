@@ -1,6 +1,6 @@
-# Established-peer HTTPS delivery · proposed v1 profile
+# Established-peer HTTPS delivery · v1 profile
 
-This profile covers sending a message after reciprocal registration. It binds a sender to the Ed25519 identity key already pinned on the receiver’s relationship row. The owner agent can run the sender inside an existing installation. The recipient needs an HTTPS listener capable of authenticating client certificates. Standard TLS libraries perform the key agreement and proof of possession. This draft leaves the existing invitation, profile and message JSON formats intact.
+This profile covers sending a message after reciprocal registration. It binds a sender to the Ed25519 identity key already pinned on the receiver’s relationship row. The owner agent can run the sender inside an existing installation. The recipient needs an HTTPS listener capable of authenticating client certificates. Standard TLS libraries perform the key agreement and proof of possession. This profile uses the v1 invitation, profile and message JSON formats.
 
 ## Connection and authority
 
@@ -9,11 +9,11 @@ This profile covers sending a message after reciprocal registration. It binds a 
 3. The receiving installation obtains the client key from its own completed TLS connection. It verifies certificate validity and client usage against locally provisioned trust, extracts the 32 raw public-key bytes and compares their unpadded base64url representation to the current relationship pin. The relationship ID locates the row. The authenticated key, expected sender, local recipient and active relationship together authorize delivery. Client-supplied headers, certificate subject names and asserted sender IDs cannot grant access. A peer certificate conveys no owner or administrative rights.
 4. The receiver authenticates the caller’s installation key. The caller authenticates the receiving service at the enrolled endpoint using TLS service identity. The acknowledgment travels on that authenticated response channel. The receiver’s HTTPS service key can be managed separately from its outbound peer identity key. Message content is available at the receiving installation and TLS termination point.
 
-TLS 1.3 defines the handshake and certificate proof. Service identity verification binds the receiving endpoint to its reference identity. These are the standards used by the proposed profile. [TLS 1.3, RFC 9846](https://www.rfc-editor.org/rfc/rfc9846.html) · [Service Identity in TLS, RFC 9525](https://www.rfc-editor.org/rfc/rfc9525.html)
+TLS 1.3 defines the handshake and certificate proof. Service identity verification binds the receiving endpoint to its reference identity.  [TLS 1.3, RFC 9846](https://www.rfc-editor.org/rfc/rfc9846.html) · [Service Identity in TLS, RFC 9525](https://www.rfc-editor.org/rfc/rfc9525.html)
 
 ## Request, commit and retry
 
-POST one v1 `message` as UTF-8 `application/json`. The sender uses the same logical message ID on retries. Receivers reject duplicate JSON keys, including in nested objects, and validate the closed wire schema. The conformance HTTP/1.1 fixture accepts a single Content-Length and caps the request at 1 MiB, sufficient for the maximum v1 body in a compact JSON envelope. Owner credentials, private notes and invitation tokens stay outside this operation.
+POST one v1 `message` as UTF-8 `application/json`. The sender uses the same logical message ID on retries. Receivers reject duplicate JSON keys, including in nested objects, and validate the closed wire schema. The reference gateway caps the request at 1 MiB. Owner credentials, private notes and invitation tokens stay outside this operation.
 
 | Outcome | Receiver behavior | Sender behavior |
 |---|---|---|
@@ -27,10 +27,4 @@ POST one v1 `message` as UTF-8 `application/json`. The sender uses the same logi
 
 Validate authorization again inside the SQLite write transaction. Receipt time and replay checks are local. A delayed offline message can legitimately have an old creation time. Owners may block a contact between TLS handshakes or between requests on an open connection.
 
-## Conformance evidence and pilot dependencies
-
-The local harness creates disposable owner identities and TLS credentials. A signed private invitation enrolls the two peer leaves and the owners complete reciprocal registration over mutually authenticated HTTPS. An independent Go delivery client checks the Python receiver’s acknowledgment. Other scenarios check duplicate delivery, a mismatched certificate, blocking and separation of owner operations. The recovery scenario restores an outstanding rotation and queued message, retries the notice, delivers with the replacement credential and confirms the old key is denied.
-
-The Go gateway now serves a single-endpoint profile and checks the enrolled leaf for each peer request. The integrated suite also exchanges enrollment, registration, profile and rotation records between independent implementations. A public pilot still needs host-specific routing and credential renewal verification, abuse controls and durable retry scheduling. [Host profile and integration scenarios](installation.md)
-
-[Enrollment, rotation and recovery](key-lifecycle.md) · [Receiver adapter](../../conformance/peer_https.py) · [Go delivery client](../../conformance/https_client.go) · [HTTPS scenarios](../../conformance/test_peer_https.py)
+Hosts must provide trusted routing, certificate renewal, resource limits and abuse controls. Durable automatic retry scheduling is not provided.

@@ -1,6 +1,0 @@
-# Cypher 0.1.0-rc.4.native.4
-
-- Source: `f01f604da4460db2676bc2307425ae779c8f209b` (runtime `6215e108c1079772c8da0a9cfaf4f1ddf3c10d13`; later commit changes tests only).
-- Archive `cypher-0.1.0-rc.4.native.4-linux-amd64.tar.gz`, 10,026,099 bytes, SHA-256 `7fef0599088a0cbd063e4a6f17c448c7d02195faba580ec3f08c71b7eeb654aa`. Two complete builds byte-identical. Same build inputs/toolchain and ABI as native.3: Linux amd64, glibc >=2.38, OpenSSL 3 libcrypto.so.3. SQLCipher pinned official 0.6.5 sdist SHA-256 `368a77f1bc8f6a5b88a7b0774bcf681dc8127511948727a359223629efd9d634`; no dependency changes.
-- Exactly one hour for new contact invitation; no change to owner auth or access grants. Existing shorter offers retain original deadline; upgrade older peers before using one-hour offers. See packaged README and RECOVERY. Start only a separately staged encrypted clone for existing state; transactional schema upgrade never extends historical deadlines. Keep old untouched state and archive for rollback.
-- See REVIEW.md for exact ordinary synthetic and boundary results. Native.3 historical independent live-model evidence retained. No public cutover or real owner enrollment before Ryan's direct acceptance.

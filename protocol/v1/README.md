@@ -1,10 +1,10 @@
-# Cypher v1 correspondence contract · review draft
+# Cypher v1 correspondence contract
 
 Two owners each keep an installation, key pair, HTTPS endpoint and persistent SQLite database. The service runs on the owner’s host and communicates directly with enrolled peers. Other implementations can use a different database. The wire contract is UTF-8 JSON. Stored SQLite rows are local implementation details.
 
-The schema defines identity, invitation, enrollment offer and claim, relationship registration, key rotation, attributed profile change, message and acknowledgment. Static fixtures cover the original message types. The HTTPS scenarios generate live signed enrollment and rotation fixtures with disposable keys. Validate the version and closed field set before dispatch. Unknown versions and fields fail closed. Times are integer UTC Unix seconds. IDs are opaque, case-sensitive strings. Transport adapters must reject duplicate JSON keys before validation. The public key field holds a raw 32-byte Ed25519 verification key encoded as unpadded base64url. The identity ID is generated independently of the key. Each owner supplies a nonblank name and short description. A production identity adapter must persist the private key separately and validate endpoint and key encodings on enrollment.
+The schema defines identity, invitation, enrollment offer and claim, relationship registration, key rotation, attributed profile change, message and acknowledgment. Validate the version and closed field set before dispatch. Unknown versions and fields fail closed. Times are integer UTC Unix seconds. IDs are opaque, case-sensitive strings. Transport adapters must reject duplicate JSON keys before validation. The public key field holds a raw 32-byte Ed25519 verification key encoded as unpadded base64url. The identity ID is generated independently of the key. Each owner supplies a nonblank name and short description. A production identity adapter must persist the private key separately and validate endpoint and key encodings on enrollment.
 
-[Host routing, owner authentication and interoperability](installation.md) · [Enrollment, rotation and recovery](key-lifecycle.md) · [Established-peer HTTPS delivery](peer-https.md) · [Wire schema](wire.schema.json) · [Language-neutral fixtures](examples.json) · [SQLite mapping](../../schema/reference-v1.sql)
+[Host routing, owner authentication and interoperability](installation.md) · [Enrollment, rotation and recovery](key-lifecycle.md) · [Established-peer HTTPS delivery](peer-https.md) · [Wire schema](wire.schema.json) · [Examples](examples.json) · [SQLite mapping](../../schema/reference-v1.sql)
 
 ## Invitation and registration
 
@@ -21,12 +21,6 @@ Private notes are owner-local. Keep them outside every peer serializer and peer 
 
 Commit one outbound envelope with exactly one recipient and its outbox row in the same transaction. Bind each incoming envelope to the authenticated identity, pinned relationship, local recipient and active status. Commit before acknowledging. The acknowledgment reverses sender and recipient and identifies the original relationship and message. A retry of the same logical record returns the same receipt. Different content at that ID conflicts. Blocking cancels queued work and prevents new deliveries locally. Peers reconcile interruptions independently.
 
-## Executable evidence and remaining work
+## Current limitations
 
-Run `./scripts/check-readiness` from the repository root on a Linux host with Bubblewrap, Go, Python 3, SQLite, jsonschema, PyJWT, cryptography and systemd-creds. The offline conformance model uses the repository’s actual reference SQL on three temporary installations, of which two exercise the interrupted exchange. It generates independent key pairs and exercises persistence, registration, both shared-profile editors, private notes, bidirectional delivery, duplicate/conflict handling, blocking and schema rejection. Six state-machine scenarios use a driver-supplied authenticated identity and clock. Five HTTPS scenarios exercise fresh enrollment, both registration routes, active peer delivery, duplicate and conflicting claims, certificate pinning, two ordered rotations after an offline interval, rejection of stale owner keys, and recovery with a queued message, pending notice and private note. A Go sender independently encodes messages and validates acknowledgments from the Python/SQLite receiver.
-
-[Reference model](../../conformance/reference.py) · [State-machine scenarios](../../conformance/test_reference.py) · [HTTPS scenarios](../../conformance/test_peer_https.py)
-
-Release integration tests use the packaged TLS gateway and SQLite backend behind a TCP pass-through ingress. An independent Go peer takes each role in the full v1 exchange. The owner MCP endpoint supports scoped discovery and real tool calls, including inbox pagination and local private notes. Tests exercise identity and service credential rotation, recovery through the packaged CLI, blocking and delivery after restarting both implementations. [Release review](../../release/cypher-0.1.0-rc.2/REVIEW.md) · [Host configuration](installation.md)
-
-Deployment approval and verification with the selected domain, credential store, OAuth issuer and client remain owner decisions. Durable automatic retry scheduling, remote revocation propagation and general-purpose interoperable data export remain outside this candidate.
+Independent cross-server messaging verification is pending. Durable automatic retry scheduling, remote revocation propagation and general-purpose interoperable data export are not provided.

@@ -2,7 +2,7 @@
   "contract": "cypher.install",
   "version": 1,
   "protocol": "cypher-correspondence/1",
-  "release": "0.1.0-rc.4.native.6",
+  "release": "0.1.0-beta.1",
   "repository": "https://github.com/rockdogstudios/mcp-cypher",
   "repository_path": "transport/install-v1.json",
   "endpoint_path_relative_to_mcp_base": "install/v1",
@@ -117,11 +117,10 @@
     "manual_owner_codes": false,
     "hosted_service_required": false,
     "fresh_entry": "bin/cypher-gateway -setup <approved nonsecret manifest>; private tmpfs bootstrap only, no service replacement",
-    "timing_target": "Approximately 2 minutes from URL-only instruction to messaging on a compatible ready host; measure actual time, not a guaranteed claim",
     "default_authority": "Built-in embedded OAuth; derive issuer from canonical resource on fresh setup. Explicit existing independently authorized local grant retained only; no automatic fallback."
   },
   "presentation": {
-    "default_invite": "approved full-header card, no central emblem, correction M and protected QR geometry",
+    "default_invite": "portrait calling card, error correction M and protected quiet zone",
     "welcome": "bin/cypher-gateway -welcome; no secrets",
     "optional_style": "presentation/style.example.json; local 975x2000 PNG artwork and safe QR palette, no protocol changes"
   },

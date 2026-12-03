@@ -1,14 +1,6 @@
 {
-  "schema": "cypher.editorial.delivery/1",
+  "schema": "cypher.media/1",
   "name": "The Record Room",
-  "edition": "opening-hour-01",
-  "approval": {
-    "scope": "Owner selected exact 1536x1024 PNG as first empty cafe master for Cypher promotional website; resizing and WebP encoding only.",
-    "status": "owner_approved_source",
-    "operator_registration": "not_registered_or_verified",
-    "external_media_spend_usd": 0,
-    "ambassadors": "on_hold"
-  },
   "master": {
     "path": "website/editorial/opening-time/masters/Cypher-02-Record-Room.png",
     "format": "image/png",
