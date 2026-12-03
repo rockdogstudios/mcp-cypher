@@ -330,7 +330,7 @@ class Installations(unittest.TestCase):
         self.assertFalse(rpc["result"].get("isError"),rpc["result"])
         return json.loads(rpc["result"]["content"][0]["text"])
 
-    def start_book_peer(self):
+    def start_book_peer(self, extra_scopes=()):
         # Separate packaged installation, identity/keys/SQLite, and an explicit local owner grant.
         folder=self.dir/"book-peer"; folder.mkdir(mode=0o700)
         keys=folder/"keys"; keys.mkdir(mode=0o700)
@@ -349,7 +349,7 @@ class Installations(unittest.TestCase):
         identity=json.loads(subprocess.run(init,env={**os.environ,"CREDENTIALS_DIRECTORY":str(keys)},capture_output=True,check=True).stdout)
         peer_env={"CREDENTIALS_DIRECTORY":str(keys),"SSL_CERT_FILE":str(self.service),"CYPHER_PRIVATE_PEERS":json.dumps({self.address:["127.0.0.1"]})}
         backend=None if self.native else self.start(["python3",self.installed/"runtime/local_backend.py","--database",db,"--owner",identity["id"],"--socket",uds],env=peer_env)
-        token=secrets.token_urlsafe(32); scopes=self.good["scope"].split()+["messages.manage","references.read","references.manage","references.share"]
+        token=secrets.token_urlsafe(32); scopes=self.good["scope"].split()+["messages.manage","references.read","references.manage","references.share"]+list(extra_scopes)
         private_write(edge/"owner-token-grant",encode({"resource":address,"subject":"bea-owner","sha256":hashlib.sha256(token.encode()).hexdigest(),"expires_at":int(time.time())+900,"scopes":scopes}))
         conf=folder/"config.json";settings={"Listen":f"127.0.0.1:{port}","Socket":str(uds),"Owner":{"Mode":"local-bearer","Resource":address,"Subject":"bea-owner"}}
         if self.native:settings.pop("Socket");settings.update(Database=str(db),OwnerID=identity["id"])
@@ -679,6 +679,144 @@ class Installations(unittest.TestCase):
         self.assertIn("cypher_messages",[tool["name"] for tool in listing]);self.assertNotIn("cypher_message_state",[tool["name"] for tool in listing])
         self.assertEqual(self.rpc("tools/call",{"name":"cypher_message_state","arguments":{"message_id":incoming["id"],"action":"read"}})[0],403)
 
+    def test_owner_event_stream_reconnect(self):
+        contract = json.loads((self.installed/"protocol/v1/install.json").read_bytes())
+        if not self.native or "owner_events" not in contract["mcp"]:
+            self.skipTest("candidate predates native owner events")
+
+        def subscribe(address, token=None, cursor=None, origin=None):
+            dest = urlsplit(address)
+            context = ssl.create_default_context(cafile=str(self.service))
+            context.minimum_version = ssl.TLSVersion.TLSv1_3
+            conn = http.client.HTTPSConnection(dest.hostname, dest.port, context=context, timeout=4)
+            headers = {"Accept": "text/event-stream"}
+            if token is not None:
+                headers["Authorization"] = "Bearer "+token
+            if cursor is not None:
+                headers["Last-Event-ID"] = cursor
+            if origin is not None:
+                headers["Origin"] = origin
+            try:
+                conn.request("GET", dest.path+"/v1/owner/events", headers=headers)
+                return conn, conn.getresponse()
+            except Exception:
+                conn.close()
+                raise
+
+        def status(address, token=None, cursor=None, origin=None):
+            conn, reply = subscribe(address, token, cursor, origin)
+            try:
+                return reply.status
+            finally:
+                reply.close()
+                conn.close()
+
+        def next_event(reply):
+            event = {}
+            while True:
+                line = reply.readline()
+                self.assertTrue(line, "event stream closed before expected event")
+                if line == b"\n":
+                    if "data" in event:
+                        self.assertEqual(event["event"], "cypher")
+                        payload = json.loads(event["data"])
+                        self.assertEqual(payload["cursor"], event["id"])
+                        return payload
+                    event = {}
+                elif not line.startswith(b":"):
+                    key, _, value = line.decode().rstrip("\r\n").partition(": ")
+                    event[key] = value
+
+        self.assertEqual(status(self.address), 401)
+        self.assertEqual(status(self.address, self.token), 403)
+        self.assertEqual(self.rpc("tools/call", {"name":"cypher_events","arguments":{}})[0],403)
+        scopes = self.good["scope"].split()+["events.read","references.manage","references.share"]
+        self.change_local_scopes(scopes)
+        address, token, identity = self.start_book_peer(("events.read",))
+        other = lambda name, data=None: self.peer_call(address,token,name,data)
+        self.extra_peers = {address:["127.0.0.1"]}
+        media = self.dir/"event-resources"; media.mkdir(mode=0o700)
+        private_write(media/"example.txt", b"synthetic resource")
+        self.book_env = {"CYPHER_RESOURCE_DIR":str(media)}
+        stop(self.backend); self.start_backend()
+        self.assertEqual(status(address, self.token),401)
+        self.assertEqual(status(self.address, token),401)
+        self.assertEqual(status(self.address, self.token, origin="https://unrelated.example"),403)
+        self.assertEqual(self.call("events")["items"],[])
+
+        offer = self.call("offer"); rid = offer["invitation"]["id"]
+        other("claim",{"offer":offer})
+        self.call("approve",{"relationship_id":rid,"claimant":identity})
+        self.call("register",{"relationship_id":rid}); other("register",{"relationship_id":rid})
+        self.call("contact_label",{"relationship_id":rid,"label":"private event label"})
+        self.call("contact_label",{"relationship_id":rid,"label":"private event label"})
+        self.call("profile",{"relationship_id":rid,"id":secrets.token_urlsafe(24),
+                             "base_revision":1,"name":"Shared name","description":"Shared description"})
+        self.call("note",{"relationship_id":rid,"text":"private event note"})
+        page = self.call("events")
+        self.assertEqual([e["type"] for e in page["items"]],
+            ["connection.invitation_issued","connection.invitation_claimed","connection.invitation_approved",
+             "connection.accepted","contact.changed","profile.changed"])
+        foreign = other("events")
+        self.assertEqual([e["type"] for e in foreign["items"]],
+            ["connection.invitation_received","connection.accepted","profile.changed"])
+        self.assertEqual(status(address,token,page["cursor"]),409)
+        self.assertEqual(status(self.address,self.token,foreign["cursor"]),409)
+
+        # Subscriber is connected before either message is delivered.
+        conn, stream = subscribe(self.address,self.token,page["cursor"])
+        self.assertEqual(stream.status,200)
+        self.assertEqual(stream.getheader("Content-Type"),"text/event-stream")
+        self.assertEqual(stream.getheader("Cache-Control"),"no-store")
+        try:
+            inbound = other("send",{"relationship_id":rid,"body":"Ordinary synthetic incoming message"})
+            other("deliver",{"message_id":inbound["id"]})
+            received = next_event(stream)
+            self.assertEqual((received["type"],received["message_id"]),("message.received",inbound["id"]))
+            self.assertEqual(set(received),{"cursor","type","relationship_id","message_id","recorded_at"})
+            # Ordinary retransmission of the exact authenticated peer envelope.
+            folder = self.book_peer["folder"]
+            retry, ack = self.http(self.address,"messages",inbound,client=(folder/"peer.pem",folder/"peer.key"))
+            self.assertEqual((retry,ack["message_id"]),(200,inbound["id"]))
+            self.assertEqual(self.call("events",{"after":received["cursor"]})["items"],[])
+        finally:
+            stream.close()
+            conn.close()
+
+        # Commit another inbound message, a receipt and a revocation while disconnected.
+        offline = other("send",{"relationship_id":rid,"body":"Message while subscriber is disconnected"})
+        other("deliver",{"message_id":offline["id"]})
+        outgoing = self.call("send",{"relationship_id":rid,"body":"Ordinary synthetic outgoing message"})
+        self.call("deliver",{"message_id":outgoing["id"]})
+        self.call("deliver",{"message_id":outgoing["id"]})
+        resource = self.call("resource_add",{"filename":"example.txt","label":"Private resource","media_type":"text/plain"})
+        shared = self.call("share_reference",{"relationship_id":rid,"resource_id":resource["id"],"body":"Resource reference"})
+        self.call("revoke_reference",{"reference_id":shared["reference"]["id"]})
+        self.call("revoke_reference",{"reference_id":shared["reference"]["id"]})
+        self.call("block",{"relationship_id":rid})
+        self.call("block",{"relationship_id":rid})
+        stop(self.backend); self.start_backend()
+        conn, stream = subscribe(self.address,self.token,received["cursor"])
+        try:
+            self.assertEqual(stream.status,200)
+            replay = [next_event(stream) for _ in range(4)]
+            self.assertEqual([e["type"] for e in replay],["message.received","delivery.received","reference.revoked","connection.blocked"])
+            self.assertEqual(replay[0]["message_id"],offline["id"])
+            self.assertEqual(replay[1]["message_id"],outgoing["id"])
+            self.assertEqual(replay[2]["reference_id"],shared["reference"]["id"])
+            self.assertEqual(self.call("events",{"after":replay[-1]["cursor"]})["items"],[])
+            self.assertEqual(self.call("events",{"after":received["cursor"]})["items"],replay)
+        finally:
+            stream.close()
+            conn.close()
+        self.assertEqual([e["type"] for e in other("events",{"after":foreign["cursor"]})["items"]],
+                         ["delivery.received","delivery.received","message.received"])
+        self.change_local_scopes(["events.read"])
+        self.assertEqual(self.rpc("tools/call",{"name":"cypher_inbox","arguments":{}})[0],403)
+        self.assertTrue(self.call("events")["items"])
+        self.change_local_scopes(["messages.read"])
+        self.assertEqual(status(self.address,self.token),403)
+
     def test_private_peer_requires_host_enrollment(self):
         from outgoing import post_peer
         with self.assertRaises(PermissionError):
@@ -812,6 +950,8 @@ class Installations(unittest.TestCase):
             expected.difference_update({"runtime/initialize.py","runtime/blackbook.py","runtime/local_backend.py","runtime/outgoing.py","systemd/cypher-backend.service"})
             expected.update({"schema/invitation-lifetime-v1.sql","runtime/storage_admin.py","presentation/card.svg","presentation/card.png","presentation/welcome.svg","presentation/welcome.png","presentation/style.example.json"})
         if self.setup_supported:expected.add("setup.example.json")
+        if "owner_events" in json.loads((self.installed/"protocol/v1/install.json").read_bytes())["mcp"]:
+            expected.add("schema/events-v1.sql")
         if self.separate_admin or self.native_admin:
             expected = {name for name in expected if not name.startswith("runtime/") and name != "storage-requirements.txt"}
         self.assertCountEqual(self.members, [(name, True) for name in expected])

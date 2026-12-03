@@ -21,8 +21,15 @@
       "messages.manage",
       "references.read",
       "references.manage",
-      "references.share"
+      "references.share",
+      "events.read"
     ],
+    "owner_events": {
+      "scope": "events.read",
+      "read_tool": "cypher_events",
+      "subscription": "GET v1/owner/events (text/event-stream; Authorization Bearer; Last-Event-ID for resume)",
+      "retention_count": 4096
+    },
     "agent_introductions": {
       "create": "cypher_offer_qr",
       "preview": "cypher_decode_invitation",

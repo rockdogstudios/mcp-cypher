@@ -40,6 +40,8 @@ type Gateway struct {
 	localDispatch        func(context.Context, string, []byte, []byte) (int, []byte)
 	style                *presentation.Style
 	mcpHandler           http.Handler
+	eventChanges         func() <-chan struct{}
+	eventSlots           chan struct{}
 }
 
 func NewGateway(policy OwnerPolicy, secret []byte, socket string) (*Gateway, error) {
@@ -103,7 +105,7 @@ func newGateway(owner *verifier, socket string) (*Gateway, error) {
 		}
 		return d.DialContext(ctx, "unix", socket)
 	}}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	gateway := &Gateway{owner: owner, host: u.Host, base: base, metadata: "/.well-known/oauth-protected-resource" + base, backend: client, style: presentation.Default()}
+	gateway := &Gateway{owner: owner, host: u.Host, base: base, metadata: "/.well-known/oauth-protected-resource" + base, backend: client, style: presentation.Default(), eventSlots: make(chan struct{}, 8)}
 	gateway.mcpHandler = gateway.newMCPHandler()
 	return gateway, nil
 }
@@ -179,6 +181,23 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		http.NotFound(w, r)
 		return
+	}
+	if route == "owner/events" {
+		origin := r.Header.Values("Origin")
+		if len(origin) > 0 && (len(origin) != 1 || origin[0] != "https://"+g.host) {
+			http.Error(w, "origin denied", http.StatusForbidden)
+			return
+		}
+		switch r.Method {
+		case http.MethodGet:
+			g.serveEvents(w, r)
+			return
+		case http.MethodPost:
+		default:
+			w.Header().Set("Allow", "GET, POST")
+			http.Error(w, "method", http.StatusMethodNotAllowed)
+			return
+		}
 	}
 	ownerOp, owner := strings.CutPrefix(route, "owner/")
 	tool, knownOwner := ownerTools[ownerOp]
@@ -267,9 +286,17 @@ func (g *Gateway) AttachNativeBook(dispatch func(context.Context, string, []byte
 	g.localDispatch = dispatch
 }
 
+// AttachNativeEvents connects the native book commit wakeup before serving.
+func (g *Gateway) AttachNativeEvents(changes func() <-chan struct{}) {
+	g.eventChanges = changes
+}
+
 func (g *Gateway) dispatch(ctx context.Context, route string, body, leaf []byte) (int, []byte) {
 	if g.localDispatch != nil {
 		return g.localDispatch(ctx, route, body, leaf)
+	}
+	if route == "owner/events" {
+		return 503, []byte(`{"error":"native event stream unavailable"}`)
 	}
 	upstream, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://local/v1/"+route, bytes.NewReader(body))
 	if err != nil {

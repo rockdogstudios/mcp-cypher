@@ -311,6 +311,9 @@ func (a admin) upgrade(b *Book) error {
 	if e := migrateInvitationLifetime(b.db, a.root); e != nil {
 		return e
 	}
+	if e := migrateEvents(b.db, a.root); e != nil {
+		return e
+	}
 	return integrity(b.db, "main", true)
 }
 

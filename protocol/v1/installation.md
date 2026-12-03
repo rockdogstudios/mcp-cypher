@@ -11,6 +11,7 @@ Use the [agent-driven standalone guide](standalone.md), the immutable release di
 | `GET <resource>/install/v1` | Public static versioned installation contract, not enrollment permission |
 | OAuth protected-resource and authorization-server metadata | Public discovery, no private book data |
 | `<resource>` Streamable HTTP MCP and `POST <resource>/v1/owner/<operation>` | Valid owner-specific scoped access token, verified by this installation |
+| `GET <resource>/v1/owner/events` (SSE; [event subscriptions](black-book.md#owner-event-subscriptions)) | Owner-scoped bearer grant with explicit `events.read` |
 | Peer invitation redemption and claim | Existing short-lived single-use invitation / signed proof, not owner enrollment |
 | Registration, correspondence, profile/reference and endpoint operations | Existing exact relationship and peer TLS/signature/per-operation consent checks |
 

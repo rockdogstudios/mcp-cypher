@@ -223,6 +223,7 @@ func run() error {
 		}
 	}
 	handler.AttachNativeBook(native.Dispatch)
+	handler.AttachNativeEvents(native.EventChanges)
 	listener, err := net.Listen("tcp", config.Listen)
 	if err != nil {
 		return err
