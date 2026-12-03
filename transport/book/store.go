@@ -19,6 +19,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -235,6 +236,8 @@ type Book struct {
 	resourceDir                 string
 	capacity                    chan struct{}
 	privatePeers                map[string]map[netip.Addr]bool
+	eventMu                     sync.Mutex
+	eventChanged                chan struct{}
 }
 
 func (b *Book) Close() {
@@ -251,6 +254,7 @@ func (b *Book) tx(fn func(*sql.Tx) object) object {
 	defer t.Rollback()
 	out := fn(t)
 	must(t.Commit())
+	b.notifyEventChanges()
 	return out
 }
 func (b *Book) identity(q query) object {
@@ -432,6 +436,9 @@ func Open(path, owner, resource, root, resourceDir string, credential Credential
 	if e = migrateInvitationLifetime(db, root); e != nil {
 		return nil, e
 	}
+	if e = migrateEvents(db, root); e != nil {
+		return nil, e
+	}
 	success = true
 	return b, nil
 }
@@ -519,6 +526,9 @@ func Initialize(path, resource, name, description, root string, credential Crede
 				return nil, e
 			}
 		}
+	}
+	if e = migrateEvents(db, root); e != nil {
+		return nil, e
 	}
 	db.Close()
 	lock.Close()

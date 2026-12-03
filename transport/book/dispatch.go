@@ -17,6 +17,9 @@ func (b *Book) Dispatch(ctx context.Context, route string, raw, leaf []byte) (st
 				status = f.code
 			}
 			reply = []byte(`{"error":"local operation refused"}`)
+			if route == "owner/events" && status == 409 {
+				reply = []byte(`{"error":"event cursor unavailable"}`)
+			}
 		}
 	}()
 	if len(raw) == 0 || len(raw) > 1<<20 {
@@ -32,7 +35,11 @@ func (b *Book) Dispatch(ctx context.Context, route string, raw, leaf []byte) (st
 	now := unix()
 	var result object
 	if owner, ok := strings.CutPrefix(route, "owner/"); ok {
-		result = b.ownerCall(owner, data, now)
+		if owner == "events" {
+			result = b.eventPage(ctx, data)
+		} else {
+			result = b.ownerCall(owner, data, now)
+		}
 	} else {
 		switch route {
 		case "invite":
@@ -111,9 +118,14 @@ func (b *Book) ownerCall(op string, p object, now int64) object {
 	case "contact-label":
 		fields(p, "relationship_id", "label")
 		rid, label := str(p, "relationship_id", 128), str(p, "label", 200)
-		b.contact(b.db, rid)
-		exec(b.db, "INSERT OR REPLACE INTO private_contact_labels VALUES(?,?)", rid, label)
-		return object{"relationship_id": rid, "label": label}
+		return b.tx(func(q *sql.Tx) object {
+			b.contact(q, rid)
+			// Legacy contacts may not yet have a label row. Seed an empty
+			// label before updating so only a changed label emits an event.
+			exec(q, "INSERT OR IGNORE INTO private_contact_labels VALUES(?,'')", rid)
+			exec(q, "UPDATE private_contact_labels SET label=? WHERE contact_id=?", label, rid)
+			return object{"relationship_id": rid, "label": label}
+		})
 	case "messages":
 		return b.messages(p, false)
 	case "inbox":
@@ -180,8 +192,10 @@ func (b *Book) ownerCall(op string, p object, now int64) object {
 	case "revoke-reference":
 		fields(p, "reference_id")
 		rid := str(p, "reference_id", 128)
-		check(exec(b.db, "UPDATE reference_grants SET revoked_at=COALESCE(revoked_at,?) WHERE id=?", now, rid) != 0)
-		return object{"reference_id": rid, "state": "revoked"}
+		return b.tx(func(q *sql.Tx) object {
+			check(exec(q, "UPDATE reference_grants SET revoked_at=COALESCE(revoked_at,?) WHERE id=?", now, rid) != 0)
+			return object{"reference_id": rid, "state": "revoked"}
+		})
 	default:
 		reject()
 		return nil
