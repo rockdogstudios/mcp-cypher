@@ -42,8 +42,8 @@ type Gateway struct {
 	mcpHandler           http.Handler
 }
 
-func NewGateway(policy OwnerPolicy, secret []byte, socket string, issuerTrust *tls.Config) (*Gateway, error) {
-	owner, err := newVerifier(policy, secret, issuerTrust)
+func NewGateway(policy OwnerPolicy, secret []byte, socket string) (*Gateway, error) {
+	owner, err := newVerifier(policy, secret)
 	if err != nil {
 		return nil, err
 	}

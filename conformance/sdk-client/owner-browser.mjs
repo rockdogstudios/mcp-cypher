@@ -58,6 +58,19 @@ async function register(code, first=false) {
   if(first) await reviewScreen("02-passkey-sign-in");
   await login();
 }
+async function consentOnPage(command) {
+  // Inspect the actual owner consent surface instead of bypassing it.
+  const pageScopes=(await page.locator("#scopes").textContent()).replace("Requested permissions: ","");
+  if (!(await page.locator("#client").textContent()).includes(command.client) ||
+      JSON.stringify(pageScopes.split(" ").sort())!==JSON.stringify(command.scopes.split(" ").sort()) ||
+      !(await page.locator("#resource").textContent()).includes(command.resource) ||
+      !(await page.locator("#redirect").textContent()).includes(callback)) throw Error("consent mismatch");
+  phase="authorization-consent";
+  await reviewScreen(command.client==="synthetic-full"?"04-agent-consent-full":"05-agent-consent-restricted");
+  await Promise.all([page.waitForURL(url=>url.origin+url.pathname===callback),page.getByRole("button",{name:"Approve these permissions"}).click()]);
+  const result=new URL(page.url()).searchParams;
+  return {code:result.get("code"),state:result.get("state"),iss:result.get("iss"),error:result.get("error")};
+}
 async function execute(command) {
   switch(command.op) {
     case "start":
@@ -77,7 +90,7 @@ async function execute(command) {
       cdp=await context.newCDPSession(page);
       await cdp.send("WebAuthn.enable");
       await device();
-      await page.goto(issuer+"/oauth/owner");
+      await page.goto(command.url || issuer+"/oauth/owner");
       await page.getByRole("button",{name:"Create passkey"}).waitFor();
       await reviewScreen("01-passkey-enrollment");
       // Exercise normal keyboard navigation and visible focus, without capturing a code.
@@ -94,6 +107,7 @@ async function execute(command) {
       await page.getByText("Passkey ceremony not completed. Retry using your device.",{exact:true}).waitFor();
       await reviewScreen("01b-enrollment-error");
       await register(command.bootstrap,true);
+      if (command.url) return await consentOnPage(command);
       await page.getByText("No approved agents yet.",{exact:true}).waitFor();
       await reviewScreen("03-owner-empty-grants");
       return {};
@@ -102,17 +116,7 @@ async function execute(command) {
       await page.goto(command.url);
       phase="authorization-passkey";
       await login();
-      // Inspect the actual owner consent surface instead of bypassing it.
-      const pageScopes=(await page.locator("#scopes").textContent()).replace("Requested permissions: ","");
-      if (!(await page.locator("#client").textContent()).includes(command.client) ||
-          JSON.stringify(pageScopes.split(" ").sort())!==JSON.stringify(command.scopes.split(" ").sort()) ||
-          !(await page.locator("#resource").textContent()).includes(command.resource) ||
-          !(await page.locator("#redirect").textContent()).includes(callback)) throw Error("consent mismatch");
-      phase="authorization-consent";
-      await reviewScreen(command.client==="synthetic-full"?"04-agent-consent-full":"05-agent-consent-restricted");
-      await Promise.all([page.waitForURL(url=>url.origin+url.pathname===callback),page.getByRole("button",{name:"Approve these permissions"}).click()]);
-      const result=new URL(page.url()).searchParams;
-      return {code:result.get("code"),state:result.get("state"),iss:result.get("iss"),error:result.get("error")};
+      return await consentOnPage(command);
     }
     case "sdk": {
       const path=process.env.CYPHER_OWNER_SDK_MODULE;

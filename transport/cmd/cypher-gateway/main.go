@@ -159,11 +159,17 @@ func run() error {
 		(len(leaf.ExtKeyUsage) > 0 && !slices.Contains(leaf.ExtKeyUsage, x509.ExtKeyUsageServerAuth) && !slices.Contains(leaf.ExtKeyUsage, x509.ExtKeyUsageAny)) {
 		return errors.New("TLS credential must be valid for the canonical service hostname")
 	}
-	grantName := "oauth-client-secret"
-	if config.Owner.Mode == "embedded-oauth" {
+	var grantName string
+	switch config.Owner.Mode {
+	case "embedded-oauth":
 		grantName = "owner-oauth-key"
-	} else if config.Owner.Mode == "local-bearer" {
+	case "local-bearer":
 		grantName = "owner-token-grant"
+	default:
+		return errors.New("explicit Cypher self-contained owner authorization mode required")
+	}
+	if config.Owner.ClientID != "" || config.Owner.Introspection != "" {
+		return errors.New("external owner authorization is unsupported")
 	}
 	secret, err := transport.Credential(directory, grantName)
 	if err != nil && config.Owner.Mode != "embedded-oauth" {
@@ -186,7 +192,7 @@ func run() error {
 	if config.Owner.Mode == "embedded-oauth" {
 		handler, err = transport.NewEmbeddedGateway(context.Background(), config.Owner, secret, config.Socket, config.AuthDatabase)
 	} else {
-		handler, err = transport.NewGateway(config.Owner, secret, config.Socket, &tls.Config{MinVersion: tls.VersionTLS12})
+		handler, err = transport.NewGateway(config.Owner, secret, config.Socket)
 	}
 	clear(secret)
 	if err != nil {

@@ -127,7 +127,18 @@ func prepareSetup(path, root string, credential book.Credential) (map[string]any
 	if e != nil || leaf.VerifyHostname(u.Hostname()) != nil || time.Now().Before(leaf.NotBefore) || !time.Now().Before(leaf.NotAfter) {
 		return nil, errors.New("valid matching host TLS credential required")
 	}
+	// Fresh setup defaults to the built-in owner authority, never to an
+	// administrator bearer grant. Existing runtime configurations stay explicit.
+	if m.Owner.Mode == "" {
+		m.Owner.Mode = "embedded-oauth"
+	}
+	if m.Owner.ClientID != "" || m.Owner.Introspection != "" || (m.Owner.Mode != "embedded-oauth" && m.Owner.Mode != "local-bearer") {
+		return nil, errors.New("Cypher supports only self-contained owner authorization")
+	}
 	embedded := m.Owner.Mode == "embedded-oauth"
+	if embedded && m.Owner.Issuer == "" {
+		m.Owner.Issuer = "https://" + u.Host
+	}
 	if embedded {
 		switch leaf.PublicKey.(type) {
 		case *rsa.PublicKey, *ecdsa.PublicKey:
@@ -147,15 +158,11 @@ func prepareSetup(path, root string, credential book.Credential) (map[string]any
 		if m.Client != nil || m.BootstrapFile != "" {
 			return nil, errors.New("bootstrap is only for embedded auth")
 		}
-		name := "oauth-client-secret"
-		if m.Owner.Mode == "local-bearer" {
-			name = "owner-token-grant"
-		}
-		k, e := credential(name)
+		k, e := credential("owner-token-grant")
 		if e != nil {
 			return nil, e
 		}
-		g, e := transport.NewGateway(m.Owner, k, "/unused/private-backend.sock", &tls.Config{MinVersion: tls.VersionTLS12})
+		g, e := transport.NewGateway(m.Owner, k, "/unused/private-backend.sock")
 		clear(k)
 		if e != nil {
 			return nil, e

@@ -4,15 +4,21 @@
   "name": "Kit",
   "description": "Writer",
   "owner": {
-    "Mode": "embedded-oauth",
-    "Issuer": "https://correspondence.example",
     "Subject": "stable-owner-binding",
     "Resource": "https://correspondence.example/cypher"
   },
   "client": {
     "id": "my-agent",
-    "redirect_uris": ["https://agent.example/callback"],
-    "scopes": ["identity.read", "contacts.read", "contacts.manage", "messages.read", "messages.write"]
+    "redirect_uris": [
+      "https://agent.example/callback"
+    ],
+    "scopes": [
+      "identity.read",
+      "contacts.read",
+      "contacts.manage",
+      "messages.read",
+      "messages.write"
+    ]
   },
   "bootstrap_file": "/run/private-enrollment/bootstrap"
 }

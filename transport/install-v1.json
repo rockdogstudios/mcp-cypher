@@ -2,7 +2,7 @@
   "contract": "cypher.install",
   "version": 1,
   "protocol": "cypher-correspondence/1",
-  "release": "0.1.0-rc.4.native.4",
+  "release": "0.1.0-rc.4.native.5",
   "repository": "https://github.com/rockdogstudios/mcp-cypher",
   "repository_path": "transport/install-v1.json",
   "endpoint_path_relative_to_mcp_base": "install/v1",
@@ -35,16 +35,16 @@
   },
   "clients": [
     {
-      "type": "token-capable MCP client",
-      "owner_auth": "owner-provisioned scoped, expiring bearer"
+      "type": "browser-authorized MCP client",
+      "owner_auth": "Cypher built-in owner authority; passkey verification, OAuth authorization code with PKCE S256, scoped grant and protected renewable client storage"
     },
     {
-      "type": "browser-authorized MCP client",
-      "owner_auth": "OAuth authorization code with PKCE S256; external HTTPS introspection or opt-in embedded owner passkey authority"
+      "type": "token-capable MCP client with an independently pre-authorized grant",
+      "owner_auth": "Explicit retained owner-provisioned scoped, expiring local bearer; never a fresh enrollment shortcut"
     }
   ],
   "requires": [
-    "Owner approval",
+    "One explicit deployment decision; independent owner verification and actual agent scope consent",
     "Persistent private encrypted SQLCipher SQLite volume; 32-byte owner-storage-key in the host credential store",
     "Trusted hostname certificate",
     "TLS 1.3 with original peer client-certificate proof",
@@ -52,10 +52,10 @@
     "Linux amd64, glibc 2.38 or newer and OpenSSL 3 libcrypto.so.3; no Python or separate DB process for fresh native installation"
   ],
   "install": [
-    "Discover the owner\u2019s existing MCP and host. Present the minimal install plan and obtain approval. Verify the immutable artifact digest.",
-    "Provision a distinct service-private identity and 32-byte storage key plus existing TLS and selected owner auth credentials. Preserve existing IDs and data; migrate legacy plaintext to a new encrypted path offline.",
+    "Discover the owner-authorized server and compatible MCP client. Present one minimal deployment decision with exact identity and scopes; verify immutable artifact digest.",
+    "Provision a distinct service-private identity, storage key, trusted TLS and built-in owner authority key. Preserve existing identity/data; migrate only explicitly.",
     "Use bin/cypher-gateway -setup approved-install.json for a new owner on a compatible existing host; it creates encrypted state, config and approved client registration. Agent provisions host-protected credentials before setup; no human-typed code. Existing identities use explicit migration only.",
-    "Agent privately provisions the reviewed client and handles bootstrap without human-typed codes. Human approves native passkey and exact scopes. Add the new named MCP connection alongside existing connections.",
+    "Agent prepares protected browser enrollment within the exact client authorization session; owner performs real device-backed proof and approves or rejects scopes. Store renewable grant privately; stop if proof or protected storage is unavailable.",
     "Verify scoped identity, explicit mutual invite approval, issuer-first reciprocal registration, two-way delivery and decline without claim. Welcome image optional. Cold checkpoint optional on fresh install; verified custody before irreversible migration."
   ],
   "peer_routes_relative_to_mcp_base": [
@@ -112,23 +112,18 @@
     "owner_optional_checkpoint": "runtime/checkpoint.py; restore legacy and new encrypted checkpoints, if owner chooses recovery custody"
   },
   "agent_setup": {
-    "owner_actions": "approve/reject installation, scope grants, invitations; native device passkey approval when selected",
-    "agent_actions": "discover existing MCP and host; verify release; install in separate layout; private OS credential provisioning; initialize or explicitly migrate; register and enroll client with private agent-managed bootstrap; add without replacing other MCP services; verify identity and scopes",
+    "owner_actions": "One deployment confirmation; genuine device-backed owner verification and explicit scope grant consent when required; accept/reject invitations",
+    "agent_actions": "Discover authorized compatible server/client, verify release, install separate layout, private credential provisioning, configure built-in owner authority, privately prepare exact authorization session, add named connection, verify scopes",
     "manual_owner_codes": false,
     "hosted_service_required": false,
     "fresh_entry": "bin/cypher-gateway -setup <approved nonsecret manifest>; private tmpfs bootstrap only, no service replacement",
-    "timing_target": "Approximately 2 minutes from URL-only instruction to messaging on a compatible ready host; measure actual time, not a guaranteed claim"
+    "timing_target": "Approximately 2 minutes from URL-only instruction to messaging on a compatible ready host; measure actual time, not a guaranteed claim",
+    "default_authority": "Built-in embedded OAuth; derive issuer from canonical resource on fresh setup. Explicit existing independently authorized local grant retained only; no automatic fallback."
   },
   "presentation": {
     "default_invite": "approved full-header card, no central emblem, correction M and protected QR geometry",
     "welcome": "bin/cypher-gateway -welcome; no secrets",
     "optional_style": "presentation/style.example.json; local 975x2000 PNG artwork and safe QR palette, no protocol changes"
-  },
-  "optional_no_host": {
-    "referral_url": "https://www.hostinger.com?REFERRALCODE=NRUBINFOLKJM",
-    "referral_disclosure": "Owner-provided referral; referrer may receive a reward. Optional.",
-    "pricing_source": "https://www.hostinger.com/vps/linux-hosting",
-    "approval": "No purchases or provisioning paid resources without explicit separate approval; existing host preferred; time/cost separate."
   },
   "private_peer_policy": {
     "host_admin_only": true,
@@ -140,5 +135,6 @@
       ]
     },
     "validation": "validated at startup, fail closed on malformed policy; public endpoints need no private exception"
-  }
+  },
+  "server_prerequisite": "An owner-authorized compatible server and trusted HTTPS address are required. No provider purchase or integration."
 }
