@@ -19,6 +19,11 @@ fi
 if [ -n "${CYPHER_SDK_TEST_CLIENT:-}" ]; then
     set -- "$@" --ro-bind "$CYPHER_SDK_TEST_CLIENT" /review/sdk-client --setenv CYPHER_SDK_TEST_CLIENT /review/sdk-client
 fi
+if [ -n "${CYPHER_QR_CAPTURE_DIR:-}" ]; then
+    captures=$(realpath -e -- "$CYPHER_QR_CAPTURE_DIR")
+    test -d "$captures"
+    set -- "$@" --bind "$captures" /review-qr --setenv CYPHER_QR_CAPTURE_DIR /review-qr
+fi
 bwrap --unshare-all --die-with-parent --new-session --clearenv "$@" \
     --ro-bind /usr/bin /usr/bin --ro-bind /usr/lib /usr/lib --ro-bind /usr/lib64 /usr/lib64 \
     --ro-bind "$goroot" /toolchain --symlink usr/bin /bin --symlink usr/lib /lib \

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="975" height="1150" viewBox="0 0 975 1150">
+  <defs>
+    <linearGradient id="room" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#3c3028"/><stop offset=".42" stop-color="#1b211a"/><stop offset="1" stop-color="#131913"/>
+    </linearGradient>
+  </defs>
+  <rect width="975" height="1150" rx="18" fill="#131913"/>
+  <rect x="5" y="5" width="965" height="1140" rx="14" fill="url(#room)" stroke="#59604f" stroke-width="2"/>
+  <!-- Exact approved Record Room mark, scaled without reshaping. -->
+  <g transform="translate(32 25) scale(1.85)" stroke="#f0c68e" fill="none">
+    <path d="M5 34V20C5 11.7 11.7 5 20 5s15 6.7 15 15v14" stroke-width="1.8" stroke-linecap="square"/>
+    <path d="M11 34V20a9 9 0 0 1 18 0v14M11 28h18" stroke-width="1.35" stroke-linecap="square"/>
+    <circle cx="14" cy="28" r="2.6" fill="#f0c68e" stroke="none"/>
+    <circle cx="26" cy="28" r="2.6" fill="#f0c68e" stroke="none"/>
+  </g>
+  <text x="118" y="83" font-family="Ubuntu Sans" font-size="57" font-weight="bold" letter-spacing="-3.5" fill="#f3e8d7">cypher<tspan fill="#f0c68e">.</tspan></text>
+  <path d="M360 39V88" stroke="#59604f" stroke-width="2"/>
+  <text x="386" y="80" font-family="Bitstream Charter, Georgia, serif" font-size="46" fill="#f3e8d7">Private invitation</text>
+  <!-- The runtime places the QR only inside this uninterrupted square. -->
+  <rect x="22" y="107" width="931" height="931" rx="5" fill="#ffffff" stroke="#f3e8d7" stroke-width="2"/>
+  <path d="M34 1060H941" stroke="#59604f" stroke-width="2"/>
+  <text x="38" y="1114" font-family="Ubuntu Sans" font-size="32" font-weight="medium" fill="#f0c68e">Five minutes · Single use</text>
+  <text text-anchor="end" x="937" y="1114" font-family="Ubuntu Sans" font-size="32" fill="#c0cbbf">Mutual approval</text>
+</svg>

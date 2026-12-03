@@ -16,6 +16,7 @@ import tempfile
 import threading
 import time
 import unittest
+import zlib
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlsplit
@@ -166,7 +167,7 @@ class Installations(unittest.TestCase):
         self.token=secrets.token_urlsafe(32)
         secret=secrets.token_urlsafe(32).encode()
         # Chromium accepts ordinary ECDSA HTTPS certificates; peer signing keys stay Ed25519.
-        service_signer=ec.generate_private_key(ec.SECP256R1()) if self._testMethodName in ("test_embedded_owner_lifecycle","test_black_book_browser_journey") else Ed25519PrivateKey.generate()
+        service_signer=ec.generate_private_key(ec.SECP256R1()) if self._testMethodName=="test_embedded_owner_lifecycle" else Ed25519PrivateKey.generate()
         service,key=credential(self.dir,"public",service_signer,Usage.SERVER_AUTH)
         self.service=service
         private_write(self.edge_dir/"tls.crt",service.read_bytes())
@@ -342,7 +343,7 @@ class Installations(unittest.TestCase):
         self.assertFalse(rpc["result"].get("isError"),rpc["result"])
         return json.loads(rpc["result"]["content"][0]["text"])
 
-    def start_book_peer(self, embedded=False):
+    def start_book_peer(self):
         # Separate packaged installation, identity/keys/SQLite, and an explicit local owner grant.
         folder=self.dir/"book-peer"; folder.mkdir(mode=0o700)
         keys=folder/"keys"; keys.mkdir(mode=0o700)
@@ -360,14 +361,8 @@ class Installations(unittest.TestCase):
         token=secrets.token_urlsafe(32); scopes=self.good["scope"].split()+["messages.manage","references.read","references.manage","references.share"]
         private_write(edge/"owner-token-grant",encode({"resource":address,"subject":"bea-owner","sha256":hashlib.sha256(token.encode()).hexdigest(),"expires_at":int(time.time())+900,"scopes":scopes}))
         conf=folder/"config.json"; conf.write_bytes(encode({"Listen":f"127.0.0.1:{port}","Socket":str(uds),"Owner":{"Mode":"local-bearer","Resource":address,"Subject":"bea-owner"}}))
-        if embedded:
-            url=urlsplit(address); issuer=f"{url.scheme}://{url.netloc}"
-            private_write(edge/"owner-oauth-key",os.urandom(32))
-            auth=folder/"authorization";auth.mkdir(mode=0o700)
-            conf.write_bytes(encode({"Listen":f"127.0.0.1:{port}","Socket":str(uds),"AuthDatabase":str(auth/"owner-auth.sqlite"),"Owner":{"Mode":"embedded-oauth","Resource":address,"Issuer":issuer,"Subject":"bea-owner"}}))
-            token=subprocess.run([self.gateway,"-config",conf,"-auth-admin","bootstrap"],env={**os.environ,"CREDENTIALS_DIRECTORY":str(edge)},check=True,capture_output=True).stdout.decode().strip()
         process=self.start([self.gateway,"-config",conf],env={"CREDENTIALS_DIRECTORY":str(edge)})
-        self.await_ready(process,lambda:self.http(address,"owner/identity",{},headers={"Authorization":"Bearer "+token})[0]==(401 if embedded else 200))
+        self.await_ready(process,lambda:self.http(address,"owner/identity",{},headers={"Authorization":"Bearer "+token})[0]==200)
         return address,token,identity
 
     def peer_call(self,address,token,name,data=None):
@@ -377,6 +372,99 @@ class Installations(unittest.TestCase):
             return self.call(name,data)
         finally:
             self.address,self.token=old
+
+    def test_agent_native_qr_exchange(self):
+        """Real MCP image content, local scan preview, then separate mutual consent."""
+        address, token, identity = self.start_book_peer()
+        other = lambda name, data=None: self.peer_call(address, token, name, data)
+        trust = self.dir/"qr-trust.pem"
+        trust.write_bytes(self.service.read_bytes()+self.go_service.read_bytes())
+        self.extra_peers = {address: ["127.0.0.1"]}
+        self.book_env = {"SSL_CERT_FILE": str(trust)}
+        stop(self.backend); self.start_backend()
+        listing = self.rpc("tools/list", {})[1]["result"]["tools"]
+        self.assertIn("cypher_offer_qr", [tool["name"] for tool in listing])
+        self.assertIn("cypher_decode_invitation", [tool["name"] for tool in listing])
+        def offer_image():
+            status, rpc = self.rpc("tools/call", {"name": "cypher_offer_qr", "arguments": {}})
+            self.assertEqual(status, 200)
+            self.assertFalse(rpc["result"].get("isError"))
+            content = rpc["result"]["content"]
+            self.assertEqual([item["type"] for item in content], ["image", "text"])
+            self.assertEqual(content[0]["mimeType"], "image/png")
+            raw = base64.b64decode(content[0]["data"], validate=True)
+            self.assertEqual(raw[:8], b"\x89PNG\r\n\x1a\n")
+            self.assertEqual(int.from_bytes(raw[16:20],"big"), 975)
+            self.assertEqual(int.from_bytes(raw[20:24],"big"), 1150)
+            return json.loads(content[1]["text"]), content[1]["text"], raw
+
+        offer, fallback, card = offer_image()
+        rid = offer["invitation"]["id"]
+        self.assertEqual(offer["invitation"]["expires_at"]-offer["invitation"]["created_at"], 300)
+        self.assertEqual(other("contacts")["items"], [])
+        result = other("decode_invitation", {"image_base64":base64.b64encode(card).decode()})
+        self.assertEqual(result, {"state":"review_required", "offer":offer})
+        self.assertEqual(other("decode_invitation", {"code":fallback}), result)
+        independent_code = "CY1."+base64.urlsafe_b64encode(zlib.compress(fallback.encode())).decode().rstrip("=")
+        self.assertEqual(other("decode_invitation", {"code":independent_code}), result)
+        if shutil.which("qrencode"):
+            independent_png = subprocess.run(["qrencode","-l","M","-m","4","-s","5","-t","PNG","-o","-"],input=independent_code.encode(),capture_output=True,check=True).stdout
+            self.assertEqual(other("decode_invitation",{"image_base64":base64.b64encode(independent_png).decode()}),result)
+            print("Independently encoded QR accepted; CY1 unchanged",flush=True)
+        # Render the actual composite PNG at ordinary conversation widths,
+        # including the branding and white quiet zone, not a cropped QR.
+        variants = {"01-consumed-card-original.png":card}
+        if shutil.which("rsvg-convert"):
+            b64 = base64.b64encode(card).decode()
+            for width,label in [(768,"desktop"),(780,"desktop-aligned"),(390,"mobile")]:
+                height = round(width*1150/975)
+                svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 975 1150"><image width="975" height="1150" href="data:image/png;base64,{b64}"/></svg>'
+                resized = subprocess.run(["rsvg-convert","--format=png"],input=svg.encode(),capture_output=True,check=True).stdout
+                self.assertEqual(other("decode_invitation", {"image_base64":base64.b64encode(resized).decode()}), result, label)
+                variants[f"02-consumed-card-{label}-{width}.png"] = resized
+                print(f"Signed card scanned at {width}x{height} ({label})",flush=True)
+        elif os.environ.get("CYPHER_QR_CAPTURE_DIR"):
+            self.fail("rsvg-convert required for explicit visual acceptance")
+        self.assertEqual(other("contacts")["items"], [])
+        self.assertEqual(self.call("invitations")["items"][0]["stage"],"issued")
+
+        # A new request creates a distinct fresh offer, not a static code.
+        second,_,_ = offer_image()
+        self.assertNotEqual(second["invitation"]["id"],rid)
+        self.call("cancel_invitation",{"relationship_id":second["invitation"]["id"]})
+        # Expired signed offers cannot pass the local preview, even on text-only hosts.
+        expired = issue_offer(self.store,self.key,(self.keys_dir/"identity-1.der").read_bytes(),int(time.time())-300)
+        old=(self.address,self.token); self.address,self.token=address,token
+        try:
+            status,rpc=self.rpc("tools/call",{"name":"cypher_decode_invitation","arguments":{"code":encode(expired).decode()}})
+            self.assertEqual(status,200); self.assertTrue(rpc["result"]["isError"])
+        finally: self.address,self.token=old
+        self.assertEqual(other("contacts")["items"], [])
+        self.assertEqual(other("claim",{"offer":result["offer"]})["state"],"claimed")
+        self.assertEqual(self.call("claimant",{"relationship_id":rid}),identity)
+        self.assertEqual(self.call("contacts",{"status":"active"})["items"], [])
+        self.call("approve",{"relationship_id":rid,"claimant":identity})
+        self.call("register",{"relationship_id":rid})
+        other("register",{"relationship_id":rid})
+        self.assertEqual(self.call("contacts",{"status":"active"})["items"][0]["id"],rid)
+        self.assertEqual(other("contacts",{"status":"active"})["items"][0]["id"],rid)
+        outgoing=self.call("send",{"relationship_id":rid,"body":"Synthetic introduction complete"})
+        self.call("deliver",{"message_id":outgoing["id"]})
+        self.assertEqual(other("messages",{"direction":"inbound"})["items"][0]["message"]["body"],"Synthetic introduction complete")
+
+        # QR tools do not appear in or execute under a read-only agent grant.
+        self.authority.record={**self.good,"scope":"identity.read"}
+        names=[tool["name"] for tool in self.rpc("tools/list",{})[1]["result"]["tools"]]
+        self.assertNotIn("cypher_offer_qr",names)
+        self.assertNotIn("cypher_decode_invitation",names)
+        self.assertEqual(self.rpc("tools/call",{"name":"cypher_offer_qr","arguments":{}})[0],403)
+        # Save only the already-consumed synthetic invitation in the explicit
+        # offline capture directory. Never capture a usable invitation.
+        capture=os.environ.get("CYPHER_QR_CAPTURE_DIR")
+        if capture:
+            self.assertTrue(os.environ.get("CYPHER_DISPOSABLE_MACHINE"))
+            for name,raw in variants.items():
+                private_write(Path(capture)/name,raw)
 
     def test_black_book_management_and_references(self):
         self.authority.record={**self.good,"scope":self.good["scope"]+" messages.manage references.read references.manage references.share"}
@@ -476,29 +564,6 @@ class Installations(unittest.TestCase):
         }
         self.assertCountEqual(self.members, [(name, True) for name in expected])
 
-    @unittest.skipUnless(os.environ.get("CYPHER_OWNER_BROWSER"), "optional isolated Black Book browser fixture")
-    def test_black_book_browser_journey(self):
-        address,bootstrap_b,identity=self.start_book_peer(embedded=True)
-        media=self.dir/"resources";media.mkdir(mode=0o700)
-        private_write(media/"sample.txt",b"A synthetic reading list.\n")
-        trust=self.dir/"peer-trust.pem";trust.write_bytes(self.service.read_bytes()+self.go_service.read_bytes())
-        self.extra_peers={address:["127.0.0.1"]};self.book_env={"SSL_CERT_FILE":str(trust),"CYPHER_RESOURCE_DIR":str(media)}
-        stop(self.backend);self.start_backend()
-        stop(self.gateway_process)
-        config_path=Path(self.gateway_args[-1]);config=json.loads(config_path.read_text())
-        auth=self.dir/"authorization";auth.mkdir(mode=0o700)
-        issuer=lambda address:f"{urlsplit(address).scheme}://{urlsplit(address).netloc}"
-        config["AuthDatabase"]=str(auth/"owner-auth.sqlite")
-        config["Owner"]={"Mode":"embedded-oauth","Resource":self.address,"Issuer":issuer(self.address),"Subject":"kit-owner"}
-        config_path.write_bytes(encode(config));private_write(self.edge_dir/"owner-oauth-key",os.urandom(32))
-        bootstrap_a=subprocess.run([*self.gateway_args,"-auth-admin","bootstrap"],env={**os.environ,**self.gateway_env},check=True,capture_output=True).stdout.decode().strip()
-        self.gateway_process=self.start(self.gateway_args,env=self.gateway_env)
-        self.await_ready(self.gateway_process,lambda:self.http(self.address,"owner/identity",{},owner=True)[0]==401)
-        browser=subprocess.run([os.environ["CYPHER_OWNER_BROWSER"],ROOT/"conformance/sdk-client/blackbook-browser.mjs"],input=encode({"a":issuer(self.address),"b":issuer(address),"bootstrapA":bootstrap_a,"bootstrapB":bootstrap_b}),capture_output=True,timeout=150)
-        self.assertEqual(browser.returncode,0,browser.stderr.decode()[-3000:])
-        self.assertEqual(json.loads(browser.stdout),{"result":"two-owner Black Book journey passed"})
-        print(browser.stdout.decode().strip(),flush=True)
-
     @unittest.skipUnless(os.environ.get("CYPHER_OWNER_BROWSER"), "optional isolated native WebAuthn browser fixture")
     def test_embedded_owner_lifecycle(self):
         # Start from an already-enrolled relationship, unchanged identity and private state.
@@ -585,6 +650,13 @@ class Installations(unittest.TestCase):
                 return res.status,json.loads(res.read())
             finally:
                 conn.close()
+        old_book=http.client.HTTPSConnection(destination.hostname,destination.port,context=ssl.create_default_context(cafile=str(self.service)),timeout=10)
+        try:
+            old_book.request("GET","/oauth/book")
+            response=old_book.getresponse(); response.read()
+            self.assertEqual(response.status,404)
+        finally:
+            old_book.close()
         metadata=auth_http("GET","/.well-known/oauth-authorization-server")
         self.assertEqual(metadata[0],200)
         self.assertEqual(metadata[1]["issuer"],issuer)

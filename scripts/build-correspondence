@@ -41,7 +41,6 @@ def build(destination):
             if not license_files:
                 raise ValueError("Missing third-party license for "+name)
             notices.append((name+" "+version, "\n".join(f.read_text() for f in license_files if f.is_file())))
-        notices.append(("Black Book browser bundle", (module/"book/dist/notices.txt").read_text()))
         legal = work/"THIRD-PARTY.txt"
         legal.write_text("\n\n".join(name+"\n"+body for name,body in notices)+"\n")
         files["THIRD-PARTY.txt"] = legal

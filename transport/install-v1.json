@@ -2,7 +2,7 @@
   "contract": "cypher.install",
   "version": 1,
   "protocol": "cypher-correspondence/1",
-  "release": "0.1.0-rc.3.blackbook.1",
+  "release": "0.1.0-rc.3.blackbook.2",
   "repository": "https://github.com/rockdogstudios/mcp-cypher",
   "repository_path": "transport/install-v1.json",
   "endpoint_path_relative_to_mcp_base": "install/v1",
@@ -22,7 +22,14 @@
       "references.read",
       "references.manage",
       "references.share"
-    ]
+    ],
+    "agent_introductions": {
+      "create": "cypher_offer_qr",
+      "preview": "cypher_decode_invitation",
+      "portable_fallback": "signed v1 enrollment_offer JSON",
+      "qr_encoding": "CY1. + unpadded base64url(zlib-deflate(UTF-8 JSON))",
+      "consent": "preview is local; claim and issuer approval are explicit; reciprocal registration required"
+    }
   },
   "clients": [
     {
@@ -32,11 +39,6 @@
     {
       "type": "browser-authorized MCP client",
       "owner_auth": "OAuth authorization code with PKCE S256; external HTTPS introspection or opt-in embedded owner passkey authority"
-    },
-    {
-      "type": "private browser Black Book",
-      "owner_auth": "opt-in embedded owner WebAuthn verified session; open /oauth/owner and choose Black Book",
-      "path": "/oauth/book"
     }
   ],
   "requires": [

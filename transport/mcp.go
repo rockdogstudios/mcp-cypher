@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"maps"
 	"net/http"
 	"slices"
 	"sort"
@@ -13,7 +14,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-const ReleaseVersion = "0.1.0-rc.3.blackbook.1"
+const ReleaseVersion = "0.1.0-rc.3.blackbook.2"
 
 type ownerTool struct {
 	scope, description string
@@ -49,6 +50,26 @@ var ownerTools = map[string]ownerTool{
 	"note":              {"notes.write", "Save an owner-private note about this contact.", []string{"relationship_id", "text"}, nil},
 	"send":              {"messages.write", "Queue a one-to-one message for an active relationship.", []string{"relationship_id", "body"}, nil},
 	"deliver":           {"messages.write", "Deliver or retry a queued message and verify its peer receipt.", []string{"message_id"}, nil},
+}
+
+// These presentation helpers use the existing contacts.manage grant and are
+// MCP-only: no browser surface or redundant REST route.
+var invitationTools = map[string]ownerTool{
+	"offer-qr":          {"contacts.manage", "When the owner asks to show their Cypher code, create a fresh five-minute, single-use signed invitation. Display the returned Cypher PNG image directly in conversation where supported; otherwise privately share the exact JSON text fallback. Never publish or log the offer. Claim and mutual approval remain separate.", nil, nil},
+	"decode-invitation": {"contacts.manage", "Locally scan a privately received QR image (standard padded base64 PNG/JPEG, up to 900000 base64 characters) or its CY1 code/signed JSON text. Supply exactly one of image_base64 or code. Verify the offer without contacting its issuer or claiming it. Present the issuer identity for owner review; claim only after explicit owner approval.", nil, []string{"image_base64", "code"}},
+}
+
+func mcpTools() map[string]ownerTool {
+	tools := maps.Clone(ownerTools)
+	maps.Copy(tools, invitationTools)
+	return tools
+}
+
+func mcpToolScope(op string) string {
+	if tool, ok := invitationTools[op]; ok {
+		return tool.scope
+	}
+	return ownerTools[op].scope
 }
 
 func supportedScopes() []string {
@@ -87,15 +108,25 @@ func (g *Gateway) newMCPHandler() http.Handler {
 	return mcp.NewStreamableHTTPHandler(func(r *http.Request) *mcp.Server {
 		scopes, _ := r.Context().Value(grantKey{}).([]string)
 		server := mcp.NewServer(&mcp.Implementation{Name: "cypher-correspondence", Version: ReleaseVersion}, &mcp.ServerOptions{SupportedProtocolVersions: []string{"2025-11-25"}})
-		for op, tool := range ownerTools {
+		for op, tool := range mcpTools() {
 			if !slices.Contains(scopes, tool.scope) {
 				continue
 			}
-			spec := &mcp.Tool{Name: "cypher_" + strings.ReplaceAll(op, "-", "_"), Description: tool.description, InputSchema: tool.schema()}
+			schema := tool.schema()
+			if op == "decode-invitation" {
+				schema["oneOf"] = []any{map[string]any{"required": []string{"image_base64"}}, map[string]any{"required": []string{"code"}}}
+			}
+			spec := &mcp.Tool{Name: "cypher_" + strings.ReplaceAll(op, "-", "_"), Description: tool.description, InputSchema: schema}
 			server.AddTool(spec, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 				args := req.Params.Arguments
 				if len(args) == 0 {
 					args = json.RawMessage("{}")
+				}
+				switch op {
+				case "offer-qr":
+					return g.offerQR(ctx, args), nil
+				case "decode-invitation":
+					return g.decodeInvitation(ctx, args), nil
 				}
 				code, body := g.dispatch(ctx, "owner/"+op, args, nil)
 				return &mcp.CallToolResult{IsError: code != 200, Content: []mcp.Content{&mcp.TextContent{Text: string(body)}}}, nil
@@ -129,7 +160,7 @@ func (g *Gateway) serveMCP(w http.ResponseWriter, r *http.Request) {
 		}
 		if json.Unmarshal(body, &request) == nil && request.Method == "tools/call" {
 			if name, ok := strings.CutPrefix(request.Params.Name, "cypher_"); ok {
-				scope = ownerTools[strings.ReplaceAll(name, "_", "-")].scope
+				scope = mcpToolScope(strings.ReplaceAll(name, "_", "-"))
 			}
 		}
 		r.Body = io.NopCloser(bytes.NewReader(body))

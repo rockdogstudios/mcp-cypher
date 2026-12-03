@@ -25,6 +25,7 @@ from key_lifecycle import (apply_rotation, enroll_claim, key_id, offer, request_
 from outgoing import post_peer
 from reference import unique_keys, Installation, MessageConflict, encode, validate
 import blackbook as book
+from key_lifecycle import verify_offer
 
 
 def credential(directory, name):
@@ -114,6 +115,9 @@ def owner_page(store, operation, arguments):
 
 
 def owner_operation(store, op, data, creds, now):
+    if op == "preview-offer" and set(data) == {"offer"}:
+        verify_offer(data["offer"], now)
+        return {"state": "review_required", "offer": data["offer"]}
     if op == "contacts": return book.contacts(store,data)
     if op == "inbox": return owner_page(store,op,data)
     if op == "invitations": return book.invitations(store,data,now)

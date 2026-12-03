@@ -92,8 +92,8 @@ def offer(issuer, key, der, now):
     return dict(version=1,type="enrollment_offer",invitation=invite, certificate=b64(der), proof=sign(key, claims, "cypher-offer-v1"))
 
 
-def request_enrollment(claimant, packet, key, der, now):
-    """Claimant owner follows a privately received offer and persists its issuer pin."""
+def verify_offer(packet, now):
+    """Check a signed offer locally, without contacting its issuer or writing state."""
     validate(packet,"enrollment_offer")
     invite = packet["invitation"]
     validate(invite, "invitation")
@@ -104,6 +104,15 @@ def request_enrollment(claimant, packet, key, der, now):
     claims.update(created_at=invite["created_at"], expires_at=invite["expires_at"],
                   token_sha256=hashlib.sha256(invite["token"].encode()).hexdigest())
     verify(packet["proof"], public, claims, "cypher-offer-v1")
+    if invite["expires_at"] != invite["created_at"] + 300 or not invite["created_at"] <= now < invite["expires_at"]:
+        raise ValueError("expired or invalid invitation")
+    return invite, leaf
+
+
+def request_enrollment(claimant, packet, key, der, now):
+    """Claimant owner follows a privately received offer and persists its issuer pin."""
+    invite, leaf = verify_offer(packet, now)
+    issuer = invite["issuer"]
     certificate_key(der, claimant.identity, now)
     if key_id(key.public_key()) != claimant.identity["public_key"]:
         raise ValueError("incorrect claimant key")

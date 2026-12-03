@@ -156,23 +156,6 @@ func (a *Authority) saveBrowser(ctx context.Context, id string, b *browserSessio
 func (b *browserSession) verified() bool {
 	return b.Verified != "" && time.Now().Unix() < b.VerifiedUntil
 }
-
-// BookSession is a verified first-party human owner session, never an OAuth consent session.
-// A retired passkey or expired browser verification cannot authorize book operations.
-func (a *Authority) BookSession(r *http.Request) (string, int64, bool) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	_, b, err := a.readBrowser(r)
-	if err != nil || !b.verified() || b.Query != "" {
-		return "", 0, false
-	}
-	var exists int
-	if err := a.store.db.QueryRowContext(r.Context(), "SELECT 1 FROM credentials WHERE id=?", b.Verified).Scan(&exists); err != nil {
-		return "", 0, false
-	}
-	return b.CSRF, b.VerifiedUntil, true
-}
-
 func (a *Authority) browserStatus(w http.ResponseWriter, r *http.Request) {
 	_, b, err := a.readBrowser(r)
 	if err != nil {
