@@ -82,7 +82,11 @@ func TestInvitationLifetimeAndMigration(t *testing.T) {
 	}
 	credential, key, der := lifetimeCredentials(t)
 	resource := "https://issuer.example/cypher"
-	dbPath := filepath.Join(t.TempDir(), "owner.sqlite")
+	stateDir := t.TempDir()
+	if err = os.Chmod(stateDir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	dbPath := filepath.Join(stateDir, "owner.sqlite")
 	i, err := Initialize(dbPath, resource, "Synthetic issuer", "Invitation test", oldRoot, credential)
 	if err != nil {
 		t.Fatal(err)
@@ -107,7 +111,11 @@ func TestInvitationLifetimeAndMigration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	staged := filepath.Join(t.TempDir(), "owner.sqlite")
+	stageDir := t.TempDir()
+	if err = os.Chmod(stageDir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	staged := filepath.Join(stageDir, "owner.sqlite")
 	if err = os.WriteFile(staged, original, 0600); err != nil {
 		t.Fatal(err)
 	}

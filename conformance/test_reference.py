@@ -1,4 +1,5 @@
 import json
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
@@ -57,6 +58,27 @@ class Correspondence(unittest.TestCase):
             self.a.claim(self.rid,self.invite['token'],self.other.identity,4599)
         with self.assertRaises(ValueError):
             self.a.approve(self.rid,self.b.identity,4600)
+
+    def test_legacy_invitation_schema_upgrade(self):
+        path = Path(self.temp.name) / 'legacy.sqlite'
+        owner = self.a.identity
+        db = sqlite3.connect(path)
+        db.executescript((ROOT/'schema/reference-v1.sql').read_text().replace(
+            'CHECK(expires_at-created_at IN (300,3600))', 'CHECK(expires_at=created_at+300)'))
+        identity_fields = ('id','name','description','endpoint','public_key','key_version')
+        db.execute('INSERT INTO identity VALUES(?,?,?,?,?,?)', tuple(owner[k] for k in identity_fields))
+        db.executescript((ROOT/'schema/invitation-ref-v1.sql').read_text())
+        older = ('legacy-fixture-0001', owner['id'], bytes(32), 1000, 1300, 'issued', None, None)
+        ledger = (older[0], bytes(range(32)), 1001)
+        db.execute('INSERT INTO invitations VALUES(?,?,?,?,?,?,?,?)', older)
+        db.execute('INSERT INTO invitation_references VALUES(?,?,?)', ledger)
+        db.commit(); db.close()
+        staged = Installation(path, owner)
+        self.addCleanup(staged.db.close)
+        self.assertEqual(tuple(staged.db.execute('SELECT * FROM invitations WHERE id=?', (older[0],)).fetchone()),older)
+        self.assertEqual(tuple(staged.db.execute('SELECT * FROM invitation_references WHERE invitation_id=?', (older[0],)).fetchone()),ledger)
+        self.assertEqual(staged.issue(1000)['expires_at'],4600)
+        self.assertIsNone(staged.db.execute('PRAGMA foreign_key_check').fetchone())
 
     def test_approval_reciprocity_and_restart(self):
         self.claim()
