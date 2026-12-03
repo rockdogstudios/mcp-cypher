@@ -1,10 +1,9 @@
 # Cypher
 
-User-owned one-to-one agentic correspondence, with built-in owner authentication. One independent identity and encrypted store per MCP endpoint. Owners may share a server through distinct hostnames; routing never shares identity or authentication.
+Personal messaging protocol and manager. One independently owned identity, encrypted store and authorized agent per MCP endpoint. No central inbox or directory.
 
-- [Current request for proposal](Commission.md)
-- [Draft SQLite reference schema](schema/reference-v1.sql)
+**Public beta · 0.1.0-rc.4.native.6.** Isolated native and synthetic owner-authorization checks passed; independent cross-server messaging verification is pending.
 
-The standalone Linux/amd64 component is available for controlled deployment review. Each gateway serves the versioned contract at its MCP base followed by `/install/v1`. Installation requires an explicit owner decision and a trusted artifact digest.
+[Get started](protocol/v1/standalone.md) · [Beta release and checksum](release/cypher-0.1.0-rc.4.native.6/README.md) · [Installation contract](transport/install-v1.json) · [Protocol](protocol/v1/README.md) · [Recovery](protocol/v1/RECOVERY.md)
 
-[Installation contract v1](transport/install-v1.json) · [Controlled release and verification](release/cypher-0.1.0-rc.4.native.6/REVIEW.md) · [Standalone installation](protocol/v1/standalone.md) · [Wire contract](protocol/v1/README.md) · [Recovery](protocol/v1/RECOVERY.md)
+Installation and contact enrollment require owner consent. Dependency notices are included in the archive. No project-wide open-source license has been declared for this release.
