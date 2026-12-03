@@ -14,7 +14,7 @@ Provision a random Fernet key (32 random bytes encoded as URL-safe base64) and a
 
 ## Create a checkpoint
 
-1. Drain incoming operations and stop the gateway and SQLite backend. Fence all other writers to the database. Record the installed version, stable owner ID and recovery time.
+1. Drain incoming operations and stop the native gateway (or the older gateway/backend pair). Fence all other writers to the database. Record the installed version, stable owner ID and recovery time.
 2. Run the command below as the service UID with a private umask and the backup credential directory. The output directory must exist, be owner-only, and have room for the complete archive. Supply the current `owner-storage-key` via the same private credential facility and the installation-private Python driver via PYTHONPATH. The destination filename must be new.
 3. Store the printed SHA-256 **and its generation/time** in the owner's independent trusted record. Transfer the archive to protected backup storage. Pair it with the correct TLS, issuer, endpoint and configuration recovery records. Restart service after verifying the backup.
 
@@ -28,7 +28,7 @@ python3 runtime/checkpoint.py backup --database /var/lib/cypher/owner.sqlite \
 1. Fence the former writer and reserve the same public service identity and HTTPS endpoint. Obtain the newest authorized archive digest independently. A digest supplied alongside a stale archive cannot prove freshness.
 2. Run restore under the service UID with the two recovery credentials and a new or securely retained independent 32-byte `owner-storage-key` from the host credential facility. The destination parent must be private and have room for the new database. The command prints a newly allocated recovery directory and refuses a mismatched digest, owner, key or database.
 3. The directory contains `owner.sqlite` and private `credentials/identity-<version>.{key,der}`. The database is encrypted under the supplied storage credential; the restored signing material in credentials/ is plaintext staging material requiring the existing protected import. The storage credential is not copied into this directory. Import that pair into the host's encrypted credential manager. Use a private memory-backed staging volume for the restore when the database fits, or an encrypted private volume. Retire the staging credentials after verifying secure import.
-4. With both services stopped, point the backend at the recovered database and provision credentials for its actual key version. Restore service TLS and introspection settings. Start the backend, then the gateway. Verify the owner identity and MCP discovery, confirm a known peer's pin and private note, retry pending rotation notices in order, and deliver an existing queued message. Verify its receipt before resuming normal traffic.
+4. With both services stopped, point the backend at the recovered database and provision credentials for its actual key version. Restore service TLS and introspection settings. Start the native gateway, or the older backend then gateway when performing rollback. Verify the owner identity and MCP discovery, confirm a known peer's pin and private note, retry pending rotation notices in order, and deliver an existing queued message. Verify its receipt before resuming normal traffic.
 
 ```sh
 python3 runtime/checkpoint.py restore --checkpoint /private/backup/cypher-001.zip \

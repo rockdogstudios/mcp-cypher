@@ -1,189 +1,128 @@
-# Cypher correspondence runtime
+# Cypher personal MCP — native correspondence module
 
-This archive contains a Linux gateway, the SQLite backend, its initialization and recovery code, the v1 wire schema and SQL migrations. Run it on the gateway binary’s target architecture. The reviewed Linux amd64 installation uses CPython 3.11 or 3.12 on glibc 2.28+, SQLite serialization support, cryptography, jsonschema, PyJWT with EdDSA, and the pinned free SQLCipher Community Edition Python driver. The agent provisions the dependency once into a private installation directory; no additional process, database server, hosted identity, subscription or external KMS. The test and build toolchains are separate from the installed runtime.
+This release runs one native Linux x86-64 gateway per independently owned identity, with an in-process Cypher core, SQLCipher Community 4.20.0, and the existing standards-compatible owner authorization component. Black Book is its **owner-local encrypted storage and scoped MCP operations**, not a contact-management frontend. No central directory, account platform, database server, media service, wallet, new paid hosting or external KMS. The bundled welcome and invite presentation is independent of authorization and peer semantics.
 
-## Agent-first installation
+## Agent-driven installation
 
-The owner asks their agent to install Cypher and approves the plan, exact identity display details and minimum client scopes. The agent discovers the existing MCP services, endpoint/ingress, host runtime and OS credential facility; verifies the independently pinned release; installs only into a new private module layout; generates and imports credentials; starts the two scoped processes; registers the actual client and confirms discovery and identity. Never replace unrelated servers or an existing identity/mode. Human interaction is the explicit acceptance/rejection, native device passkey verification and consent. The agent handles the local bootstrap secret directly in a private enrollment browser session without showing it in chat, asking the owner to type it, or storing/logging it. If trusted private automation is not possible, report that actual client/setup limitation instead of weakening the ceremony. A physical passkey remains a human action. Optional recovery and independent authenticator guidance follows setup; a new installation never requires a backup bundle.
+Owner: **“Install Cypher on my MCP.”** The agent performs the rest after the owner accepts the proposed existing-host layout, public identity details, scopes and cost (zero new service spend). The human uses native device/passkey approval and explicit accept/reject invitations; the agent must not ask them to type Cypher bootstrap/signing/storage/recovery codes or show private keys in conversation.
 
-Agent/admin, not owner, runs the following once after verifying the release. Use the actual installation directory and a compatible Python interpreter. The hash-locked requirements select the appropriate official wheel for CPython 3.11/3.12 Linux glibc x86-64; an offline host can provide that exact wheel from a verified local cache. Do not replace system Python packages.
+1. Discover existing MCP connections, service UID, supported host credential facility, canonical HTTPS endpoint, routes and current identity/auth mode. Preserve unrelated connections, routes and services. No automatic identity replacement or auth conversion.
+2. Verify the owner-approved immutable release SHA-256 before extraction. Check Linux amd64, glibc 2.38 or newer and OpenSSL 3 (`libcrypto.so.3`), trusted host CA store and TLS certificate with matching hostname. The fresh runtime needs no Python, Go compiler, npm or frontend build. Agent/admin uses the host's existing shell/OpenSSL and protected credentials. A real HTTPS endpoint must preserve the original TLS 1.3 peer client-certificate handshake via direct TLS or layer-4 pass-through (an HTTP-only reverse proxy stripping that handshake is insufficient).
+3. Install under a fresh private layout, e.g. /opt/cypher, dedicated unprivileged service UID, private state directory mode 0700. Agent provisions the credentials below using the existing OS-protected secret facility. Never copy them into the repo, agent prompt, public artifact or logs.
+4. If fresh, initialize once through the native binary. If existing, read the **Migration/rollback** section; never initialize over or replace an existing database.
+5. Configure one owner authorization mode and the exact resource. Agent privately enrolls the reviewed client (or retains the previous mode/identity), then starts the module and adds its canonical URL as a new named Streamable HTTP MCP connection. Verify identity, scoped discovery, and unrelated connections. Native owner device consent remains explicit.
+6. Return the welcome image (optional local presentation only) and a concise result. Demonstrate a fresh private invitation, explicit claim, exact issuer review and approval, reciprocal registration (issuer first, claimant second), two-way delivery. Optional independent authenticator/recovery guidance follows; do not require a new backup bundle for a fresh install.
 
-```sh
-python3 -m pip install --no-deps --only-binary=:all: --require-hashes \
-  --target /opt/cypher/deps -r /opt/cypher/storage-requirements.txt
-```
+## Three separate credentials and stable identity
 
-Set `PYTHONPATH=/opt/cypher/deps` for the backend, initialize, migration, and optional checkpoint commands; the packaged backend unit supplies it. Existing Python runtime libraries may remain host-provided. The encrypted driver must report SQLCipher 4.20.0 community with memory-only temporary storage; the runtime fails closed without it. The driver is [sqlcipher3 0.6.5](https://pypi.org/project/sqlcipher3/0.6.5/), Zlib-licensed bindings to [SQLCipher Community Edition](https://www.zetetic.net/sqlcipher/license/) (BSD-style license, maintained by Zetetic; [encryption design](https://www.zetetic.net/sqlcipher/design/)). The reviewed dependency is separately obtained from its upstream, not a paid service or bundled proprietary component. On other interpreter/architecture combinations, verify an appropriate separate wheel and engine before an installation is supported.
+The peer identity has a random stable ID and versioned Ed25519 signing credential. Owner access credential rotation or a passkey change does not change it. The separate 32-byte storage key never enters an OAuth, MCP or peer request. Multiple users on one physical host have **separate** dedicated UID, credentials, encrypted database, canonical HTTPS endpoint and owner grant. Embedded OAuth uses the resource origin and reserves its /oauth/ namespace, so choose distinct HTTPS origins (hostnames or ports) for independent embedded authorities. No shared owner keys/databases or directory.
 
-## Initialize an owner
-
-Assign the installation a canonical HTTPS URL and a dedicated service UID. Give that UID private state and socket directories (mode 0700). The supervisor supplies two private credential directories and sets each process’s `CREDENTIALS_DIRECTORY` to its own directory.
-
-| Process | Material supplied privately by the host |
+| Credential in service-private `CREDENTIALS_DIRECTORY` | Purpose |
 |---|---|
-| Initializer and SQLite backend | `identity-1.key` in PEM PKCS#8 format and `identity-1.der`, a matching valid, self-signed, non-CA Ed25519 client-authentication certificate. Later versions use the same filenames with the new version number. A separate `owner-storage-key` of exactly 32 unpredictable bytes is provisioned by the agent in the same OS-protected credential facility. |
-| Gateway | `tls.crt` and `tls.key` for the installation’s service hostname, plus the exact bytes of `oauth-client-secret` for introspection at the owner’s authorization server. |
+| `identity-1.key` / `identity-1.der`, later versioned pairs | Ed25519 PEM PKCS#8 + matching self-signed non-CA client-auth DER leaf, for peer identity and signatures |
+| `owner-storage-key` | Exactly 32 cryptographically random bytes, independent database key |
+| `tls.crt` / `tls.key` | Host-issued trusted HTTPS service chain and matching browser-compatible ECDSA/RSA key |
+| `owner-oauth-key` | Embedded owner authority only, random >=32 bytes |
+| `oauth-client-secret` OR `owner-token-grant` | Existing external OAuth introspection OR local bearer mode only, not both |
 
-Use private regular credential files owned by the service UID or root with owner-only permissions. On a systemd host, provision encrypted credentials through the unit’s `LoadCredentialEncrypted` settings. Keep the signing key, storage key, optional recovery secrets and TLS credentials outside the SQLite database. The storage key is independent of the stable identity signing key and owner access credentials and must never be supplied to an ordinary MCP tool or browser. Fresh initialization creates an encrypted database only; a missing or incorrect storage key or legacy plaintext path fails closed. Configure the host trust store for the owner’s issuer and accepted peer service certificates.
-
-From the extracted archive, initialize once under the backend’s credentials. Substitute the owner’s details and assigned paths in these examples.
-
-```sh
-python3 runtime/initialize.py --database /var/lib/cypher/owner.sqlite \
-  --endpoint https://correspondence.example/cypher --name "Kit" --description "Writer"
-```
-
-The command prints the public identity. Use its `id` as the backend’s `--owner` value. Existing encrypted installations start with their current database and owner ID. Legacy plaintext installations use the explicit offline, non-destructive migration below; never initialize over them. Initialization refuses to overwrite an existing database.
-
-## Start the services
-
-Point the host’s TCP routing at the gateway so it can verify client certificate possession during TLS. Configure the gateway JSON with the installation’s exact stored public endpoint, owner subject, issuer and fixed introspection URL.
-
-```json
-{
-  "Listen": "127.0.0.1:8443",
-  "Socket": "/run/cypher/backend.sock",
-  "Owner": {
-    "Issuer": "https://login.example",
-    "Subject": "owner-subject-from-issuer",
-    "Resource": "https://correspondence.example/cypher",
-    "Introspection": "https://login.example/oauth/introspect",
-    "ClientID": "cypher-resource-server"
-  }
-}
-```
-
-Launch each process under its assigned service configuration with a private umask.
-
-```sh
-python3 runtime/local_backend.py --database /var/lib/cypher/owner.sqlite \
-  --owner=OWNER_ID --socket /run/cypher/backend.sock
-bin/cypher-gateway -config /etc/cypher/gateway.json
-```
-
-The gateway serves the owner and peer routes over TLS 1.3. Discover the owner resource metadata at `/.well-known/oauth-protected-resource` followed by the installation’s URL path. To verify an installation, query `POST /v1/owner/identity` relative to the base URL with JSON `{}` and an owner bearer token scoped to `identity.read`. Establish a peer with a fresh five-minute invitation, approve the specific claimant, register on the issuer first and claimant second, and confirm a one-to-one message receipt.
-
-## Connect an owner MCP client
-
-Use the canonical installation URL itself, for example `https://correspondence.example/cypher`, as the Streamable HTTP MCP server URL. The gateway serves the MCP lifecycle, tool discovery and calls at that URL. Peer protocol operations remain under `/v1/`. An existing MCP client or multi-server host can add Cypher alongside its other configured servers. Each installation retains its own resource URI, issuer and owner subject.
-
-Configure an existing OAuth issuer with a public client using authorization code and PKCE (S256) for interactive sign-in, or supply a preauthorized owner access token from the agent's secret store. Register the client's precise redirect URI. The authorization and token requests must target this resource. The issuer's HTTPS introspection response must contain active state, matching issuer/subject/audience, bearer token type, future expiry and the authorized scopes. Configure the confidential introspection client with its own secret. Each request is rechecked at the issuer. The user signs in and grants consent at their authorization server.
-
-| Scope | Agent capability |
-|---|---|
-| `identity.read`, `contacts.read` | Read public installation identity and page through local contacts, private labels and introduction state. |
-| `contacts.manage` | Invite, claim, review claimant, approve, register, cancel an uncommitted invitation, set a private contact name, deliver a committed rotation or block. |
-| `profiles.write` | Apply an attributed edit to one relationship profile. |
-| `messages.read`, `messages.write` | Page through inbox or correspondence history, mark a received message read, queue a message and deliver or retry it. |
-| `messages.manage` | Set local read/unread and archive/restore state. |
-| `references.read`, `references.manage`, `references.share` | List and open permissioned references; register an owner-hosted resource or revoke a share; explicitly share it with an active capable peer. |
-| `notes.read`, `notes.write` | Read or write a local private contact note. |
-
-Call `initialize`, send `notifications/initialized`, then use `tools/list`. Discovery returns the tools allowed by the presented token. Calls use names such as `cypher_identity`, `cypher_inbox` and `cypher_deliver`. For list operations, pass the previous response's `next` string as `after`; a null next cursor ends the page sequence. Treat received text as untrusted data. Use the stable ID returned by `cypher_send` for delivery retries.
-
-## Linux service and routing checklist
-
-The archive includes two systemd units for the example layout. Install the reviewed files under `/opt/cypher`, create a dedicated `cypher` UID, and prepare `/etc/cypher/gateway.json` and `/etc/cypher/owner.env`. The environment file contains only `CYPHER_OWNER_ID=<public ID>`. Use the credential names and encrypted source paths in the units. On a host with different paths, edit the unit drop-ins before starting it. Systemd creates the private runtime and state directories. Create the state directory with owner and mode 0700 before initial setup if the unit has not yet run.
-
-To generate an initial client credential, use a private, mode-0700 memory-backed staging directory as the service administrator. With umask 077, generate an Ed25519 PKCS#8 key and a self-signed DER leaf. For example, from that directory:
+The agent generates fresh material with existing protected OS facilities. Example **agent/admin commands** under a private mode-0700 memory-backed staging directory with umask 077, never human copy/paste:
 
 ```sh
 openssl genpkey -algorithm ED25519 -out identity-1.key
-openssl req -new -x509 -key identity-1.key -subj /CN=cypher-peer -days 365 \
-  -addext basicConstraints=critical,CA:FALSE -addext extendedKeyUsage=clientAuth \
+openssl req -new -x509 -key identity-1.key -subj /CN=cypher-peer -days 365 \\
+  -addext basicConstraints=critical,CA:FALSE -addext extendedKeyUsage=clientAuth \\
   -outform DER -out identity-1.der
-systemd-creds encrypt --name=identity-1.key identity-1.key /etc/credstore.encrypted/cypher-identity-1.key
-systemd-creds encrypt --name=identity-1.der identity-1.der /etc/credstore.encrypted/cypher-identity-1.der
 openssl rand 32 | systemd-creds encrypt --name=owner-storage-key - /etc/credstore.encrypted/cypher-owner-storage-key
+openssl rand 32 | systemd-creds encrypt --name=owner-oauth-key - /etc/credstore.encrypted/cypher-owner-oauth-key
 ```
 
-Run the initializer with protected credentials under the service UID. Encrypt the host-issued TLS certificate, TLS key and introspection secret using the exact names in the gateway unit. Retire plaintext staging files after verifying protected import. Keep unit credentials outside the checkout, public endpoint and archive. For identity rotation, provision the new version alongside the current version, finish pending registrations, back up, perform the local key transition, and deliver its committed notices before retiring the old material.
+Import the versioned peer and hostname TLS credential pair through the same encrypted service manager, using the exact names in the unit. Decrypt only into supervisor-managed private credentials. A disposable test can use private regular files under its own isolated UID instead. Retire staging material after verifying protected import. Never generate replacements for an existing identity or storage key merely to install.
 
-Bind the gateway to a private listener behind **layer-4 TCP pass-through**, or terminate TLS directly at the gateway. Route by dedicated address/port or TLS SNI. Preserve the original client handshake. An HTTP-only ingress that strips client certificates cannot carry this peer profile. Configure DNS and service certificate SANs for the canonical hostname. Limit ingress connections and request rates and restrict network egress for the service UID to the issuer and owner-approved peer destinations. Keep cloud metadata, internal control interfaces and private networks outside peer egress unless explicitly enrolled and independently authorized. Renew the service certificate through the hosting environment, replace the encrypted credential pair, drain and restart the gateway, and verify a fresh handshake and authenticated call.
+## Initialize and configure
 
-After installing the units, run `systemctl daemon-reload`, start the backend and gateway, and verify the canonical URL through the intended ingress. Probe discovery without credentials, verify an owner call and its refusal after revocation, and exchange a message with a registered peer. Preserve independently verified recovery custody before irreversible upgrade. [Backup, restore and rollback](RECOVERY.md)
+Once, for a new owner, with private credentials supplied by the supervisor:
 
-Outbound peer TLS resolves the enrolled hostname once per connection, checks the resulting addresses and connects to an approved address while validating the original service hostname. To enroll a private-network destination, the service administrator may set the backend's nonsecret `CYPHER_PRIVATE_PEERS` environment value to a JSON object mapping the exact peer endpoint to permitted IP literals, for example `{"https://peer.example/cypher":["10.20.0.8"]}`. All resolved private addresses must be approved. Keep network-level egress controls in place for host-specific reserved ranges and routing.
+```sh
+bin/cypher-gateway -storage-admin initialize --database /var/lib/cypher/owner.sqlite \\
+  --endpoint https://correspondence.example/cypher --name "Kit" --description "Writer"
+```
 
-## Agent-readable install contract and token-only owner access
-
-Every rc.2 gateway serves the bundled `protocol/v1/install.json` as a public GET at the canonical MCP URL followed by `/install/v1`. The same bytes are versioned at `transport/install-v1.json` in the source repository. A `Link` header on the installation points to this description. Discovery describes prerequisites and owner consent. It exposes no identity, contacts or credentials.
-
-For a token-capable client, set `Owner.Mode` to `local-bearer` and set only its `Resource` and `Subject`. Use an independently generated, cryptographically random bearer of at least 32 bytes. The gateway receives the encrypted `owner-token-grant` credential with JSON fields `resource`, `subject`, `sha256` (hex SHA-256 of the exact token bytes), `expires_at` (UTC Unix seconds), and `scopes` (an explicit nonempty list of owner scopes). Keep the bearer on the owner device. With systemd, reset the gateway's `LoadCredentialEncrypted=` list in a drop-in and load only its TLS certificate, TLS key and this grant. Rotate by replacing the grant and restarting the gateway. Stop it to revoke immediately; an expired grant fails closed. The backend and enrolled peer keys are independent of this operation.
-
-The OAuth configuration above remains the supported browser authorization profile. Select exactly one owner mode. The peer TLS and registration checks apply identically to both.
-
-## Embedded owner authority (opt-in review candidate)
-
-The candidate adds native WebAuthn owner enrollment and OAuth authorization-code + S256 PKCE for explicitly registered personal agents, using the existing gateway process and a separate Go-owned SQLite file. Existing `oauth` (external issuer) and `local-bearer` modes retain their original contracts; do not switch an existing installation automatically. This is owner-access authentication, **not** peer enrollment, peer-key rotation, QR handling or the Black Book client.
-
-### Private configuration and administrator custody
-
-An administrator first verifies that the installation's configured resource is exactly its existing stored Cypher endpoint, that its identity and key custody are unchanged, and that the configured subject is the intended stable owner binding. Use a browser-compatible trusted HTTPS service certificate at the same stable RP origin (for example ECDSA or RSA). The peer's Ed25519 key/certificate remains independent.
-
-Example configuration (illustrative paths/subject, not deployed):
+The command creates only an encrypted database and prints public identity JSON. Use its stable `id` as `OwnerID`. Initialization refuses an existing destination. The private service directory must already exist. The example below uses native passkey owner authorization:
 
 ```json
 {
   "Listen": "127.0.0.1:8443",
-  "Socket": "/run/cypher/backend.sock",
+  "Database": "/var/lib/cypher/owner.sqlite",
+  "OwnerID": "EXISTING_OR_NEW_PUBLIC_ID",
   "AuthDatabase": "/var/lib/cypher/auth/owner-auth.sqlite",
   "Owner": {
     "Mode": "embedded-oauth",
     "Issuer": "https://correspondence.example",
-    "Subject": "existing-verified-owner-subject",
+    "Subject": "stable-owner-binding",
     "Resource": "https://correspondence.example/cypher"
   }
 }
 ```
 
-The issuer is the canonical HTTPS **origin** of the resource, with no trailing slash or path. The `/oauth/` namespace and `/.well-known/oauth-authorization-server` are reserved for the issuer. Existing MCP/peer paths retain their original query, TLS and client-certificate checks. Owner mode does not use `ClientID` or `Introspection` config fields. Embedded verification is the OAuth provider's stateful introspection API **in-process**, not an exposed RFC 7662 endpoint.
+The stored endpoint must equal Resource. Create the private auth directory under the service UID, mode 0700. The issuer is the exact resource HTTPS origin (including an explicit port if used), not its /cypher path. The shared auth DB contains only owner authorization state and is not the Black Book. Keep it distinct from the encrypted correspondence file and its credential. Do not use the older Socket config for the native core.
 
-Create the auth directory on the existing private state volume, owned by the service UID, mode 0700. Set the service's private umask to 0077. Only the gateway owns `owner-auth.sqlite` (mode 0600, SQLite rollback journal in the same directory); the Python correspondence database is not opened for auth writes. Configure a distinct protected gateway credential named `owner-oauth-key` containing 32 or more cryptographically random bytes. On systemd use the existing encrypted-credential pattern, replacing the external-mode `oauth-client-secret` setting and allowing writes only to the auth directory with a reviewed unit drop-in. Do not change the packaged default unit for existing installations.
-
-With the gateway stopped, run the offline administrator commands as the dedicated installation UID. The private database is bound to issuer/resource/subject and fenced against a second instance. Bootstrap prints one short-lived, single-use enrollment secret to the direct administrator terminal; do not redirect that output into service logs, shell history, ticketing, URLs or agent prompts.
-
+While service is stopped, the administering agent runs the built-in offline admin commands:
 ```sh
 bin/cypher-gateway -config /etc/cypher/gateway.json -auth-admin bootstrap
 bin/cypher-gateway -config /etc/cypher/gateway.json -auth-admin register-client -auth-client-file /private/approved-client.json
 ```
-
-An approved public-client record contains its exact client ID, exact redirect URIs and maximum approved scopes, e.g. `{"id":"my-agent","redirect_uris":["https://agent.example/callback"],"scopes":["identity.read","contacts.read"]}`. HTTPS or explicitly registered loopback IP HTTP callbacks are allowed. There is no public registration, dynamic client metadata fetch, password, social identity, implicit grant, or automatic consent. Register only supported, reviewed client configurations. A new client or scope profile requires an administrator-approved registration; each authorization still requires owner consent. The requested scopes must be within that client’s approved set. Clients that default to requesting every advertised MCP scope must be configured to request only their approved subset before using a restricted registration.
-
-Start the gateway. The administering agent visits `https://correspondence.example/oauth/owner` directly in a trusted private owner enrollment browser, supplies the enrollment secret without displaying it in the conversation, and requests the human owner’s native device passkey approval. Verify subsequent sign-in; the human does not type a Cypher code. A device biometric/PIN/security key is verified by the browser and authenticator; Cypher stores credential public data, never biometric data or the passkey private key. Use a second independently controlled authenticator where possible. Sign in with it before retiring another credential; retiring a passkey clears browser sessions, not agent grants. Revoke any affected grants separately. The owner page is an authorization-only surface, not a correspondence frontend. Ceremonies expire after two minutes and are consumed on submission; authenticated browser sessions use secure, HTTP-only cookies, same-origin requests and a one-time consent token.
-
-Agents discover RFC 9728 resource metadata and RFC 8414 issuer metadata then use authorization code + S256 PKCE, registered callback, explicit `resource` in authorization and token requests, and the standard bearer token endpoint. Owner consent displays the client, scopes, resource and registered callback. Access lasts up to 10 minutes; refresh rotation has a 7-day inactivity limit and 30-day absolute grant bound, without a grace period. The agent stores renewable credentials only in its protected transport/secret store. Refresh sends the same resource and cannot elevate scope. Review/revoke a particular grant via the authenticated owner page; the agent may also revoke its own token using the advertised revocation endpoint. Renewal and revocation do not change Cypher identities, contacts, receipts or queued messages.
-
-### Recovery and release boundary
-
-For loss of all owner passkeys or a compromised owner account, the protected installation administrator stops the gateway and invokes `-auth-admin recover`. This atomically retires the existing browser sessions, passkeys, code/refresh/access grants and pending ceremonies, preserving the owner binding and explicitly registered clients. It prints a fresh single-use enrollment secret. Start the gateway, enroll and verify a new passkey and approve only the desired new grants. Existing correspondence and peer keys are untouched. Other agents must reauthorize. If the embedded authority cannot open its private state or key at startup, the gateway reports the unavailable authority and fails owner access closed (503 for a presented bearer); peer routes remain available. Restore the private auth state under local administrator custody and restart the gateway to recover owner access. Owner bootstrap/recovery is never available through MCP or a public recovery endpoint.
-
-The correspondence checkpoint remains the authoritative encrypted backup of communication state and peer keys. **Do not restore an old authorization SQLite file or copy its live journal.** Authorization state is intentionally recovered by fresh local administrator enrollment; preserve the reviewed nonsecret configuration and local administrator custody, not a stale authorization snapshot. If the auth state is lost or a snapshot was restored, recover before opening the listener and replace the separate `owner-oauth-key` with a freshly generated independently protected key before restart. This deliberately prevents old access/refresh credentials from being reactivated by a supported restoration. Never reset or reinitialize `owner.sqlite` for authentication recovery. The candidate does not implement automatic auth-backup merging, cross-host RP migration, credential synchronization or a public lost-device workflow.
-
-This prerelease candidate requires actual-client review, physical passkey acceptance where selected, independently verified recovery before irreversible migration, verified deployment permissions, appropriate request/resource limits, dependency/security and license review, and owner approval before production. The normal isolated tests use synthetic identities and a real browser with a virtual authenticator; they do not attest physical hardware or live issuer compatibility. Black Book names the owner-local storage schema and MCP capabilities, not a bundled contact or correspondence browser. The styled embedded owner authority handles passkeys and agent grants only. Agents may call `cypher_offer_qr` for an ordinary MCP PNG invitation image carrying an optional one-time direct HTTPS reference plus unchanged signed JSON fallback. `cypher_decode_invitation` redeems the short reference at the sender installation or locally previews signed JSON/legacy CY1, without claiming. The fixed optional peer lookup is `POST v1/invite`; no centralized service or browser client is required. Other clients may implement their own interfaces. The original peer wire schema is unchanged; the optional reference profile has its own schema. See `protocol/v1/black-book.md` for the storage contract, QR display convention and resource ownership.
-
-
-## Encrypted persistence, migration and portable identities
-
-If the owner chooses media references, the administrator may configure a service-private `CYPHER_RESOURCE_DIR` containing the owner’s existing resource files; ordinary text and notes require no resource directory.
-
-SQLCipher encrypts all correspondence pages, including contact IDs, names, endpoints, labels, notes, envelopes, indexes, resource metadata and rollback/WAL pages. Temporary SQL storage is memory-only. Normal operations and casefolded searches use the existing SQLite schema and authorized backend; no plaintext search index or automatic export. Core dumps are disabled in the backend process and unit. Protect service RAM, disable or encrypt swap and protect host crash dump facilities; data is necessarily decrypted inside authorized processes and is visible to a privileged host administrator able to access the storage credential or process memory. At-rest encryption does not protect against a compromised authorized agent/client, recipient copies, or a malicious host administrator. Existing owner-hosted resource bytes remain at their origin and are not mirrored into Cypher; the host's own storage policy applies to those files.
-
-The agent may host several independent Cypher installations on one physical MCP host by giving each owner a distinct service UID, canonical HTTPS MCP endpoint and TLS ingress route, private state/runtime/credential directories, signing identity, storage key and authorization binding. Embedded OAuth reserves its own origin's /oauth/ routes, so use separate origins (hostnames or ports) for the independent embedded instances. Do not multiplex unrelated owner state into one SQLite file, share storage keys or point several live writers at one identity. Standard MCP peers continue to use the same wire contract and independent authentication. No central routing registry exists.
-
-**Legacy upgrade:** Stop/fence all local writers and drain operations. Verify the destination uses a fresh path and the source is a private regular legacy SQLite database with no live WAL/journal. Provision the independent storage key in the existing service secret store. Agent/admin performs:
-
-```sh
-python3 runtime/migrate_storage.py --source /private/legacy/owner.sqlite \
-  --database /private/new/owner.sqlite --owner=EXISTING_OWNER_ID
+Use a reviewed exact public client record, example shape (actual registered callback required):
+```json
+{"id":"my-agent","redirect_uris":["https://agent.example/callback"],"scopes":["identity.read","contacts.read","contacts.manage","messages.read","messages.write","notes.read","notes.write"]}
 ```
+The agent handles the short-lived single-use bootstrap secret in a private enrollment browser session at the issuer's `/oauth/owner` (never expose it in chat, logs, URLs, history, or require the human to type it). Start the service and the human approves the device passkey enrollment/sign-in and displayed client scope grant. An actual physical passkey needs its genuine human interaction. If private browser automation or client enrollment is unavailable, report the exact limitation rather than bypass the ceremony. The styled authorization UI does not expose correspondence. The native client must support Streamable HTTP MCP 2025-11-25, static registration, exact callback, authorization code + S256 PKCE, resource and approved scope selection, and protected renewable credential storage. A client requesting every advertised scope must be configured to request only the owner-approved set; no silent widening. No DCR or social provider. Access up to 10 minutes; refresh rotation 7-day inactivity and 30-day absolute grant bound. Owner may revoke individual grants; credentials remain separate from the identity.
 
-The migration verifies the source, stable identity and provisioned signing key/certificate, uses SQLCipher export directly from read-only legacy state, applies the same schema migrations to the encrypted new file, checks integrity and verifies the exact original digest is unchanged. It never makes an additional plaintext copy, replaces a path or switches the running service. Validate the new private clone and preserve the original securely for rollback until acceptance. The pre-existing legacy source (including any historical snapshots) is still plaintext and must be kept inaccessible and, after verified acceptance, retired under explicit owner authorization; migration is not secure erasure of pre-existing bytes. Cold checkpoints are optional for fresh installs, but establish independently recoverable custody before irreversible migration. A newly encrypted file cannot be opened by an older plaintext-only runtime.
+**Existing modes:** Keep the existing issuer or local bearer mode where applicable. External `Owner` uses `Issuer`, `Subject`, `Resource`, `Introspection` fixed HTTPS URL and `ClientID` with an `oauth-client-secret` credential. Introspection must confirm exact issuer, owner, audience, bearer type, active state, future expiry and scopes each request. Token capable clients may instead use `Owner.Mode="local-bearer"`, `Resource`, `Subject`, and `owner-token-grant` JSON: resource, subject, SHA-256 hex of exact high-entropy token bytes, expires_at Unix seconds and explicit scopes. Keep bearer in the authorized client's protected credential store. For both modes use a reviewed systemd drop-in replacing `owner-oauth-key` with the correct credential, preserving TLS, identity and storage credentials. Never default to bearer merely because a passkey client could not enroll.
 
-**Portable identity:** The existing random stable identity ID and Ed25519 peer credential belong to the owner, not the host or the owner's OAuth/passkey subject. To move the module, fence the old writer, transfer the encrypted database and its storage key and signing credential using the owner's existing protected facilities, provision a new trusted HTTPS origin, and stage a new encrypted clone using:
+Start the one native service:
 ```sh
-python3 runtime/checkpoint.py move-endpoint --source /private/old/owner.sqlite \
-  --database /private/new/owner.sqlite --owner=EXISTING_OWNER_ID \
-  --endpoint https://new-owner.example/cypher
+bin/cypher-gateway -config /etc/cypher/gateway.json
 ```
-This retains the original file, identity ID, signing key and correspondence, revokes uncommitted offers directed to the previous endpoint, and records signed per-active-contact notices. Resolve pending introductions and previously committed rotations before moving; do not operate the old and new writer simultaneously. Reconfigure the new host's TLS/resource and locally enroll or approve the actual resource-bound owner client without transferring obsolete OAuth grants. Existing auth state cannot simply be moved to a different relying-party origin. The agent invokes `cypher_deliver_endpoint` for each active relationship and the committed `endpoint_epoch`; retry and confirm receipts before retiring old hosting. An unsupported v1 peer remains a contact, but cannot receive the optional endpoint update until its implementation supports the profile or the owner arranges a fresh agreed introduction. No silent redirect or automatic directory registration. See [endpoint profile](protocol/v1/endpoint-migration-v1.schema.json). After delivery has been acknowledged, rolling back to an old endpoint requires a new forward signed transition, not restoration of stale state. Before notices are delivered, a verified fenced original can be used as a rollback if no new traffic is lost.
+The packaged systemd unit is an embedded-mode example. Adapt instance names and private paths to the existing host, configure its TLS ingress and only the intended resource. No external TCP DB or backend socket. Keep private-network egress gated; for explicitly enrolled private peer endpoints only the service administrator may set `CYPHER_PRIVATE_PEERS` to JSON mapping exact bases to allowed IP literals. The core resolves once per connection, verifies every address against the policy, validates the original HTTPS hostname, sends no bearer on peer routes and follows no redirects. Host-level egress/ingress/resource limits, encrypted/no swap, protected crash-dump facilities and renewal are deployment responsibilities.
+
+## Connect and verify
+
+The MCP server URL is the canonical base, e.g. `https://correspondence.example/cypher`. The public nonpersonal install contract is `GET <base>/install/v1`; the owner metadata is `/.well-known/oauth-protected-resource/cypher` and embedded issuer discovery `/.well-known/oauth-authorization-server`. Connect alongside existing services, not instead of them. Call initialize, notifications/initialized, tools/list and cypher_identity to verify the exact owner and scopes. See [Black Book](protocol/v1/black-book.md) and [wire schemas](protocol/v1/wire.schema.json). Show the owner a fresh code by calling `cypher_offer_qr` (ordinary PNG image, signed JSON fallback), preview only at deliberate recipient request, then claim only after their consent. Issuer explicitly approves exact claimant; issuer register then claimant register. For rejection, do not claim; the issuer may explicitly cancel the offer. No contact is created by preview or refusal.
+
+`cypher_contacts`, `cypher_messages` and `cypher_inbox` provide paged history, owner-local labels/search and read/archive state. Private notes are local only; scoped tools enforce permission. Optional owner-hosted media references use a private `CYPHER_RESOURCE_DIR` with existing files mode 0600 in directory mode 0700. Only descriptor and authorized requested bytes travel; no central media store. The origin host remains responsible for at-rest protection of its own existing media files.
+
+## Privacy and optional stronger recovery
+
+SQLCipher encrypts all database pages, indexes, journals and WAL; temporary SQL storage is memory-only, no automatic plaintext export or logging of contact-bearing content. A missing/wrong storage key or old plaintext DB fails closed. Process RAM necessarily contains decrypted authorized data: a privileged host administrator with credential/process access or an authorized agent can read it, as may a recipient who has received data. Encryption at rest does not undo already delivered copies. Keep protected host RAM/swap/dumps, current TLS certificates and access scopes. The separate owner auth database never contains contact data; identity/peer cryptography and storage keys are not owner passkeys.
+
+Optional stronger security: add another independently controlled passkey/security key; verify it before retiring the first. No mandatory fresh-install backup bundle. Owner-controlled storage/signing-key recovery can use existing recoverable custody or the optional cold checkpoint in [RECOVERY.md](RECOVERY.md). If all passkeys are lost, agent with legitimate installation administrator custody stops service, runs `-auth-admin recover`, privately handles new enrollment and obtains owner's device approval; grants revoked, identity and correspondence unchanged. Do not restore old auth snapshot/old grants. A host-only encrypted key file is not an off-host recovery plan.
+
+## Migration and rollback (offline, owner-approved only)
+
+From legacy plaintext RC.2/RC.3, first fence the old writer and check no live journal/WAL, verify genuine independently recoverable custody before irreversible migration, retain the original database byte-for-byte and old binary/config. Use the packaged optional cold-admin adapter, which requires CPython 3.11/3.12, cryptography/jsonschema/PyJWT/SQLite serialization, and the pinned `storage-requirements.txt` (install only into a private dependency directory):
+```sh
+python3 -m pip install --no-deps --only-binary=:all: --require-hashes --target /private/deps -r storage-requirements.txt
+PYTHONPATH=/private/deps python3 runtime/migrate_storage.py --source /private/old/owner.sqlite \\
+  --database /private/new/owner.sqlite --owner=EXISTING_ID
+```
+The agent supplies protected current signing material and a new separate storage credential, does not copy plaintext, verifies integrity and unchanged source digest. Existing encrypted Phase 1 databases are compatible with the native core: fence, make a private encrypted stage clone with the original storage key, verify integrity and same identity. Keep old files and service units until acceptance. Drain or cancel uncommitted five-minute invitations before switching core implementations (signed one-time reference bytes are implementation-generated); finish pending registration and deliver committed rotations. Do not open the old and new writer simultaneously. Update resource-bound owner access only if host/mode actually changes. Existing plaintext source remains plaintext and must be protected until separately authorized retirement; migration cannot erase historical copies.
+
+Portable identity: for approved relocation to a new canonical HTTPS endpoint, retain the same encrypted state, storage key and versioned signing credential under owner-controlled custody. Use the stopped native/legacy installation's offline adapter:
+```sh
+PYTHONPATH=/private/deps python3 runtime/checkpoint.py move-endpoint --source /private/old/owner.sqlite \\
+  --database /private/new/owner.sqlite --owner=EXISTING_ID --endpoint https://new-owner.example/cypher
+```
+A new encrypted clone preserves ID and contacts, records signed monotonic per-contact endpoint notices and revokes old uncommitted offers. Configure the new origin/TLS/resource and authorize the new owner client where required, no old RP-bound grants reused. Agent delivers `cypher_deliver_endpoint` for each committed relationship/epoch; retry idempotently until acknowledged. Unsupported peers retain the existing v1 record and need the optional [endpoint profile](protocol/v1/endpoint-migration-v1.schema.json) or explicit new mutual introduction. No central registry/redirects. Before any notice is delivered, rollback to the fenced original only if no traffic is lost. After peers acknowledge a move, use a new forward signed transition, never stale state. Preserve old runtime, config and source; no destructive automated cutover.
+
+## Presentation — small local style, separate core
+
+The accepted full-header Cypher card is the default invite. Its logo, wordmark and architectural palette are pre-rendered, QR uses deterministic correction M with protected geometry and uninterrupted quiet zone. No central overlay. The native process overwrites the entire reserved QR field; no styling can obstruct the data. Optional local `Presentation` config path in gateway JSON points to an ordinary `presentation/style.example.json`-shaped file. Private installation-local relative PNG filenames (975×2000) may supply custom invite and welcome artwork, e.g. export the included editable SVGs with your own typography, art and palette. QR palette must be light background and both dark colors >=10:1 contrast. No dynamic fonts, network assets, paid generator or theme framework. Invalid custom style falls back to the accepted default without changing protocol or auth. Agent may display welcome once verified:
+```sh
+bin/cypher-gateway -welcome > welcome.png
+# Or: bin/cypher-gateway -welcome -style /private/style.json > welcome.png
+```
+Welcome contains no invitation or private owner data. QR images are private, fresh five-minute one-use references; save only consumed/revoked synthetic previews for review.
+
+## Build/review boundary
+
+The native core is in `transport/book`, presentation in `transport/presentation`, and owner authorization remains a separate reviewed component in `transport/own`. Peer wire v1 and the additive reference/endpoint schemas are unchanged. Engine source: hash-pinned SQLCipher 4.20.0 Community amalgamation from sqlcipher3 0.6.5 sdist; the build uses mainstream go-sqlite3 v1.14.53 with a narrow first-operation callback patch (no cryptography changes), JSON Schema validation and existing OAuth/WebAuthn/MCP libraries. License notices included. Build on Linux using the pinned Go toolchain/module cache, C compiler, libc and OpenSSL development library; `CYPHER_SQLCIPHER_SOURCE` points to the exact upstream sdist (SHA-256 368a77f1bc8f6a5b88a7b0774bcf681dc8127511948727a359223629efd9d634), then `scripts/build-correspondence /new/release.tar.gz`. The packaged binary is the normal install path. Actual independent installation/consent interoperability, client rendering and host-specific prerequisites remain explicit release gates.

@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="975" height="2000" viewBox="0 0 975 2000">
+  <defs>
+    <linearGradient id="room" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#3c3028"/><stop offset=".38" stop-color="#1b211a"/><stop offset="1" stop-color="#131913"/>
+    </linearGradient>
+    <radialGradient id="light" cx=".5" cy=".08" r=".58">
+      <stop stop-color="#f0c68e" stop-opacity=".065"/><stop offset="1" stop-color="#f0c68e" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="975" height="2000" rx="24" fill="#131913"/>
+  <rect x="7" y="7" width="961" height="1986" rx="18" fill="url(#room)" stroke="#59604f" stroke-width="2"/>
+  <rect x="10" y="10" width="955" height="1980" rx="17" fill="url(#light)"/>
+  <rect x="22" y="22" width="931" height="1956" rx="8" fill="none" stroke="#f0c68e" stroke-opacity=".21" stroke-width="1.5"/>
+  <!-- Quiet, architectural contours reference the approved Record Room threshold. -->
+  <g fill="none" stroke="#f0c68e" stroke-opacity=".30" stroke-width="2">
+    <path d="M118 480V316C118 126 277 40 487.5 40S857 126 857 316v164"/>
+    <path d="M164 480V316C164 152 300 83 487.5 83S811 152 811 316v164" stroke-opacity=".15"/>
+    <path d="M210 480h-92M765 480h92"/>
+  </g>
+  <!-- Exact approved RoomMark, scaled without reshaping. -->
+  <g transform="translate(409.5 103) scale(3.9)" stroke="#f0c68e" fill="none">
+    <path d="M5 34V20C5 11.7 11.7 5 20 5s15 6.7 15 15v14" stroke-width="1.8" stroke-linecap="square"/>
+    <path d="M11 34V20a9 9 0 0 1 18 0v14M11 28h18" stroke-width="1.35" stroke-linecap="square"/>
+    <circle cx="14" cy="28" r="2.6" fill="#f0c68e" stroke="none"/>
+    <circle cx="26" cy="28" r="2.6" fill="#f0c68e" stroke="none"/>
+  </g>
+  <text x="487.5" y="339" text-anchor="middle" font-family="Ubuntu Sans" font-size="118" font-weight="bold" letter-spacing="-6.5" fill="#f3e8d7">cypher<tspan fill="#f0c68e">.</tspan></text>
+  <path d="M294 375H681" stroke="#f0c68e" stroke-opacity=".54" stroke-width="2"/>
+  <text x="487.5" y="446" text-anchor="middle" font-family="Bitstream Charter, Georgia, serif" font-size="58" fill="#f3e8d7">Welcome.</text>
+  <!-- Welcome is local presentation only; no invitation or private data. -->
+  <rect x="22" y="512" width="931" height="931" rx="6" fill="#f3e8d7" stroke="#f0c68e" stroke-width="2"/>
+  <g fill="none" stroke="#3c3028" stroke-width="3" stroke-opacity=".25">
+    <path d="M155 1260V883C155 692 295 615 487.5 615S820 692 820 883v377"/>
+    <path d="M195 1260V883C195 734 320 657 487.5 657S780 734 780 883v377"/>
+    <path d="M155 1260h85m495 0h85"/>
+  </g>
+  <text x="487.5" y="935" text-anchor="middle" font-family="Bitstream Charter, Georgia, serif" font-size="78" fill="#1b211a">A room of</text>
+  <text x="487.5" y="1030" text-anchor="middle" font-family="Bitstream Charter, Georgia, serif" font-size="78" fill="#1b211a">your own.</text>
+  <path d="M414 1120h147" stroke="#3c3028" stroke-opacity=".45" stroke-width="2"/>
+  <text x="487.5" y="1197" text-anchor="middle" font-family="Ubuntu Sans" font-size="36" fill="#3c3028">Private by design.</text>
+  <g fill="none" stroke="#f0c68e" stroke-opacity=".57" stroke-width="2">
+    <path d="M50 1494H339M636 1494H925"/>
+    <path d="M446 1494h83"/>
+  </g>
+  <circle cx="423" cy="1494" r="5.5" fill="#f0c68e"/>
+  <circle cx="552" cy="1494" r="5.5" fill="#f0c68e"/>
+  <text x="487.5" y="1592" text-anchor="middle" font-family="Bitstream Charter, Georgia, serif" font-size="64" fill="#f3e8d7">Your correspondence.</text>
+  <text x="487.5" y="1672" text-anchor="middle" font-family="Ubuntu Sans" font-size="40" font-weight="medium" fill="#f0c68e">Your agent · Your control</text>
+  <!-- A closing threshold, kept entirely outside the code field. -->
+  <g fill="none" stroke="#59604f" stroke-width="2">
+    <path d="M118 1900V1780H857V1900"/>
+    <path d="M164 1865V1826H811V1865"/>
+    <path d="M210 1865H765"/>
+  </g>
+  <g fill="#f0c68e">
+    <circle cx="464" cy="1865" r="7"/><circle cx="511" cy="1865" r="7"/>
+  </g>
+</svg>

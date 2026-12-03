@@ -45,7 +45,7 @@ def main():
         other=lambda op,args=None:case.peer_call(address,token,op,args)
         case.call("identity");other("identity")
         install_ms=elapsed_ms(begin)
-        processes=[case.gateway_process,case.backend,case.book_peer["gateway"],case.book_peer["backend"]]
+        processes=list({p.pid:p for p in (case.gateway_process,case.backend,case.book_peer["gateway"],case.book_peer["backend"])}.values())
         idle_rss,cpu_before=sample(processes)
         started=time.perf_counter()
         invitation=case.call("offer");rid=invitation["invitation"]["id"]

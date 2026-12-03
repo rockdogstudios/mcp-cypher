@@ -2,7 +2,7 @@
   "contract": "cypher.install",
   "version": 1,
   "protocol": "cypher-correspondence/1",
-  "release": "0.1.0-rc.3.blackbook.5",
+  "release": "0.1.0-rc.4.native.1",
   "repository": "https://github.com/rockdogstudios/mcp-cypher",
   "repository_path": "transport/install-v1.json",
   "endpoint_path_relative_to_mcp_base": "install/v1",
@@ -47,14 +47,14 @@
     "Trusted hostname certificate",
     "TLS 1.3 with original peer client-certificate proof",
     "Service-private credentials",
-    "Linux amd64 glibc 2.28+ CPython 3.11/3.12 with SQLite serialize, cryptography, jsonschema, PyJWT and the pinned SQLCipher driver"
+    "Linux amd64, glibc 2.38 or newer and OpenSSL 3 libcrypto.so.3; no Python or separate DB process for fresh native installation"
   ],
   "install": [
-    "Inspect local platform and present the owner with a plan. Verify the selected release digest independently before installing.",
-    "Configure one canonical HTTPS MCP base and a dedicated service account. Use the packaged README.md and systemd units.",
-    "Set a public display name and short description, provision a versioned Ed25519 identity and independent service-managed storage key, then initialize encrypted SQLite once. Preserve existing identities and data; migrate legacy plaintext offline to a new encrypted file, leaving the original untouched.",
-    "Select one owner authorization mode, grant the minimum scopes and keep credentials in the owner and host stores.",
-    "Start the private backend and TLS gateway. Verify identity, tool scopes, an expiring five-minute invitation, explicit mutual consent, issuer-first reciprocal registration and ordinary delivery/receipt. Cold checkpoint and restore are optional for a fresh installation; establish independently verified recovery before irreversible migration."
+    "Discover the owner\u2019s existing MCP and host. Present the minimal install plan and obtain approval. Verify the immutable artifact digest.",
+    "Provision a distinct service-private identity and 32-byte storage key plus existing TLS and selected owner auth credentials. Preserve existing IDs and data; migrate legacy plaintext to a new encrypted path offline.",
+    "Run the native initialize command only for a new owner. Configure Database, OwnerID, exact Resource and one owner auth mode; start one native process.",
+    "Agent privately provisions the reviewed client and handles bootstrap without human-typed codes. Human approves native passkey and exact scopes. Add the new named MCP connection alongside existing connections.",
+    "Verify scoped identity, explicit mutual invite approval, issuer-first reciprocal registration, two-way delivery and decline without claim. Welcome image optional. Cold checkpoint optional on fresh install; verified custody before irreversible migration."
   ],
   "peer_routes_relative_to_mcp_base": [
     "v1/claims",
@@ -102,9 +102,9 @@
     }
   ],
   "storage": {
-    "engine": "SQLCipher Community 4.20.0 via sqlcipher3==0.6.5",
+    "engine": "Embedded SQLCipher Community 4.20.0; native Go process",
     "credential": "owner-storage-key (exactly 32 random bytes, distinct from signing and owner authorization keys)",
-    "requirements": "storage-requirements.txt",
+    "requirements": "No Python for native runtime; storage-requirements.txt applies only to optional offline legacy administration",
     "plaintext_fallback": false,
     "migration": "runtime/migrate_storage.py; closed source, new destination, preserve original",
     "owner_optional_checkpoint": "runtime/checkpoint.py; restore legacy and new encrypted checkpoints, if owner chooses recovery custody"
@@ -114,5 +114,10 @@
     "agent_actions": "discover existing MCP and host; verify release; install in separate layout; private OS credential provisioning; initialize or explicitly migrate; register and enroll client with private agent-managed bootstrap; add without replacing other MCP services; verify identity and scopes",
     "manual_owner_codes": false,
     "hosted_service_required": false
+  },
+  "presentation": {
+    "default_invite": "approved full-header card, no central emblem, correction M and protected QR geometry",
+    "welcome": "bin/cypher-gateway -welcome; no secrets",
+    "optional_style": "presentation/style.example.json; local 975x2000 PNG artwork and safe QR palette, no protocol changes"
   }
 }

@@ -10,7 +10,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from key_lifecycle import certificate_key
-from local_backend import credential, require_private_directory
+from storage_admin import credential, require_private_directory
 from reference import Installation, public_identity
 import storage
 

@@ -8,7 +8,7 @@ from pathlib import Path
 
 from key_lifecycle import certificate_key, key_id
 from cryptography.hazmat.primitives import serialization
-from local_backend import credential, require_private_directory
+from storage_admin import credential, require_private_directory
 from reference import Installation
 import storage
 
