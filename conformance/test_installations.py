@@ -30,6 +30,9 @@ from cryptography.x509.oid import ExtendedKeyUsageOID as Usage
 
 from key_lifecycle import offer as issue_offer, offer_reference as issue_reference
 from reference import Installation, ROOT, encode, validate
+from local_backend import open_installation
+import storage
+import sqlite3
 from test_peer_https import credential
 
 
@@ -164,6 +167,7 @@ class Installations(unittest.TestCase):
         self.keys_dir=self.dir/"owner-credentials"
         for folder in (self.go_dir,self.edge_dir,self.keys_dir):
             folder.mkdir(mode=0o700)
+        private_write(self.keys_dir/storage.KEY_NAME, os.urandom(32))
         self.token=secrets.token_urlsafe(32)
         secret=secrets.token_urlsafe(32).encode()
         # Chromium accepts ordinary ECDSA HTTPS certificates; peer signing keys stay Ed25519.
@@ -201,7 +205,7 @@ class Installations(unittest.TestCase):
         self.key_env = {**os.environ, "CREDENTIALS_DIRECTORY":str(self.keys_dir)}
         created = subprocess.run(self.init_command, env=self.key_env, cwd=self.dir, check=True, capture_output=True)
         self.identity = json.loads(created.stdout)
-        self.store=Installation(self.database,self.identity)
+        self.store=open_installation(self.database,self.identity["id"],self.keys_dir)
         self.addCleanup(self.store.db.close)
         self.uds=self.dir/"cypher.sock"
         self.start_backend()
@@ -351,18 +355,20 @@ class Installations(unittest.TestCase):
         for name in ("tls.crt","tls.key"): private_write(edge/name,(self.edge_dir/name).read_bytes())
         key=Ed25519PrivateKey.generate(); cert,secret=credential(folder,"peer",key,Usage.CLIENT_AUTH)
         private_write(keys/"identity-1.key",secret.read_bytes())
+        private_write(keys/storage.KEY_NAME,os.urandom(32))
         private_write(keys/"identity-1.der",x509.load_pem_x509_certificate(cert.read_bytes()).public_bytes(serialization.Encoding.DER))
         with socket.socket() as probe:
             probe.bind(("127.0.0.1",0)); port=probe.getsockname()[1]
         address=f"https://cypher-release.test:{port}/cypher" if os.environ.get("CYPHER_DISPOSABLE_MACHINE") else f"https://127.0.0.1:{port}/cypher"
         db=folder/"owner.sqlite"; uds=folder/"backend.sock"
         identity=json.loads(subprocess.run(["python3",self.installed/"runtime/initialize.py","--database",db,"--endpoint",address,"--name","Bea","--description","Reader"],env={**os.environ,"CREDENTIALS_DIRECTORY":str(keys)},capture_output=True,check=True).stdout)
-        self.start(["python3",self.installed/"runtime/local_backend.py","--database",db,"--owner",identity["id"],"--socket",uds],env={"CREDENTIALS_DIRECTORY":str(keys),"SSL_CERT_FILE":str(self.service),"CYPHER_PRIVATE_PEERS":json.dumps({self.address:["127.0.0.1"]})})
+        backend=self.start(["python3",self.installed/"runtime/local_backend.py","--database",db,"--owner",identity["id"],"--socket",uds],env={"CREDENTIALS_DIRECTORY":str(keys),"SSL_CERT_FILE":str(self.service),"CYPHER_PRIVATE_PEERS":json.dumps({self.address:["127.0.0.1"]})})
         token=secrets.token_urlsafe(32); scopes=self.good["scope"].split()+["messages.manage","references.read","references.manage","references.share"]
         private_write(edge/"owner-token-grant",encode({"resource":address,"subject":"bea-owner","sha256":hashlib.sha256(token.encode()).hexdigest(),"expires_at":int(time.time())+900,"scopes":scopes}))
         conf=folder/"config.json"; conf.write_bytes(encode({"Listen":f"127.0.0.1:{port}","Socket":str(uds),"Owner":{"Mode":"local-bearer","Resource":address,"Subject":"bea-owner"}}))
         process=self.start([self.gateway,"-config",conf],env={"CREDENTIALS_DIRECTORY":str(edge)})
         self.await_ready(process,lambda:self.http(address,"owner/identity",{},headers={"Authorization":"Bearer "+token})[0]==200)
+        self.book_peer = dict(folder=folder, keys=keys, edge=edge, db=db, uds=uds, conf=conf, backend=backend, gateway=process, scopes=scopes)
         return address,token,identity
 
     def peer_call(self,address,token,name,data=None):
@@ -570,6 +576,87 @@ class Installations(unittest.TestCase):
         with self.assertRaises(PermissionError):
             post_peer(self.go_address, "claims", {})
 
+    def test_encrypted_storage_and_portable_identity(self):
+        # Two separately owned installations on one synthetic host; ordinary MCP operations only.
+        address,token,identity=self.start_book_peer()
+        other=lambda name,data=None:self.peer_call(address,token,name,data)
+        self.extra_peers={address:["127.0.0.1"]}
+        self.book_env={"SSL_CERT_FILE":str(self.sdk_trust)}
+        stop(self.backend); self.start_backend()
+        self.assertNotEqual(self.identity["id"],identity["id"])
+        self.assertEqual(self.http(address,"owner/identity",{},headers={"Authorization":"Bearer "+self.token})[0],401)
+        offer=self.call("offer"); rid=offer["invitation"]["id"]
+        other("claim",{"offer":offer})
+        self.call("approve",{"relationship_id":rid,"claimant":self.call("claimant",{"relationship_id":rid})})
+        self.call("register",{"relationship_id":rid});other("register",{"relationship_id":rid})
+        markers=("SYNTHETIC-LABEL-6A17","SYNTHETIC-NOTE-6A17","SYNTHETIC-MESSAGE-6A17")
+        self.call("contact_label",{"relationship_id":rid,"label":markers[0]})
+        self.call("note",{"relationship_id":rid,"text":markers[1]})
+        message=self.call("send",{"relationship_id":rid,"body":markers[2]})
+        self.call("deliver",{"message_id":message["id"]})
+        self.assertEqual(other("messages",{"q":markers[2]})["items"][0]["message"]["id"],message["id"])
+        self.assertEqual(other("read_note",{"relationship_id":rid})["text"],"")
+        self.assertEqual(self.store.db.execute("PRAGMA temp_store").fetchone()[0],2)
+        # Closed database is not plaintext SQLite, and unauthorized SQLite cannot query it.
+        stop(self.gateway_process);stop(self.backend);self.store.db.close()
+        old_db=self.database; old_bytes=old_db.read_bytes()
+        for marker in (*markers,identity["endpoint"],identity["id"]):
+            self.assertNotIn(marker.encode(),old_bytes)
+        self.assertFalse(old_bytes.startswith(storage.SQLITE_HEADER))
+        unkeyed=sqlite3.connect(old_db)
+        try:
+            with self.assertRaises(sqlite3.DatabaseError):
+                unkeyed.execute("SELECT * FROM contacts").fetchall()
+        finally: unkeyed.close()
+        with self.assertRaises(storage.cipher.DatabaseError):
+            storage.connect(old_db,os.urandom(32))
+        # Missing key fails startup without touching a valid encrypted file.
+        empty=self.dir/"missing-storage";empty.mkdir(mode=0o700)
+        missing=subprocess.run(["python3",self.installed/"runtime/local_backend.py","--database",old_db,
+            "--owner",self.identity["id"],"--socket",self.uds],env={**os.environ,"CREDENTIALS_DIRECTORY":str(empty)},
+            capture_output=True,timeout=5)
+        self.assertNotEqual(missing.returncode,0);self.assertEqual(old_db.read_bytes(),old_bytes)
+        self.assertFalse(self.uds.exists())
+
+        # Owner-authorized new clone: old path byte-identical, same identity key and contacts.
+        old_identity=self.identity.copy()
+        old_address=self.address; new_address=old_address+"-moved"
+        new_db=self.dir/"moved.sqlite"
+        cli=["python3",self.installed/"runtime/checkpoint.py","move-endpoint","--source",old_db,
+             "--database",new_db,"--owner",self.identity["id"],"--endpoint",new_address]
+        moved=subprocess.run(cli,env=self.key_env,capture_output=True,check=True)
+        result=json.loads(moved.stdout)
+        self.assertEqual(result["identity"],dict(old_identity,endpoint=new_address))
+        self.assertEqual(old_db.read_bytes(),old_bytes)
+        self.identity=result["identity"];self.database=new_db;self.address=new_address
+        # The resource-bound owner grant is separate from stable signing identity.
+        old_token=self.token;self.token=secrets.token_urlsafe(32)
+        self.good={**self.good,"aud":[new_address]};self.authority.record=self.good;self.authority.token=self.token
+        config=Path(self.gateway_args[-1]);settings=json.loads(config.read_bytes());settings["Owner"]["Resource"]=new_address
+        config.write_bytes(encode(settings));self.start_backend();self.start_gateway()
+        self.assertEqual(self.http(new_address,"owner/identity",{},headers={"Authorization":"Bearer "+old_token})[0],401)
+        # Test host policy explicitly allows only the new enrolled disposable endpoint.
+        b=self.book_peer;stop(b["backend"])
+        b["backend"]=self.start(["python3",self.installed/"runtime/local_backend.py","--database",b["db"],
+            "--owner",identity["id"],"--socket",b["uds"]],env={"CREDENTIALS_DIRECTORY":str(b["keys"]),
+            "SSL_CERT_FILE":str(self.service),"CYPHER_PRIVATE_PEERS":json.dumps({new_address:["127.0.0.1"]})})
+        self.await_ready(b["backend"],b["uds"].exists)
+        receipt={"relationship_id":rid,"endpoint_epoch":result["endpoint_epoch"]}
+        self.assertEqual(self.call("deliver_endpoint",receipt),receipt)
+        self.assertEqual(self.call("deliver_endpoint",receipt),receipt)
+        self.assertEqual(self.call("read_note",{"relationship_id":rid})["text"],markers[1])
+        self.assertEqual(self.call("contacts",{"q":markers[0]})["items"][0]["id"],rid)
+        incoming=other("send",{"relationship_id":rid,"body":"SYNTHETIC-RETURN-AFTER-MOVE"})
+        other("deliver",{"message_id":incoming["id"]})
+        self.assertEqual(self.call("messages",{"q":"SYNTHETIC-RETURN-AFTER-MOVE"})["items"][0]["message"]["id"],incoming["id"])
+        # A fresh preview declined before claim leaves both existing contact lists unchanged.
+        contacts_a=self.call("contacts");contacts_b=other("contacts")
+        fresh=self.call("offer")
+        self.assertEqual(other("decode_invitation",{"code":json.dumps(fresh)})["state"],"review_required")
+        self.call("cancel_invitation",{"relationship_id":fresh["invitation"]["id"]})
+        self.assertEqual(self.call("contacts"),contacts_a);self.assertEqual(other("contacts"),contacts_b)
+        print("Encrypted ordinary contact/label/note/message, missing/wrong key refusal, byte-identical source, signed endpoint move, reciprocal delivery, explicit unclaimed cancellation passed",flush=True)
+
     def test_mcp_negotiation_discovery_and_scope(self):
         hello={"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"independent-review","version":"1"}}
         self.assertEqual(self.rpc("initialize",hello,token=False)[0],401)
@@ -604,6 +691,8 @@ class Installations(unittest.TestCase):
             "schema/reference-v1.sql", "schema/key-lifecycle-v1.sql",
             "runtime/initialize.py", "runtime/blackbook.py", "runtime/local_backend.py", "runtime/reference.py",
             "runtime/outgoing.py", "runtime/key_lifecycle.py", "runtime/recovery.py", "runtime/checkpoint.py",
+            "runtime/storage.py", "runtime/migrate_storage.py", "runtime/endpoint.py", "storage-requirements.txt",
+            "schema/endpoint-migration-v1.sql", "protocol/v1/endpoint-migration-v1.schema.json",
             "protocol/v1/install.json", "schema/inbox-v1.sql", "schema/black-book-v1.sql", "schema/invitation-ref-v1.sql", "protocol/v1/references-v1.schema.json", "protocol/v1/invitation-reference-v1.schema.json", "protocol/v1/black-book.md", "VERSION","RECOVERY.md","THIRD-PARTY.txt",
             "systemd/cypher-backend.service","systemd/cypher-gateway.service",
         }
@@ -799,8 +888,10 @@ class Installations(unittest.TestCase):
         restored_dir=Path(restored.stdout.decode().strip())
         self.assertFalse((restored_dir/"owner-auth.sqlite").exists())
         self.database=restored_dir/"owner.sqlite"
+        storage_key=(self.keys_dir/storage.KEY_NAME).read_bytes()
         self.keys_dir=restored_dir/"credentials"
-        self.store=Installation(self.database,self.identity)
+        private_write(self.keys_dir/storage.KEY_NAME,storage_key)
+        self.store=open_installation(self.database,self.identity["id"],self.keys_dir)
         self.addCleanup(self.store.db.close)
         self.assertEqual(self.store.queued(),[queued])
         self.start_backend()
@@ -956,7 +1047,7 @@ class Installations(unittest.TestCase):
         self.assertEqual(json.loads(changed.stdout)["key_version"],2)
         self.identity=self.owner("identity")
         self.store.db.close()
-        self.store=Installation(self.database,self.identity)
+        self.store=open_installation(self.database,self.identity["id"],self.keys_dir)
         self.addCleanup(self.store.db.close)
         notice=json.loads(self.store.db.execute("SELECT envelope FROM rotation_notices").fetchone()[0])
         self.assertEqual(self.owner("deliver-rotation",{"relationship_id":rid,"key_version":2})["key_version"],2)
@@ -983,8 +1074,10 @@ class Installations(unittest.TestCase):
         loaded=subprocess.run(restore+["--trusted-sha256",trusted],env=self.key_env,check=True,capture_output=True)
         restored=Path(loaded.stdout.decode().strip())
         self.database=restored/"owner.sqlite"
+        storage_key=(self.keys_dir/storage.KEY_NAME).read_bytes()
         self.keys_dir=restored/"credentials"
-        self.store=Installation(self.database,self.identity)
+        private_write(self.keys_dir/storage.KEY_NAME,storage_key)
+        self.store=open_installation(self.database,self.identity["id"],self.keys_dir)
         self.addCleanup(self.store.db.close)
         self.start_backend()
         self.assertEqual(self.store.queued(),[queued])

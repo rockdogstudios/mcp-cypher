@@ -56,7 +56,7 @@ class PeerConnection(http.client.HTTPSConnection):
 
 
 def post_peer(endpoint, route, packet, identity_credentials=None):
-    if route not in {"claims", "registrations", "rotations", "messages", "profiles", "reference-messages", "reference-capability", "reference-content", "invite"}:
+    if route not in {"claims", "registrations", "rotations", "messages", "profiles", "reference-messages", "reference-capability", "reference-content", "invite", "endpoint-migrations"}:
         raise ValueError("unknown peer operation")
     url = urlsplit(endpoint)
     if (url.scheme != "https" or not url.hostname or url.username is not None or

@@ -12,6 +12,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from key_lifecycle import certificate_key
 from local_backend import credential, require_private_directory
 from reference import Installation, public_identity
+import storage
 
 
 def initialize(destination, directory, name, description, endpoint):
@@ -24,10 +25,17 @@ def initialize(destination, directory, name, description, endpoint):
         raise ValueError("Ed25519 identity key required")
     identity = public_identity(name, description, endpoint, key.public_key())
     certificate_key(credential(directory, "identity-1.der"), identity, int(time.time()))
+    storage_key = credential(directory, storage.KEY_NAME)
+    storage.key_sql(storage_key)
     with tempfile.TemporaryDirectory(dir=destination.parent) as temp:
         staging = Path(temp) / "owner.sqlite"
         staging.touch(mode=0o600)
-        Installation(staging, identity).db.close()
+        db = storage.connect(staging, storage_key, create=True)
+        try:
+            Installation(staging, identity, connection=db)
+            storage.verify(db)
+        finally:
+            db.close()
         # The winner publishes a complete database. Concurrent initializers cannot replace it.
         os.link(staging, destination)
     return identity

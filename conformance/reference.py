@@ -16,6 +16,9 @@ WIRE = Draft202012Validator(json.loads((ROOT / 'protocol/v1/wire.schema.json').r
                             format_checker=FormatChecker())
 
 
+ENDPOINT = Draft202012Validator(json.loads((ROOT / 'protocol/v1/endpoint-migration-v1.schema.json').read_text()),
+                              format_checker=FormatChecker())
+
 REFERENCES = Draft202012Validator(json.loads((ROOT / 'protocol/v1/references-v1.schema.json').read_text()))
 
 
@@ -29,7 +32,7 @@ def unique_keys(pairs):
 
 
 def validate(record, kind):
-    (REFERENCES if kind.startswith('reference_') else WIRE).validate(record)
+    (ENDPOINT if kind == 'endpoint_migration' else REFERENCES if kind.startswith('reference_') else WIRE).validate(record)
     if record['type'] != kind:
         raise ValueError('wrong operation')
 
@@ -57,12 +60,14 @@ class MessageConflict(ValueError):
 
 
 class Installation:
-    def __init__(self, path, identity):
+    def __init__(self, path, identity, *, connection=None):
         validate(identity, 'identity')
         self.identity = identity.copy()
         self.id = identity['id']
-        self.db = sqlite3.connect(path, isolation_level='IMMEDIATE')
-        self.db.row_factory = sqlite3.Row
+        self.db = connection if connection is not None else sqlite3.connect(path, isolation_level='IMMEDIATE')
+        if connection is None:
+            # Standalone conformance model only; installed runtime supplies an encrypted connection.
+            self.db.row_factory = sqlite3.Row
         self.db.execute('PRAGMA foreign_keys=ON')
         if not self.db.execute("SELECT 1 FROM sqlite_master WHERE name='identity'").fetchone():
             self.db.executescript((ROOT / 'schema/reference-v1.sql').read_text())
@@ -78,6 +83,7 @@ class Installation:
             self.db.executescript((ROOT / 'schema/inbox-v1.sql').read_text())
         self._black_book_migration()
         self.db.executescript((ROOT / 'schema/invitation-ref-v1.sql').read_text())
+        self.db.executescript((ROOT / 'schema/endpoint-migration-v1.sql').read_text())
         self.db.create_function('fold', 1, lambda value: (value or '').casefold(), deterministic=True)
 
     def _black_book_migration(self):

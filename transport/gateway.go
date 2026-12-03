@@ -30,7 +30,7 @@ import (
 //go:embed install-v1.json
 var installContract []byte
 
-var peerRoutes = map[string]bool{"invite": false, "claims": false, "rotations": false, "registrations": true, "messages": true, "profiles": true, "reference-messages": true, "reference-capability": true, "reference-content": true}
+var peerRoutes = map[string]bool{"invite": false, "claims": false, "rotations": false, "endpoint-migrations": true, "registrations": true, "messages": true, "profiles": true, "reference-messages": true, "reference-capability": true, "reference-content": true}
 
 type Gateway struct {
 	owner                *verifier

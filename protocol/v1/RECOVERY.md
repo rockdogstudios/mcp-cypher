@@ -2,14 +2,20 @@
 
 A checkpoint preserves one owner's identity, relationships, notes, message history, outbox and outstanding rotation notices. It contains public identity metadata and the client certificate, a Fernet-encrypted SQLite snapshot and the signing key in password-encrypted PKCS#8. The service TLS key and OAuth client secret stay with the host credential manager. This implementation holds the snapshot in memory; budget for multiple copies of the database and verify available RAM before a large backup.
 
-## Establish recovery custody
+## Optional recovery custody
+
+New installations may use the existing owner-controlled secret facility without creating a mandatory recovery bundle. If stronger independent recovery is desired, the agent sets it up privately through the owner’s existing recoverable store; no raw keys or codes in chat. A host-bound secret alone is not off-host recovery. Before irreversible migration or host loss, verify any promised owner-controlled recovery. An independent security key/passkey on another owner-controlled authenticator is useful for owner access; it does not replace custody of the separate signing and storage credentials.
+
+The new encrypted runtime keeps the existing ZIP inventory and Fernet authenticated envelope. The inner snapshot is itself an encrypted SQLCipher database with a one-use key protected by the envelope. It never writes a plaintext temporary SQLite file. New restore supports both the original Fernet-wrapped SQLite image and the new snapshot, but an old runtime cannot read the new payload.
+
+
 
 Provision a random Fernet key (32 random bytes encoded as URL-safe base64) and a strong independent recovery passphrase (at least 16 bytes). Supply their exact bytes to the offline backup process as private credential files named `recovery-vault-key` and `recovery-passphrase`. The backup process also needs the backend's current `identity-<version>.key` and `identity-<version>.der`. Keep a recoverable copy of these recovery secrets under separate owner custody. A replacement machine needs an independent way to unwrap them.
 
 ## Create a checkpoint
 
 1. Drain incoming operations and stop the gateway and SQLite backend. Fence all other writers to the database. Record the installed version, stable owner ID and recovery time.
-2. Run the command below as the service UID with a private umask and the backup credential directory. The output directory must exist, be owner-only, and have room for the complete archive. The destination filename must be new.
+2. Run the command below as the service UID with a private umask and the backup credential directory. The output directory must exist, be owner-only, and have room for the complete archive. Supply the current `owner-storage-key` via the same private credential facility and the installation-private Python driver via PYTHONPATH. The destination filename must be new.
 3. Store the printed SHA-256 **and its generation/time** in the owner's independent trusted record. Transfer the archive to protected backup storage. Pair it with the correct TLS, issuer, endpoint and configuration recovery records. Restart service after verifying the backup.
 
 ```sh
@@ -20,8 +26,8 @@ python3 runtime/checkpoint.py backup --database /var/lib/cypher/owner.sqlite \
 ## Restore to a replacement host
 
 1. Fence the former writer and reserve the same public service identity and HTTPS endpoint. Obtain the newest authorized archive digest independently. A digest supplied alongside a stale archive cannot prove freshness.
-2. Run restore under the service UID with only the two recovery credentials. The destination parent must be private and have room for the new database. The command prints a newly allocated recovery directory and refuses a mismatched digest, owner, key or database.
-3. The directory contains `owner.sqlite` and private `credentials/identity-<version>.{key,der}`. It contains decrypted owner material. Import that pair into the host's encrypted credential manager. Use a private memory-backed staging volume for the restore when the database fits, or an encrypted private volume. Retire the staging credentials after verifying secure import.
+2. Run restore under the service UID with the two recovery credentials and a new or securely retained independent 32-byte `owner-storage-key` from the host credential facility. The destination parent must be private and have room for the new database. The command prints a newly allocated recovery directory and refuses a mismatched digest, owner, key or database.
+3. The directory contains `owner.sqlite` and private `credentials/identity-<version>.{key,der}`. The database is encrypted under the supplied storage credential; the restored signing material in credentials/ is plaintext staging material requiring the existing protected import. The storage credential is not copied into this directory. Import that pair into the host's encrypted credential manager. Use a private memory-backed staging volume for the restore when the database fits, or an encrypted private volume. Retire the staging credentials after verifying secure import.
 4. With both services stopped, point the backend at the recovered database and provision credentials for its actual key version. Restore service TLS and introspection settings. Start the backend, then the gateway. Verify the owner identity and MCP discovery, confirm a known peer's pin and private note, retry pending rotation notices in order, and deliver an existing queued message. Verify its receipt before resuming normal traffic.
 
 ```sh
