@@ -20,6 +20,11 @@ set --
 if [ -n "$baseline" ]; then
     set -- "$@" --ro-bind "$baseline" /review/rc2-gateway --setenv CYPHER_OWNER_AUTH_BASELINE /review/rc2-gateway
 fi
+if [ -n "${CYPHER_OWNER_CAPTURE_DIR:-}" ]; then
+    captures=$(realpath -e -- "$CYPHER_OWNER_CAPTURE_DIR")
+    test -d "$captures"
+    set -- "$@" --bind "$captures" /visuals --setenv CYPHER_OWNER_CAPTURE_DIR /visuals
+fi
 if [ -n "$sdk" ]; then
     set -- "$@" --ro-bind "$sdk" /review/agent/node_modules --setenv CYPHER_OWNER_SDK_MODULE /review/agent/node_modules/@modelcontextprotocol/sdk
 fi

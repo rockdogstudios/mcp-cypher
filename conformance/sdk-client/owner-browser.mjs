@@ -9,6 +9,37 @@ const browser = await chromium.launch({
 });
 let context, page, cdp, authenticator, issuer, phase, consentStatus;
 let callback;
+const captureDir=process.env.CYPHER_OWNER_CAPTURE_DIR;
+const captures=new Set();
+let externalRequests=0;
+async function reviewScreen(name, mobile=true) {
+  if(captures.has(name)) return;
+  captures.add(name);
+  // Check the real browser side of the installed gateway, never a mock page.
+  await page.locator(".room img").evaluate(img=>img.decode());
+  if(await page.locator("#bootstrap").inputValue()!=="") throw Error("refusing screenshot with populated input");
+  const check=async(width,height,suffix)=>{
+    await page.setViewportSize({width,height});
+    const valid=await page.evaluate(()=>{
+      const image=document.querySelector(".room img");
+      const controls=[...document.querySelectorAll("button,input:not([type=hidden])")].filter(el=>el.getClientRects().length);
+      return image.naturalWidth===900 && image.naturalHeight===600 &&
+        getComputedStyle(document.documentElement).backgroundColor==="rgb(27, 33, 26)" &&
+        document.documentElement.scrollWidth<=innerWidth &&
+        controls.every(el=>el.getBoundingClientRect().height>=44);
+    });
+    if(!valid || externalRequests!==0) throw Error("styled viewport check failed: "+name+" "+width);
+    if(width===1280) {
+      const allVisible=await page.evaluate(()=>[...document.querySelectorAll("button,input:not([type=hidden])")].filter(el=>el.getClientRects().length).every(el=>el.getBoundingClientRect().bottom<=innerHeight));
+      if(!allVisible) throw Error("desktop fixture control below viewport: "+name);
+    }
+    if(captureDir && suffix!=="-narrow-check") await page.screenshot({path:captureDir+"/"+name+suffix+".png",fullPage:suffix==="-mobile",animations:"disabled"});
+  };
+  await check(1280,800,"");
+  if(mobile) await check(390,844,"-mobile");
+  await check(320,700,"-narrow-check");
+  await page.setViewportSize({width:1280,height:800});
+}
 async function device() {
   if (authenticator) await cdp.send("WebAuthn.removeVirtualAuthenticator", {authenticatorId: authenticator});
   ({authenticatorId:authenticator} = await cdp.send("WebAuthn.addVirtualAuthenticator", {options:{
@@ -20,10 +51,11 @@ async function login() {
   await page.getByRole("button",{name:"Sign in with passkey"}).click();
   await page.getByText("Owner verified.",{exact:true}).waitFor();
 }
-async function register(code) {
+async function register(code, first=false) {
   await page.locator("#bootstrap").fill(code);
   await page.getByRole("button",{name:"Create passkey"}).click();
   await page.getByRole("button",{name:"Sign in with passkey"}).waitFor();
+  if(first) await reviewScreen("02-passkey-sign-in");
   await login();
 }
 async function execute(command) {
@@ -36,7 +68,7 @@ async function execute(command) {
         const url=new URL(route.request().url());
         if (url.origin===issuer) await route.continue();
         else if (url.origin+url.pathname===callback) await route.continue();
-        else await route.abort();
+        else { externalRequests++; await route.abort(); }
       });
       page=await context.newPage();
       page.setDefaultTimeout(15000);
@@ -46,7 +78,24 @@ async function execute(command) {
       await cdp.send("WebAuthn.enable");
       await device();
       await page.goto(issuer+"/oauth/owner");
-      await register(command.bootstrap);
+      await page.getByRole("button",{name:"Create passkey"}).waitFor();
+      await reviewScreen("01-passkey-enrollment");
+      // Exercise normal keyboard navigation and visible focus, without capturing a code.
+      await page.locator("#bootstrap").focus();
+      await page.keyboard.press("Tab");
+      const focusVisible=await page.locator("#register").evaluate(button=>document.activeElement===button && getComputedStyle(button).outlineStyle!=="none");
+      if(!focusVisible) throw Error("enrollment keyboard focus check failed");
+      await page.emulateMedia({reducedMotion:"reduce"});
+      const reduced=await page.locator("#register").evaluate(button=>getComputedStyle(button).transitionDuration==="0s");
+      if(!reduced) throw Error("reduced-motion preference not honored");
+      await page.emulateMedia({reducedMotion:"no-preference"});
+      // Ordinary empty-input validation, without exposing any credentials.
+      await page.getByRole("button",{name:"Create passkey"}).click();
+      await page.getByText("Passkey ceremony not completed. Retry using your device.",{exact:true}).waitFor();
+      await reviewScreen("01b-enrollment-error");
+      await register(command.bootstrap,true);
+      await page.getByText("No approved agents yet.",{exact:true}).waitFor();
+      await reviewScreen("03-owner-empty-grants");
       return {};
     case "approve": {
       phase="authorization-page";
@@ -60,6 +109,7 @@ async function execute(command) {
           !(await page.locator("#resource").textContent()).includes(command.resource) ||
           !(await page.locator("#redirect").textContent()).includes(callback)) throw Error("consent mismatch");
       phase="authorization-consent";
+      await reviewScreen(command.client==="synthetic-full"?"04-agent-consent-full":"05-agent-consent-restricted");
       await Promise.all([page.waitForURL(url=>url.origin+url.pathname===callback),page.getByRole("button",{name:"Approve these permissions"}).click()]);
       const result=new URL(page.url()).searchParams;
       return {code:result.get("code"),state:result.get("state"),iss:result.get("iss"),error:result.get("error")};
@@ -107,11 +157,14 @@ async function execute(command) {
     case "second":
       await page.goto(issuer+"/oauth/owner");
       await login();
+      await page.locator("#grants li").filter({hasText:"synthetic-read"}).waitFor();
+      await reviewScreen("06-owner-grants-and-passkeys");
       await device();
       await page.getByRole("button",{name:"Add another passkey"}).click();
       await page.getByRole("button",{name:"Sign in with passkey"}).waitFor();
       await login();
       if (await page.locator("#passkeys li").count()!==2) throw Error("secondary credential not persisted");
+      await reviewScreen("07-secondary-passkey-management");
       await page.getByRole("button",{name:"Retire",exact:true}).click();
       await page.getByRole("button",{name:"Sign in with passkey"}).waitFor();
       await login();
@@ -122,6 +175,7 @@ async function execute(command) {
       await login();
       await page.locator("#grants li").filter({hasText:command.client}).getByRole("button",{name:"Revoke",exact:true}).click();
       await page.locator("#grants li").filter({hasText:command.client}).waitFor({state:"detached"});
+      await reviewScreen("08-owner-grant-revoked");
       return {};
     case "recover":
       await page.goto(issuer+"/oauth/owner");

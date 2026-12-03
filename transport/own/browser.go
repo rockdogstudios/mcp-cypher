@@ -22,6 +22,12 @@ var ownerPage []byte
 //go:embed owner.js
 var ownerScript []byte
 
+//go:embed owner.css
+var ownerStyle []byte
+
+//go:embed record-room.webp
+var ownerRoom []byte
+
 const browserCookie = "__Host-cypher-owner"
 
 type browserSession struct {
@@ -73,6 +79,14 @@ func (a *Authority) writeCredential(ctx context.Context, c *webauthn.Credential,
 		_, err = a.store.q(ctx).ExecContext(ctx, "UPDATE credentials SET data=? WHERE id=?", raw, credID(c))
 	}
 	return err
+}
+func serveStyle(w http.ResponseWriter) {
+	w.Header().Set("Content-Type", "text/css; charset=utf-8")
+	w.Write(ownerStyle)
+}
+func serveRoom(w http.ResponseWriter) {
+	w.Header().Set("Content-Type", "image/webp")
+	w.Write(ownerRoom)
 }
 func serveScript(w http.ResponseWriter) {
 	w.Header().Set("Content-Type", "application/javascript")

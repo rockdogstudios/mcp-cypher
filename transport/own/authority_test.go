@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -238,5 +239,43 @@ func TestBindingAndLocalAdministration(t *testing.T) {
 	}
 	if meta.Issuer != s.Issuer || !slices.Equal(meta.CodeChallengeMethodsSupported, []string{"S256"}) || meta.RevocationEndpoint != s.Issuer+prefix+"revoke" || meta.RegistrationEndpoint != "" || meta.IntrospectionEndpoint != "" {
 		t.Fatal("incorrect advertised profile")
+	}
+}
+
+// Visual resources are static, same-origin and use the approved asset bytes.
+func TestOwnerVisualResources(t *testing.T) {
+	a := new(Authority)
+	tests := []struct {
+		path, media string
+		body        []byte
+	}{
+		{"/oauth/owner.css", "text/css; charset=utf-8", ownerStyle},
+		{"/oauth/record-room.webp", "image/webp", ownerRoom},
+		{"/oauth/app.js", "application/javascript", ownerScript},
+	}
+	for _, tt := range tests {
+		w := httptest.NewRecorder()
+		a.ServeHTTP(w, httptest.NewRequest("GET", "https://owner.example.invalid"+tt.path, nil))
+		if w.Code != 200 || w.Header().Get("Content-Type") != tt.media || !slices.Equal(w.Body.Bytes(), tt.body) {
+			t.Fatalf("incorrect static resource response: %s", tt.path)
+		}
+		csp := w.Header().Get("Content-Security-Policy")
+		for _, policy := range []string{"default-src 'none'", "script-src 'self'", "style-src 'self'", "img-src 'self'", "connect-src 'self'", "frame-ancestors 'none'", "base-uri 'none'"} {
+			if !strings.Contains(csp, policy) {
+				t.Fatalf("missing owner CSP policy %s", policy)
+			}
+		}
+		if strings.Contains(csp, "unsafe-inline") || strings.Contains(csp, "unsafe-eval") || w.Header().Get("Cache-Control") != "no-store" || w.Header().Get("X-Content-Type-Options") != "nosniff" {
+			t.Fatal("changed owner resource security policy")
+		}
+	}
+	sum := sha256.Sum256(ownerRoom)
+	if fmt.Sprintf("%x", sum) != "6d6ed890a451bfb229d0e846f40008cfab2c6ac7865dd521b95ba9006607f847" {
+		t.Fatal("Record Room derivative differs from approved bytes")
+	}
+	for _, markup := range []string{`href="/oauth/owner.css"`, `src="/oauth/record-room.webp"`, `src="/oauth/app.js"`, `action="/oauth/consent"`, `type="hidden" name="csrf"`} {
+		if !strings.Contains(string(ownerPage), markup) {
+			t.Fatalf("missing local asset or consent form boundary: %s", markup)
+		}
 	}
 }

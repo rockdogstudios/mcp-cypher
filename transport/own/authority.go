@@ -157,7 +157,7 @@ func (a *Authority) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// Omit the referrer on cross-origin authorization redirects, but permit
 	// normal same-origin form navigation (which carries the Origin header).
 	w.Header().Set("Referrer-Policy", "same-origin")
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; form-action 'self' https: http:; frame-ancestors 'none'; base-uri 'none'")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self'; form-action 'self' https: http:; frame-ancestors 'none'; base-uri 'none'")
 	w.Header().Set("X-Frame-Options", "DENY")
 	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 	if r.URL.Path != prefix+"authorize" && (r.URL.RawQuery != "" || r.URL.ForceQuery) {
@@ -172,6 +172,12 @@ func (a *Authority) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		case prefix + "app.js":
 			serveScript(w)
+			return
+		case prefix + "owner.css":
+			serveStyle(w)
+			return
+		case prefix + "record-room.webp":
+			serveRoom(w)
 			return
 		}
 	}
