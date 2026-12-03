@@ -30,7 +30,7 @@ import (
 //go:embed install-v1.json
 var installContract []byte
 
-var peerRoutes = map[string]bool{"claims": false, "rotations": false, "registrations": true, "messages": true, "profiles": true, "reference-messages": true, "reference-capability": true, "reference-content": true}
+var peerRoutes = map[string]bool{"invite": false, "claims": false, "rotations": false, "registrations": true, "messages": true, "profiles": true, "reference-messages": true, "reference-capability": true, "reference-content": true}
 
 type Gateway struct {
 	owner                *verifier
@@ -213,7 +213,13 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "JSON required", 415)
 		return
 	}
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
+	limit := int64(1 << 20)
+	if route == "invite" {
+		limit = 256
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+	}
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
 	if err != nil {
 		http.Error(w, "invalid request size", 413)
 		return

@@ -28,7 +28,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import ExtendedKeyUsageOID as Usage
 
-from key_lifecycle import offer as issue_offer
+from key_lifecycle import offer as issue_offer, offer_reference as issue_reference
 from reference import Installation, ROOT, encode, validate
 from test_peer_https import credential
 
@@ -398,48 +398,92 @@ class Installations(unittest.TestCase):
             self.assertEqual(int.from_bytes(raw[20:24],"big"), 2000)
             return json.loads(content[1]["text"]), content[1]["text"], raw
 
-        offer, fallback, card = offer_image()
-        rid = offer["invitation"]["id"]
-        self.assertEqual(offer["invitation"]["expires_at"]-offer["invitation"]["created_at"], 300)
-        self.assertEqual(other("contacts")["items"], [])
-        result = other("decode_invitation", {"image_base64":base64.b64encode(card).decode()})
-        self.assertEqual(result, {"state":"review_required", "offer":offer})
-        self.assertEqual(other("decode_invitation", {"code":fallback}), result)
-        independent_code = "CY1."+base64.urlsafe_b64encode(zlib.compress(fallback.encode())).decode().rstrip("=")
-        self.assertEqual(other("decode_invitation", {"code":independent_code}), result)
-        if shutil.which("qrencode"):
-            independent_png = subprocess.run(["qrencode","-l","M","-m","4","-s","5","-t","PNG","-o","-"],input=independent_code.encode(),capture_output=True,check=True).stdout
-            self.assertEqual(other("decode_invitation",{"image_base64":base64.b64encode(independent_png).decode()}),result)
-            print("Independently encoded QR accepted; CY1 unchanged",flush=True)
-        # Render the actual composite PNG at ordinary conversation widths,
-        # including the branding and white quiet zone, not a cropped QR.
-        variants = {"01-consumed-card-original.png":card}
-        if shutil.which("rsvg-convert"):
-            b64 = base64.b64encode(card).decode()
+        def reference_for(packet):
+            return self.address.rstrip("/")+"/v1/invite#"+packet["invitation"]["token"]
+
+        def unavailable(reference):
+            old=(self.address,self.token);self.address,self.token=address,token
+            try:
+                status,rpc=self.rpc("tools/call",{"name":"cypher_decode_invitation","arguments":{"code":reference}})
+                self.assertEqual(status,200)
+                self.assertTrue(rpc["result"]["isError"])
+            finally:self.address,self.token=old
+
+        def resize_card(card,width):
+            height=round(width*2000/975)
+            encoded=base64.b64encode(card).decode()
+            svg=f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 975 2000"><image width="975" height="2000" href="data:image/png;base64,{encoded}"/></svg>'
+            return subprocess.run(["rsvg-convert","--format=png"],input=svg.encode(),capture_output=True,check=True).stdout
+
+        offer,fallback,card=offer_image()
+        rid=offer["invitation"]["id"]
+        reference=reference_for(offer)
+        self.assertEqual(offer["invitation"]["expires_at"]-offer["invitation"]["created_at"],300)
+        self.assertEqual(other("contacts")["items"],[])
+        # An ordinary GET/link preview sends no fragment and cannot redeem.
+        dest=urlsplit(self.address)
+        conn=http.client.HTTPSConnection(dest.hostname,dest.port,context=ssl.create_default_context(cafile=str(self.service)),timeout=4)
+        try:
+            conn.request("GET",dest.path.rstrip("/")+"/v1/invite")
+            response=conn.getresponse();response.read()
+            self.assertEqual(response.status,405)
+        finally:conn.close()
+        variants={"01-consumed-card-original.png":card}
+        has_rasterizer=bool(shutil.which("rsvg-convert"))
+        if has_rasterizer:
             for width,label in [(768,"desktop"),(780,"desktop-aligned"),(390,"mobile")]:
-                height = round(width*2000/975)
-                svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 975 2000"><image width="975" height="2000" href="data:image/png;base64,{b64}"/></svg>'
-                resized = subprocess.run(["rsvg-convert","--format=png"],input=svg.encode(),capture_output=True,check=True).stdout
-                self.assertEqual(other("decode_invitation", {"image_base64":base64.b64encode(resized).decode()}), result, label)
-                variants[f"02-consumed-card-{label}-{width}.png"] = resized
-                print(f"Signed card scanned at {width}x{height} ({label})",flush=True)
+                variants[f"02-consumed-card-{label}-{width}.png"]=resize_card(card,width)
         elif os.environ.get("CYPHER_QR_CAPTURE_DIR"):
             self.fail("rsvg-convert required for explicit visual acceptance")
-        self.assertEqual(other("contacts")["items"], [])
-        self.assertEqual(self.call("invitations")["items"][0]["stage"],"issued")
 
-        # A new request creates a distinct fresh offer, not a static code.
-        second,_,_ = offer_image()
-        self.assertNotEqual(second["invitation"]["id"],rid)
-        self.call("cancel_invitation",{"relationship_id":second["invitation"]["id"]})
-        # Expired signed offers cannot pass the local preview, even on text-only hosts.
-        expired = issue_offer(self.store,self.key,(self.keys_dir/"identity-1.der").read_bytes(),int(time.time())-300)
-        old=(self.address,self.token); self.address,self.token=address,token
-        try:
-            status,rpc=self.rpc("tools/call",{"name":"cypher_decode_invitation","arguments":{"code":encode(expired).decode()}})
-            self.assertEqual(status,200); self.assertTrue(rpc["result"]["isError"])
-        finally: self.address,self.token=old
-        self.assertEqual(other("contacts")["items"], [])
+        # Redeem the representative card once at phone width; preview does not
+        # create a relationship. The JSON and previous CY1 format remain local.
+        preview=variants.get("02-consumed-card-mobile-390.png",card)
+        result=other("decode_invitation",{"image_base64":base64.b64encode(preview).decode()})
+        self.assertEqual(result,{"state":"review_required","offer":offer})
+        print("One-time HTTPS reference resolved to exact signed offer",flush=True)
+        unavailable(reference)
+        self.assertEqual(other("contacts")["items"],[])
+        self.assertEqual(self.call("invitations")["items"][0]["stage"],"issued")
+        self.assertEqual(other("decode_invitation",{"code":fallback}),result)
+        independent_code="CY1."+base64.urlsafe_b64encode(zlib.compress(fallback.encode())).decode().rstrip("=")
+        self.assertEqual(other("decode_invitation",{"code":independent_code}),result)
+        if shutil.which("qrencode"):
+            independent_png=subprocess.run(["qrencode","-l","M","-m","4","-s","5","-t","PNG","-o","-"],input=independent_code.encode(),capture_output=True,check=True).stdout
+            self.assertEqual(other("decode_invitation",{"image_base64":base64.b64encode(independent_png).decode()}),result)
+            print("Independently encoded QR accepted; CY1 unchanged",flush=True)
+
+        # Distinct fresh references prove the actual native decode path at
+        # every width without weakening single-redemption semantics.
+        for width,label in [(0,"original"),(768,"desktop"),(780,"desktop-aligned"),(390,"mobile")]:
+            if width and not has_rasterizer:continue
+            fresh,_,fresh_card=offer_image()
+            self.assertNotEqual(fresh["invitation"]["id"],rid)
+            image=resize_card(fresh_card,width) if width else fresh_card
+            self.assertEqual(other("decode_invitation",{"image_base64":base64.b64encode(image).decode()}),{"state":"review_required","offer":fresh})
+            print(f"Fresh short reference scanned and redeemed at {width or 975}x{round(width*2000/975) if width else 2000} ({label})",flush=True)
+            self.call("cancel_invitation",{"relationship_id":fresh["invitation"]["id"]})
+
+        # Independently implement the fixed peer POST contract without any
+        # owner bearer, peer certificate or front-end.
+        direct,_,_=offer_image()
+        self.assertEqual(self.http(self.address,"invite",{"token":direct["invitation"]["token"]}), (200,direct))
+        self.assertNotEqual(self.http(self.address,"invite",{"token":direct["invitation"]["token"]})[0],200)
+        self.call("cancel_invitation",{"relationship_id":direct["invitation"]["id"]})
+        cancelled,_,_=offer_image()
+        self.call("cancel_invitation",{"relationship_id":cancelled["invitation"]["id"]})
+        unavailable(reference_for(cancelled))
+        expired=issue_reference(self.store,self.key,(self.keys_dir/"identity-1.der").read_bytes(),int(time.time())-300)
+        unavailable(reference_for(expired))
+        unavailable_text=encode(expired).decode()
+        unavailable(unavailable_text)
+
+        # Redemption is durable across restart, existing signed fallback still
+        # works, and no contacts exist until consent to claim.
+        stop(self.backend);self.start_backend()
+        unavailable(reference)
+        self.assertEqual(other("decode_invitation",{"code":fallback}),result)
+        self.assertEqual(other("contacts")["items"],[])
         self.assertEqual(other("claim",{"offer":result["offer"]})["state"],"claimed")
         self.assertEqual(self.call("claimant",{"relationship_id":rid}),identity)
         self.assertEqual(self.call("contacts",{"status":"active"})["items"], [])
@@ -448,6 +492,7 @@ class Installations(unittest.TestCase):
         other("register",{"relationship_id":rid})
         self.assertEqual(self.call("contacts",{"status":"active"})["items"][0]["id"],rid)
         self.assertEqual(other("contacts",{"status":"active"})["items"][0]["id"],rid)
+        unavailable(reference)
         outgoing=self.call("send",{"relationship_id":rid,"body":"Synthetic introduction complete"})
         self.call("deliver",{"message_id":outgoing["id"]})
         self.assertEqual(other("messages",{"direction":"inbound"})["items"][0]["message"]["body"],"Synthetic introduction complete")
@@ -559,7 +604,7 @@ class Installations(unittest.TestCase):
             "schema/reference-v1.sql", "schema/key-lifecycle-v1.sql",
             "runtime/initialize.py", "runtime/blackbook.py", "runtime/local_backend.py", "runtime/reference.py",
             "runtime/outgoing.py", "runtime/key_lifecycle.py", "runtime/recovery.py", "runtime/checkpoint.py",
-            "protocol/v1/install.json", "schema/inbox-v1.sql", "schema/black-book-v1.sql", "protocol/v1/references-v1.schema.json", "protocol/v1/black-book.md", "VERSION","RECOVERY.md","THIRD-PARTY.txt",
+            "protocol/v1/install.json", "schema/inbox-v1.sql", "schema/black-book-v1.sql", "schema/invitation-ref-v1.sql", "protocol/v1/references-v1.schema.json", "protocol/v1/invitation-reference-v1.schema.json", "protocol/v1/black-book.md", "VERSION","RECOVERY.md","THIRD-PARTY.txt",
             "systemd/cypher-backend.service","systemd/cypher-gateway.service",
         }
         self.assertCountEqual(self.members, [(name, True) for name in expected])

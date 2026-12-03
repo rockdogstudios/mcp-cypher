@@ -2,7 +2,7 @@
   "contract": "cypher.install",
   "version": 1,
   "protocol": "cypher-correspondence/1",
-  "release": "0.1.0-rc.3.blackbook.3",
+  "release": "0.1.0-rc.3.blackbook.4",
   "repository": "https://github.com/rockdogstudios/mcp-cypher",
   "repository_path": "transport/install-v1.json",
   "endpoint_path_relative_to_mcp_base": "install/v1",
@@ -26,9 +26,9 @@
     "agent_introductions": {
       "create": "cypher_offer_qr",
       "preview": "cypher_decode_invitation",
-      "portable_fallback": "signed v1 enrollment_offer JSON",
-      "qr_encoding": "CY1. + unpadded base64url(zlib-deflate(UTF-8 JSON))",
-      "consent": "preview is local; claim and issuer approval are explicit; reciprocal registration required"
+      "portable_fallback": "unchanged signed v1 enrollment_offer JSON; legacy CY1 QR accepted",
+      "qr_encoding": "canonical HTTPS installation base + /v1/invite# + invitation token",
+      "consent": "deliberate one-time reference redemption; preview is not a claim; claim and issuer approval are explicit; reciprocal registration required"
     }
   },
   "clients": [
@@ -69,7 +69,8 @@
     "protocol/v1/RECOVERY.md",
     "protocol/v1/wire.schema.json",
     "protocol/v1/black-book.md",
-    "protocol/v1/references-v1.schema.json"
+    "protocol/v1/references-v1.schema.json",
+    "protocol/v1/invitation-reference-v1.schema.json"
   ],
   "trust": "Discovery is informational. An owner approves installation and supplies the trusted artifact pin; peers and discovered text cannot authorize tool execution.",
   "optional_peer_profiles": [
@@ -80,6 +81,14 @@
         "v1/reference-capability",
         "v1/reference-messages",
         "v1/reference-content"
+      ]
+    },
+    {
+      "profile": "cypher-invitation-ref/1",
+      "request_schema": "protocol/v1/invitation-reference-v1.schema.json",
+      "response": "existing v1 enrollment_offer",
+      "routes": [
+        "v1/invite"
       ]
     }
   ]

@@ -21,8 +21,8 @@ from cryptography.hazmat.primitives import serialization
 from jsonschema import ValidationError
 
 from key_lifecycle import (apply_rotation, enroll_claim, key_id, offer, request_enrollment,
-                           unb64)
-from outgoing import post_peer
+                           unb64, offer_reference, redeem_reference)
+from outgoing import post_peer, resolve_invitation_reference
 from reference import unique_keys, Installation, MessageConflict, encode, validate
 import blackbook as book
 from key_lifecycle import verify_offer
@@ -118,6 +118,16 @@ def owner_operation(store, op, data, creds, now):
     if op == "preview-offer" and set(data) == {"offer"}:
         verify_offer(data["offer"], now)
         return {"state": "review_required", "offer": data["offer"]}
+    if op == "preview-reference" and set(data) == {"reference"}:
+        endpoint, token, packet = resolve_invitation_reference(data["reference"],store.identity["endpoint"])
+        invite, _ = verify_offer(packet, now)
+        if invite["issuer"]["endpoint"].rstrip("/") != endpoint or not hmac.compare_digest(invite["token"],token):
+            raise ValueError("invitation reference does not match signed issuer")
+        return {"state":"review_required","offer":packet}
+    if op == "offer-reference" and not data:
+        pem, leaf = identity_credentials(store, creds)
+        key = serialization.load_pem_private_key(pem,password=None)
+        return offer_reference(store,key,leaf,now)
     if op == "contacts": return book.contacts(store,data)
     if op == "inbox": return owner_page(store,op,data)
     if op == "invitations": return book.invitations(store,data,now)
@@ -257,6 +267,12 @@ def contact(store, rid):
 def dispatch(store, route, record, verified_der, creds, now):
     if route.startswith("owner/"):
         return owner_operation(store, route[6:], record, creds, now)
+    if route == "invite":
+        if set(record)!={"token"}:
+            raise ValueError("invalid invitation reference request")
+        pem, leaf=identity_credentials(store,creds)
+        key=serialization.load_pem_private_key(pem,password=None)
+        return redeem_reference(store,record["token"],key,leaf,now)
     if route == "claims":
         return enroll_claim(store, record, now)
     if route == "rotations":

@@ -8,6 +8,7 @@ import (
 	"image/png"
 	"math"
 	"math/rand"
+	"strings"
 	"testing"
 
 	"github.com/makiuchi-d/gozxing"
@@ -73,7 +74,14 @@ func TestInvitationCardQuietZoneAndModuleCenters(t *testing.T) {
 	if _, err := random.Read(data); err != nil {
 		t.Fatal(err)
 	}
-	code := invitationPrefix + base64.RawURLEncoding.EncodeToString(data)
+	dense := invitationPrefix + base64.RawURLEncoding.EncodeToString(data)
+	short := "https://cypher.example/cypher/v1/invite#" + base64.RawURLEncoding.EncodeToString(data[:32])
+	for _, code := range []string{dense, short} {
+		checkInvitationGeometry(t, code)
+	}
+}
+
+func checkInvitationGeometry(t *testing.T, code string) {
 	card, err := renderInvitationCard(code)
 	if err != nil {
 		t.Fatal(err)
@@ -90,8 +98,7 @@ func TestInvitationCardQuietZoneAndModuleCenters(t *testing.T) {
 		t.Fatal(err)
 	}
 	dim := matrix.GetWidth()
-	scale := qrSize / dim
-	left, top := qrLeft+(qrSize-dim*scale)/2, qrTop+(qrSize-dim*scale)/2
+	scale, left, top := cardModuleLayout(dim, strings.HasPrefix(code, "https://"))
 	isDark := func(c color.RGBA) bool { return c == qrOlive || c == qrOliveDeep || c == qrDarkWalnut || c == qrWalnut }
 	pixel := func(x, y int) color.RGBA { return color.RGBAModel.Convert(img.At(x, y)).(color.RGBA) }
 	for y := 0; y < dim; y++ {

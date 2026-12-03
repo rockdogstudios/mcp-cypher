@@ -28,6 +28,7 @@ const (
 	invitationPrefix  = "CY1."
 	maxInvitationJSON = 80000
 	maxInvitationCode = 2300
+	maxReferenceURL   = 384
 	maxImageBase64    = 900000 // Fits in the existing 1 MiB MCP request limit.
 	maxImagePixels    = 4_500_000
 	cardWidth         = 975
@@ -70,6 +71,37 @@ func invitationCode(offer []byte) (string, error) {
 	code := invitationPrefix + base64.RawURLEncoding.EncodeToString(compressed.Bytes())
 	if len(code) > maxInvitationCode {
 		return "", errors.New("invitation exceeds QR capacity")
+	}
+	return code, nil
+}
+
+// The URL fragment carries the existing random invitation capability; it
+// is never sent in an HTTP path or query. The issuer stores only digests.
+func invitationReferenceCode(resource string, offer []byte) (string, error) {
+	var envelope struct {
+		Invitation struct {
+			Token  string `json:"token"`
+			Issuer struct {
+				Endpoint string `json:"endpoint"`
+			} `json:"issuer"`
+		} `json:"invitation"`
+	}
+	if json.Unmarshal(offer, &envelope) != nil || envelope.Invitation.Issuer.Endpoint != resource {
+		return "", errors.New("invalid invitation reference")
+	}
+	token := envelope.Invitation.Token
+	decoded, err := base64.RawURLEncoding.Strict().DecodeString(token)
+	if err != nil || len(decoded) != 32 || base64.RawURLEncoding.EncodeToString(decoded) != token {
+		return "", errors.New("invalid invitation reference")
+	}
+	code := strings.TrimSuffix(resource, "/") + "/v1/invite#" + token
+	if len(code) > maxReferenceURL {
+		return "", errors.New("reference too long; use signed text")
+	}
+	for _, c := range code {
+		if c < 33 || c > 126 {
+			return "", errors.New("reference must be an ASCII HTTPS address")
+		}
 	}
 	return code, nil
 }
@@ -149,8 +181,46 @@ func protectedQRModule(x, y, n int, centers []int) bool {
 	return false
 }
 
+func roundQRCorner(card *image.RGBA, left, top, scale, radius int, right, bottom bool) {
+	// A small quarter-circle cut stays strictly inside the module corner,
+	// leaving the module center, data bits, timing and alignment intact.
+	for y := 0; y < radius; y++ {
+		for x := 0; x < radius; x++ {
+			dx, dy := radius-x, radius-y
+			if dx*dx+dy*dy <= radius*radius {
+				continue
+			}
+			px, py := left+x, top+y
+			if right {
+				px = left + scale - 1 - x
+			}
+			if bottom {
+				py = top + scale - 1 - y
+			}
+			card.Set(px, py, qrCream)
+		}
+	}
+}
+
+// A five-pixel reference grid lands on integral modules at 390px phone
+// and 780px conversation widths. It is much larger than the dense CY1
+// symbol, and avoids fractional-pixel finder distortion.
+func cardModuleLayout(dim int, short bool) (scale, left, top int) {
+	scale = qrSize / dim
+	if short && scale >= 5 {
+		scale = scale / 5 * 5
+	}
+	offset := (qrSize - dim*scale) / 2
+	if short {
+		offset = offset / 5 * 5
+	}
+	return scale, qrLeft + offset, qrTop + offset
+}
+
 func renderInvitationCard(code string) ([]byte, error) {
-	if !strings.HasPrefix(code, invitationPrefix) || len(code) > maxInvitationCode {
+	legacy := strings.HasPrefix(code, invitationPrefix) && len(code) <= maxInvitationCode
+	short := strings.HasPrefix(code, "https://") && len(code) <= maxReferenceURL
+	if !legacy && !short {
 		return nil, errors.New("invitation exceeds QR capacity")
 	}
 	// One pixel per module including the library's four-module quiet zone.
@@ -172,9 +242,7 @@ func renderInvitationCard(code string) ([]byte, error) {
 	draw.Draw(card, card.Bounds(), background, image.Point{}, draw.Src)
 	draw.Draw(card, image.Rect(qrLeft, qrTop, qrLeft+qrSize, qrTop+qrSize), image.NewUniform(qrCream), image.Point{}, draw.Src)
 	dim := matrix.GetWidth()
-	scale := qrSize / dim
-	left := qrLeft + (qrSize-dim*scale)/2
-	top := qrTop + (qrSize-dim*scale)/2
+	scale, left, top := cardModuleLayout(dim, short)
 	symbol := dim - 2*margin
 	version, err := decoder.Version_GetProvisionalVersionForDimension(symbol)
 	if err != nil {
@@ -204,38 +272,43 @@ func renderInvitationCard(code string) ([]byte, error) {
 			}
 			l, t := left+x*scale, top+y*scale
 			draw.Draw(card, image.Rect(l, t, l+scale, t+scale), image.NewUniform(ink), image.Point{}, draw.Src)
-			// Soften only the four extreme corners of each finder frame.
-			// The center of every module, the ring widths and quiet zone
-			// remain dark/light exactly as encoded.
+			// Short references have room for more rounded exposed data
+			// modules. Keep their walnut finder rings square: clipping
+			// finder corners reduced reliable resampled decoding.
+			// Dense CY1 fallback retains its prior one-pixel treatment.
+			finderRadius, dataRadius := 1, 1
+			if short {
+				finderRadius = 0
+				dataRadius = max(1, scale/4)
+			}
 			if finder {
 				if fx == 0 && fy == 0 {
-					card.Set(l, t, qrCream)
+					roundQRCorner(card, l, t, scale, finderRadius, false, false)
 				}
 				if fx == 6 && fy == 0 {
-					card.Set(l+scale-1, t, qrCream)
+					roundQRCorner(card, l, t, scale, finderRadius, true, false)
 				}
 				if fx == 0 && fy == 6 {
-					card.Set(l, t+scale-1, qrCream)
+					roundQRCorner(card, l, t, scale, finderRadius, false, true)
 				}
 				if fx == 6 && fy == 6 {
-					card.Set(l+scale-1, t+scale-1, qrCream)
+					roundQRCorner(card, l, t, scale, finderRadius, true, true)
 				}
 			} else if !protected {
-				// A one-pixel bevel on exposed data corners preserves the
-				// square module center and connected strokes.
 				if x > margin && y > margin && !matrix.Get(x-1, y) && !matrix.Get(x, y-1) {
-					card.Set(l, t, qrCream)
+					roundQRCorner(card, l, t, scale, dataRadius, false, false)
 				}
 				if x < dim-margin-1 && y > margin && !matrix.Get(x+1, y) && !matrix.Get(x, y-1) {
-					card.Set(l+scale-1, t, qrCream)
+					roundQRCorner(card, l, t, scale, dataRadius, true, false)
 				}
 				if x > margin && y < dim-margin-1 && !matrix.Get(x-1, y) && !matrix.Get(x, y+1) {
-					card.Set(l, t+scale-1, qrCream)
+					roundQRCorner(card, l, t, scale, dataRadius, false, true)
 				}
 				if x < dim-margin-1 && y < dim-margin-1 && !matrix.Get(x+1, y) && !matrix.Get(x, y+1) {
-					card.Set(l+scale-1, t+scale-1, qrCream)
+					roundQRCorner(card, l, t, scale, dataRadius, true, true)
 				}
 			}
+
 		}
 	}
 	var buffer bytes.Buffer
@@ -315,13 +388,21 @@ func scanInvitationImage(encoded string) (string, error) {
 	// that panel alone so surrounding typography cannot confuse detection.
 	difference := width*cardHeight - height*cardWidth
 	if width >= 320 && width < 1500 && difference >= -1500 && difference <= 1500 {
-		if result, err := decodeQR(cardPanel(decoded), true); err == nil {
+		panel := cardPanel(decoded)
+		if result, err := decodeQR(panel, false); err == nil {
+			return result, nil
+		}
+		if result, err := decodeQR(panel, true); err == nil {
 			return result, nil
 		}
 		// Restore the card's aligned four-pixel desktop module grid for
 		// fractional chat thumbnails (e.g. a 768px desktop conversation).
 		normalized := resizeQR(decoded, 780, 1600)
-		if result, err := decodeQR(cardPanel(normalized), true); err == nil {
+		panel = cardPanel(normalized)
+		if result, err := decodeQR(panel, false); err == nil {
+			return result, nil
+		}
+		if result, err := decodeQR(panel, true); err == nil {
 			return result, nil
 		}
 		if result, err := decodeQR(normalized, false); err == nil {
@@ -337,8 +418,8 @@ func invitationFailure(message string) *mcp.CallToolResult {
 	return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: string(body)}}}
 }
 
-// Use precisely the existing offer operation, with its original five-minute
-// expiry and persistence. Image presentation never changes the signed offer.
+// Issue the original signed offer with an opt-in one-time redemption ledger.
+// Image presentation never changes the signed offer.
 func (g *Gateway) offerQR(ctx context.Context, args []byte) *mcp.CallToolResult {
 	select {
 	case invitationSlots <- struct{}{}:
@@ -346,13 +427,13 @@ func (g *Gateway) offerQR(ctx context.Context, args []byte) *mcp.CallToolResult 
 	default:
 		return invitationFailure("invitation rendering busy; retry")
 	}
-	status, raw := g.dispatch(ctx, "owner/offer", args, nil)
+	status, raw := g.dispatch(ctx, "owner/offer-reference", args, nil)
 	text := &mcp.TextContent{Text: string(raw)}
 	result := &mcp.CallToolResult{IsError: status != 200, Content: []mcp.Content{text}}
 	if status != 200 {
 		return result
 	}
-	if code, err := invitationCode(raw); err == nil {
+	if code, err := invitationReferenceCode(g.owner.policy.Resource, raw); err == nil {
 		if card, err := renderInvitationCard(code); err == nil {
 			result.Content = []mcp.Content{&mcp.ImageContent{Data: card, MIMEType: "image/png"}, text}
 		}
@@ -384,9 +465,9 @@ func invitationInput(args []byte) (string, string, error) {
 	return name, value, nil
 }
 
-// Scanning is only a local preview. The private backend verifies the original
-// offer's certificate, proof and expiry and returns the exact offer for later
-// explicit consent. It never contacts its issuer or creates a relationship.
+// Scanning and reference redemption are previews only. The private backend
+// resolves short references via the existing direct HTTPS peer transport and
+// verifies the signed offer; neither operation claims or creates a contact.
 func (g *Gateway) decodeInvitation(ctx context.Context, args []byte) *mcp.CallToolResult {
 	select {
 	case invitationSlots <- struct{}{}:
@@ -403,6 +484,14 @@ func (g *Gateway) decodeInvitation(ctx context.Context, args []byte) *mcp.CallTo
 		if err != nil {
 			return invitationFailure(err.Error())
 		}
+	}
+	if strings.HasPrefix(value, "https://") {
+		if len(value) > maxReferenceURL {
+			return invitationFailure("invitation reference too long")
+		}
+		packet, _ := json.Marshal(map[string]string{"reference": value})
+		status, body := g.dispatch(ctx, "owner/preview-reference", packet, nil)
+		return &mcp.CallToolResult{IsError: status != 200, Content: []mcp.Content{&mcp.TextContent{Text: string(body)}}}
 	}
 	raw, err := decodeInvitationCode(value)
 	if err != nil {

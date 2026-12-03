@@ -77,6 +77,7 @@ class Installation:
         if not self.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='inbox_arrivals'").fetchone():
             self.db.executescript((ROOT / 'schema/inbox-v1.sql').read_text())
         self._black_book_migration()
+        self.db.executescript((ROOT / 'schema/invitation-ref-v1.sql').read_text())
         self.db.create_function('fold', 1, lambda value: (value or '').casefold(), deterministic=True)
 
     def _black_book_migration(self):
