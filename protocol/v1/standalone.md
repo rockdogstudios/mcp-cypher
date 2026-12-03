@@ -40,7 +40,7 @@ Import the versioned peer and hostname TLS credential pair through the same encr
 
 ## Fast path — agent prepares a compatible existing host
 
-After owner approval and host-protected credentials have been provisioned, the agent writes one **nonsecret** reviewed manifest. Real paths, hostname, listen port, actual client callback, and exact granted scopes come from the existing host/client. Use a new state directory under a private service-owned parent. For native passkeys the bootstrap destination is a new file in a private owner-service tmpfs directory (e.g. agent-created /run staging); the secret never appears in command output.
+After owner approval and host-protected credentials have been provisioned, the agent writes one **nonsecret** installation manifest. Real paths, hostname, listen port, actual client callback, and exact granted scopes come from the existing host/client. Use a new state directory under a private service-owned parent. For native passkeys the bootstrap destination is a new file in a private owner-service tmpfs directory (e.g. agent-created /run staging); the secret never appears in command output.
 
 ```json
 {
