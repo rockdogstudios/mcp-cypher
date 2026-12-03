@@ -2,6 +2,8 @@
 
 A checkpoint preserves one owner's identity, relationships, notes, message history, outbox and outstanding rotation notices. It contains public identity metadata and the client certificate, a Fernet-encrypted SQLite snapshot and the signing key in password-encrypted PKCS#8. The service TLS key and OAuth client secret stay with the host credential manager. This implementation holds the snapshot in memory; budget for multiple copies of the database and verify available RAM before a large backup.
 
+For the commands below, verify the matching `offline_admin` archive against the trusted release checksum and extract it into a separate empty private directory. Run the commands there using CPython 3.11/3.12 with SQLite serialization, cryptography, jsonschema, PyJWT and the private SQLCipher driver pinned in `storage-requirements.txt`. A fresh gateway installation only needs the native archive.
+
 ## Optional recovery custody
 
 New installations may use the existing owner-controlled secret facility without creating a mandatory recovery bundle. If stronger independent recovery is desired, the agent sets it up privately through the owner’s existing recoverable store; no raw keys or codes in chat. A host-bound secret alone is not off-host recovery. Before irreversible migration or host loss, verify any promised owner-controlled recovery. An independent security key/passkey on another owner-controlled authenticator is useful for owner access; it does not replace custody of the separate signing and storage credentials.
@@ -28,7 +30,7 @@ python3 runtime/checkpoint.py backup --database /var/lib/cypher/owner.sqlite \
 1. Fence the former writer and reserve the same public service identity and HTTPS endpoint. Obtain the newest authorized archive digest independently. A digest supplied alongside a stale archive cannot prove freshness.
 2. Run restore under the service UID with the two recovery credentials and a new or securely retained independent 32-byte `owner-storage-key` from the host credential facility. The destination parent must be private and have room for the new database. The command prints a newly allocated recovery directory and refuses a mismatched digest, owner, key or database.
 3. The directory contains `owner.sqlite` and private `credentials/identity-<version>.{key,der}`. The database is encrypted under the supplied storage credential; the restored signing material in credentials/ is plaintext staging material requiring the existing protected import. The storage credential is not copied into this directory. Import that pair into the host's encrypted credential manager. Use a private memory-backed staging volume for the restore when the database fits, or an encrypted private volume. Retire the staging credentials after verifying secure import.
-4. With both services stopped, point the backend at the recovered database and provision credentials for its actual key version. Restore service TLS and introspection settings. Start the native gateway, or the older backend then gateway when performing rollback. Verify the owner identity and MCP discovery, confirm a known peer's pin and private note, retry pending rotation notices in order, and deliver an existing queued message. Verify its receipt before resuming normal traffic.
+4. With all writers stopped, point the gateway (or legacy backend) at the recovered database and provision credentials for its actual key version. Restore service TLS and introspection settings. Start the native gateway, or the older backend then gateway when performing rollback. Verify the owner identity and MCP discovery, confirm a known peer's pin and private note, retry pending rotation notices in order, and deliver an existing queued message. Verify its receipt before resuming normal traffic.
 
 ```sh
 python3 runtime/checkpoint.py restore --checkpoint /private/backup/cypher-001.zip \
@@ -41,7 +43,7 @@ Retain the previous binary bundle, matching settings and a verified pre-upgrade 
 
 ## Rotate an installation signing key
 
-First review or block outstanding pending registrations. Stage matching private `identity-N.key` and `identity-N.der` credentials for the next version alongside the active pair. Update the backend unit's encrypted credential entries and restart it so the next version will be available. Take a verified checkpoint, then run the following local command with both pairs available. It validates the replacement leaf and atomically commits the version and dual-signed notices in SQLite. A retry without another staged version fails closed.
+First review or block outstanding pending registrations. Stage matching private `identity-N.key` and `identity-N.der` credentials for the next version alongside the active pair. Update the gateway (or legacy backend) unit's encrypted credential entries and restart it so the next version will be available. Take a verified checkpoint, then run the following local command with both pairs available. It validates the replacement leaf and atomically commits the version and dual-signed notices in SQLite. A retry without another staged version fails closed.
 
 ```sh
 python3 runtime/checkpoint.py rotate --database /var/lib/cypher/owner.sqlite --owner=OWNER_ID

@@ -132,7 +132,7 @@ Optional stronger security: add another independently controlled passkey/securit
 
 ## Migration and rollback (offline, owner-approved only)
 
-From legacy plaintext RC.2/RC.3, first fence the old writer and check no live journal/WAL, verify genuine independently recoverable custody before irreversible migration, retain the original database byte-for-byte and old binary/config. Use the packaged optional cold-admin adapter, which requires CPython 3.11/3.12, cryptography/jsonschema/PyJWT/SQLite serialization, and the pinned `storage-requirements.txt` (install only into a private dependency directory):
+From legacy plaintext RC.2/RC.3, first fence the old writer and check no live journal/WAL, verify genuine independently recoverable custody before irreversible migration, retain the original database byte-for-byte and old binary/config. For migration, backup, restore, rotation or an endpoint move, obtain the optional offline administration archive listed under `offline_admin` in the matching release manifest. Verify its SHA-256 against the trusted release checksum, extract it into a separate empty private directory, and run the commands below from that directory. The adapter requires CPython 3.11/3.12, cryptography/jsonschema/PyJWT/SQLite serialization, and the pinned `storage-requirements.txt` (install only into a private dependency directory):
 ```sh
 python3 -m pip install --no-deps --only-binary=:all: --require-hashes --target /private/deps -r storage-requirements.txt
 PYTHONPATH=/private/deps python3 runtime/migrate_storage.py --source /private/old/owner.sqlite \\
