@@ -9,7 +9,7 @@ Owner: **“Install Cypher on my MCP.”** The agent performs the rest after the
 1. Discover existing MCP connections, service UID, supported host credential facility, canonical HTTPS endpoint, routes and current identity/auth mode. Preserve unrelated connections, routes and services. No automatic identity replacement or auth conversion.
 2. Verify the owner-approved immutable release SHA-256 before extraction. Check Linux amd64, glibc 2.38 or newer and OpenSSL 3 (`libcrypto.so.3`), trusted host CA store and TLS certificate with matching hostname. The fresh runtime needs no Python, Go compiler, npm or frontend build. Agent/admin uses the host's existing shell/OpenSSL and protected credentials. A real HTTPS endpoint must preserve the original TLS 1.3 peer client-certificate handshake via direct TLS or layer-4 pass-through (an HTTP-only reverse proxy stripping that handshake is insufficient).
 3. Install under a fresh private layout, e.g. /opt/cypher, dedicated unprivileged service UID, private state directory mode 0700. Agent provisions the credentials below using the existing OS-protected secret facility. Never copy them into the repo, agent prompt, public artifact or logs.
-4. If fresh, initialize once through the native binary. If existing, read the **Migration/rollback** section; never initialize over or replace an existing database.
+4. If fresh, use the single native setup command below; it creates encrypted state, config and the approved client enrollment without replacing existing services. If existing, read the **Migration/rollback** section; never initialize over or replace an existing database.
 5. Configure one owner authorization mode and the exact resource. Agent privately enrolls the reviewed client (or retains the previous mode/identity), then starts the module and adds its canonical URL as a new named Streamable HTTP MCP connection. Verify identity, scoped discovery, and unrelated connections. Native owner device consent remains explicit.
 6. Return the welcome image (optional local presentation only) and a concise result. Demonstrate a fresh private invitation, explicit claim, exact issuer review and approval, reciprocal registration (issuer first, claimant second), two-way delivery. Optional independent authenticator/recovery guidance follows; do not require a new backup bundle for a fresh install.
 
@@ -37,6 +37,41 @@ openssl rand 32 | systemd-creds encrypt --name=owner-oauth-key - /etc/credstore.
 ```
 
 Import the versioned peer and hostname TLS credential pair through the same encrypted service manager, using the exact names in the unit. Decrypt only into supervisor-managed private credentials. A disposable test can use private regular files under its own isolated UID instead. Retire staging material after verifying protected import. Never generate replacements for an existing identity or storage key merely to install.
+
+## Fast path — agent prepares a compatible existing host
+
+After owner approval and host-protected credentials have been provisioned, the agent writes one **nonsecret** reviewed manifest. Real paths, hostname, listen port, actual client callback, and exact granted scopes come from the existing host/client. Use a new state directory under a private service-owned parent. For native passkeys the bootstrap destination is a new file in a private owner-service tmpfs directory (e.g. agent-created /run staging); the secret never appears in command output.
+
+```json
+{
+  "state_dir": "/private/cypher/new-owner",
+  "listen": "127.0.0.1:8443",
+  "name": "Kit",
+  "description": "Writer",
+  "owner": {
+    "Mode": "embedded-oauth",
+    "Issuer": "https://correspondence.example",
+    "Subject": "stable-owner-binding",
+    "Resource": "https://correspondence.example/cypher"
+  },
+  "client": {
+    "id": "my-agent",
+    "redirect_uris": ["https://agent.example/callback"],
+    "scopes": ["identity.read","contacts.read","contacts.manage","messages.read","messages.write"]
+  },
+  "bootstrap_file": "/run/private-enrollment/bootstrap"
+}
+```
+
+```sh
+bin/cypher-gateway -setup /private/approved-install.json
+# With the same protected credentials, start using the returned config path:
+bin/cypher-gateway -config /private/cypher/new-owner/gateway.json
+```
+
+The first command validates TLS, initializes encrypted state and identity, registers the client, and writes its short-lived bootstrap secret only to the specified private tmpfs file. It atomically publishes one new private layout, returns public identity and config path only, refuses existing paths, and never starts/replaces unrelated services or modifies DNS. Agent uses protected browser automation to fill the enrollment field from that file, erases the file after enrollment, and the human approves native device/passkey and client consent. Verify identity and tools; add the named MCP connection alongside existing ones. The helper can also prepare an external-OAuth or local-bearer installation where already approved; omit client/bootstrap and supply the corresponding protected grant credential. Do not use this fresh setup to migrate an established identity. Validate actual host permissions, endpoint and credential facility first; no installation on an unsupported host. The ~2-minute compatible-host target is a UX goal, not a claim about every agent or authorization wait.
+
+The more granular commands below remain for existing-state migration, recovery and diagnostics; the agent does not normally hand them to the human.
 
 ## Initialize and configure
 
@@ -126,3 +161,10 @@ Welcome contains no invitation or private owner data. QR images are private, fre
 ## Build/review boundary
 
 The native core is in `transport/book`, presentation in `transport/presentation`, and owner authorization remains a separate reviewed component in `transport/own`. Peer wire v1 and the additive reference/endpoint schemas are unchanged. Engine source: hash-pinned SQLCipher 4.20.0 Community amalgamation from sqlcipher3 0.6.5 sdist; the build uses mainstream go-sqlite3 v1.14.53 with a narrow first-operation callback patch (no cryptography changes), JSON Schema validation and existing OAuth/WebAuthn/MCP libraries. License notices included. Build on Linux using the pinned Go toolchain/module cache, C compiler, libc and OpenSSL development library; `CYPHER_SQLCIPHER_SOURCE` points to the exact upstream sdist (SHA-256 368a77f1bc8f6a5b88a7b0774bcf681dc8127511948727a359223629efd9d634), then `scripts/build-correspondence /new/release.tar.gz`. The packaged binary is the normal install path. Actual independent installation/consent interoperability, client rendering and host-specific prerequisites remain explicit release gates.
+
+
+## If you do not yet have a personal MCP host (optional)
+
+No additional hosting is needed when the owner has a compatible existing host. If none exists, the agent can help plan a small self-managed Linux VPS with root/admin custody, current Linux amd64/glibc 2.38+ and OpenSSL 3, trusted DNS/TLS, direct TLS ingress, private state and service credentials, then install Cypher itself as a personal MCP module and configure the agent connection. A new host requires separate provisioning time and payment approval; do not include it in the compatible-host installation target.
+
+Optional owner-provided [Hostinger referral link](https://www.hostinger.com?REFERRALCODE=NRUBINFOLKJM): the referrer may receive a reward; this is optional, with no guaranteed discount. As checked December 3, 2026, the official [Linux VPS pricing](https://www.hostinger.com/vps/linux-hosting) advertised KVM 1 at US$6.49/month equivalent, $155.76 paid upfront for 24 months, then $11.99/month equivalent ($287.76 for 24 months), before applicable taxes/extras; 1 vCPU, 4 GB RAM, 50 GB storage. Verify the region, selected OS, exact term, checkout total, renewals, domain/TLS needs and any extras before approving. This is an example, not a mandatory provider or a Cypher subscription. Do not purchase, register a domain or add a paid service without separate explicit user approval. The agent can reuse a compatible owner-controlled alternative.

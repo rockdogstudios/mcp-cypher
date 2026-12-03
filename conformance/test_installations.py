@@ -151,6 +151,7 @@ class Installations(unittest.TestCase):
             package.extractall(cls.installed, filter="data")
         cls.gateway = cls.installed / "bin/cypher-gateway"
         cls.native = ".native." in (cls.installed/"VERSION").read_text()
+        cls.setup_supported = (cls.installed/"setup.example.json").is_file()
         cls.second = Path(cls.bin.name)/"second"
         subprocess.run(["go","build","-o",cls.second,ROOT/"conformance/gopair/main.go",ROOT/"conformance/gopair/schema.go"],check=True)
 
@@ -173,7 +174,7 @@ class Installations(unittest.TestCase):
         self.token=secrets.token_urlsafe(32)
         secret=secrets.token_urlsafe(32).encode()
         # Chromium accepts ordinary ECDSA HTTPS certificates; peer signing keys stay Ed25519.
-        service_signer=ec.generate_private_key(ec.SECP256R1()) if self._testMethodName=="test_embedded_owner_lifecycle" else Ed25519PrivateKey.generate()
+        service_signer=ec.generate_private_key(ec.SECP256R1()) if self._testMethodName in ("test_embedded_owner_lifecycle","test_agent_setup_fresh") else Ed25519PrivateKey.generate()
         service,key=credential(self.dir,"public",service_signer,Usage.SERVER_AUTH)
         self.service=service
         private_write(self.edge_dir/"tls.crt",service.read_bytes())
@@ -549,6 +550,53 @@ class Installations(unittest.TestCase):
             for name,raw in variants.items():
                 private_write(Path(capture)/name,raw)
 
+    def test_agent_setup_fresh(self):
+        if not self.setup_supported:self.skipTest("automated native setup")
+        # No real service changes; two fresh isolated owner preparations.
+        for mode in ("local-bearer","embedded-oauth"):
+            folder=self.dir/("setup-"+mode);folder.mkdir(mode=0o700)
+            keys=folder/"credentials";keys.mkdir(mode=0o700)
+            for name in ("tls.crt","tls.key"):private_write(keys/name,(self.edge_dir/name).read_bytes())
+            key=Ed25519PrivateKey.generate();cert,pem=credential(folder,"peer",key,Usage.CLIENT_AUTH)
+            private_write(keys/"identity-1.key",pem.read_bytes());private_write(keys/"identity-1.der",x509.load_pem_x509_certificate(cert.read_bytes()).public_bytes(serialization.Encoding.DER))
+            private_write(keys/storage.KEY_NAME,os.urandom(32))
+            with socket.socket() as probe:probe.bind(("127.0.0.1",0));port=probe.getsockname()[1]
+            host="cypher-release.test" if os.environ.get("CYPHER_DISPOSABLE_MACHINE") else "127.0.0.1"
+            origin=f"https://{host}:{port}";address=origin+"/cypher";state=folder/"state"
+            owner={"Mode":mode,"Resource":address,"Subject":"synthetic-setup-owner"}
+            m={"state_dir":str(state),"listen":f"127.0.0.1:{port}","name":"Setup review","description":"Synthetic","owner":owner}
+            token=secrets.token_urlsafe(32)
+            if mode=="local-bearer":
+                private_write(keys/"owner-token-grant",encode({"resource":address,"subject":owner["Subject"],"sha256":hashlib.sha256(token.encode()).hexdigest(),"expires_at":int(time.time())+900,"scopes":["identity.read"]}))
+            else:
+                private_write(keys/"owner-oauth-key",os.urandom(32));owner["Issuer"]=origin
+                m["client"]={"id":"synthetic-agent","redirect_uris":["http://127.0.0.1:17897/callback"],"scopes":["identity.read"]}
+                m["bootstrap_file"]=str(folder/"bootstrap")
+            manifest=folder/"approved.json";private_write(manifest,encode(m))
+            env={**os.environ,"CREDENTIALS_DIRECTORY":str(keys)}
+            began=time.monotonic()
+            proc=subprocess.run([self.gateway,"-setup",manifest],env=env,capture_output=True,check=True)
+            result=json.loads(proc.stdout);self.assertEqual(result["state"],"prepared")
+            self.assertEqual(result["owner_consent_required"],mode=="embedded-oauth")
+            self.assertFalse((state/"owner.sqlite").read_bytes().startswith(storage.SQLITE_HEADER))
+            if mode=="embedded-oauth":
+                secret=(folder/"bootstrap").read_bytes();self.assertGreater(len(secret),30)
+                self.assertNotIn(secret,proc.stdout);self.assertNotIn(secret,(state/"auth/owner-auth.sqlite").read_bytes())
+                self.assertEqual((folder/"bootstrap").stat().st_mode&0o777,0o600)
+                (folder/"bootstrap").unlink() # synthetic test cleanup, secret never logged
+            old=(state/"owner.sqlite").read_bytes()
+            self.assertNotEqual(subprocess.run([self.gateway,"-setup",manifest],env=env,capture_output=True).returncode,0)
+            self.assertEqual((state/"owner.sqlite").read_bytes(),old)
+            gw=self.start([self.gateway,"-config",result["config"]],env=env)
+            if mode=="local-bearer":
+                self.await_ready(gw,lambda:self.http(address,"owner/identity",{},headers={"Authorization":"Bearer "+token})[0]==200)
+                self.assertEqual(self.peer_call(address,token,"identity"),result["identity"])
+            else:
+                # Device passkey and exact owner consent are separate from automated preparation.
+                self.await_ready(gw,lambda:self.http(address,"owner/identity",{},headers={"Authorization":"Bearer "+token})[0]==401)
+            self.assertEqual(self.call("identity"),self.identity) # unrelated existing owner intact
+            print(f"Fresh {mode} automated preparation and service smoke: {time.monotonic()-began:.3f}s (synthetic, no human time)",flush=True)
+
     def test_native_local_presentation(self):
         if not self.native:self.skipTest("native presentation configuration")
         # Real packaged gateway; local configured artwork/palette only.
@@ -788,6 +836,7 @@ class Installations(unittest.TestCase):
         if self.native:
             expected.difference_update({"runtime/initialize.py","runtime/blackbook.py","runtime/local_backend.py","runtime/outgoing.py","systemd/cypher-backend.service"})
             expected.update({"runtime/storage_admin.py","presentation/card.svg","presentation/card.png","presentation/welcome.svg","presentation/welcome.png","presentation/style.example.json"})
+        if self.setup_supported:expected.add("setup.example.json")
         self.assertCountEqual(self.members, [(name, True) for name in expected])
 
     @unittest.skipUnless(os.environ.get("CYPHER_OWNER_BROWSER"), "optional isolated native WebAuthn browser fixture")

@@ -39,7 +39,7 @@ if [ -n "${CYPHER_NATIVE_LIBDIR:-}" ]; then
     native=$(realpath -e -- "$CYPHER_NATIVE_LIBDIR")
     # Only the pinned, temporarily vendored driver source is patched.
     python3 "$project/scripts/sqlcipher-driver-overlay.py" "$inputs/transport"
-    set -- "$@" --ro-bind "$native" /review/native-sqlcipher --ro-bind /usr/include /usr/include --setenv CYPHER_NATIVE_GO 1
+    set -- "$@" --ro-bind "$native" /review/native-sqlcipher --ro-bind /usr/include /usr/include --ro-bind /usr/libexec /usr/libexec --setenv CYPHER_NATIVE_GO 1
 fi
 if [ "${CYPHER_GO_ONLY:-}" = 1 ]; then
     set -- "$@" --setenv CYPHER_GO_ONLY 1

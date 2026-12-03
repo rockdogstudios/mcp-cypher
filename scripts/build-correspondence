@@ -81,6 +81,7 @@ def build(destination):
         files["presentation/style.example.json"]=ROOT/"transport/presentation/style.example.json"
         files["VERSION"] = ROOT/"deployment/VERSION"
         files["storage-requirements.txt"] = ROOT/"deployment/storage-requirements.txt"
+        files["setup.example.json"] = ROOT/"deployment/setup.example.json"
         for service in ("cypher-gateway.service",):
             files["systemd/"+service] = ROOT/"deployment/systemd"/service
         files["RECOVERY.md"] = ROOT/"protocol/v1/RECOVERY.md"

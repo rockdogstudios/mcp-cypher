@@ -32,6 +32,7 @@ func run() error {
 	admin := flag.String("auth-admin", "", "offline embedded authority action: bootstrap, recover or register-client")
 	welcome := flag.Bool("welcome", false, "emit local welcome PNG; no identity or credentials are included")
 	welcomeStyle := flag.String("style", "", "optional local style JSON for welcome")
+	setup := flag.String("setup", "", "prepare one fresh approved owner from a nonsecret manifest; does not start services")
 	storageAdmin := flag.String("storage-admin", "", "offline storage action: initialize")
 	dbPath := flag.String("database", "", "new encrypted owner database for initialize")
 	endpointURL := flag.String("endpoint", "", "canonical owner resource for initialize")
@@ -59,6 +60,16 @@ func run() error {
 	root := filepath.Dir(filepath.Dir(executable))
 	credential := func(name string) ([]byte, error) {
 		return transport.Credential(os.Getenv("CREDENTIALS_DIRECTORY"), name)
+	}
+	if *setup != "" {
+		if *storageAdmin != "" || *admin != "" || *filename != "" {
+			return errors.New("setup cannot be combined with another action")
+		}
+		result, e := prepareSetup(*setup, root, credential)
+		if e != nil {
+			return e
+		}
+		return json.NewEncoder(os.Stdout).Encode(result)
 	}
 	if *storageAdmin != "" {
 		if *storageAdmin != "initialize" || *admin != "" {

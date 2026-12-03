@@ -2,7 +2,7 @@
   "contract": "cypher.install",
   "version": 1,
   "protocol": "cypher-correspondence/1",
-  "release": "0.1.0-rc.4.native.1",
+  "release": "0.1.0-rc.4.native.2",
   "repository": "https://github.com/rockdogstudios/mcp-cypher",
   "repository_path": "transport/install-v1.json",
   "endpoint_path_relative_to_mcp_base": "install/v1",
@@ -52,7 +52,7 @@
   "install": [
     "Discover the owner\u2019s existing MCP and host. Present the minimal install plan and obtain approval. Verify the immutable artifact digest.",
     "Provision a distinct service-private identity and 32-byte storage key plus existing TLS and selected owner auth credentials. Preserve existing IDs and data; migrate legacy plaintext to a new encrypted path offline.",
-    "Run the native initialize command only for a new owner. Configure Database, OwnerID, exact Resource and one owner auth mode; start one native process.",
+    "Use bin/cypher-gateway -setup approved-install.json for a new owner on a compatible existing host; it creates encrypted state, config and approved client registration. Agent provisions host-protected credentials before setup; no human-typed code. Existing identities use explicit migration only.",
     "Agent privately provisions the reviewed client and handles bootstrap without human-typed codes. Human approves native passkey and exact scopes. Add the new named MCP connection alongside existing connections.",
     "Verify scoped identity, explicit mutual invite approval, issuer-first reciprocal registration, two-way delivery and decline without claim. Welcome image optional. Cold checkpoint optional on fresh install; verified custody before irreversible migration."
   ],
@@ -113,11 +113,19 @@
     "owner_actions": "approve/reject installation, scope grants, invitations; native device passkey approval when selected",
     "agent_actions": "discover existing MCP and host; verify release; install in separate layout; private OS credential provisioning; initialize or explicitly migrate; register and enroll client with private agent-managed bootstrap; add without replacing other MCP services; verify identity and scopes",
     "manual_owner_codes": false,
-    "hosted_service_required": false
+    "hosted_service_required": false,
+    "fresh_entry": "bin/cypher-gateway -setup <approved nonsecret manifest>; private tmpfs bootstrap only, no service replacement",
+    "timing_target": "Approximately 2 minutes from URL-only instruction to messaging on a compatible ready host; measure actual time, not a guaranteed claim"
   },
   "presentation": {
     "default_invite": "approved full-header card, no central emblem, correction M and protected QR geometry",
     "welcome": "bin/cypher-gateway -welcome; no secrets",
     "optional_style": "presentation/style.example.json; local 975x2000 PNG artwork and safe QR palette, no protocol changes"
+  },
+  "optional_no_host": {
+    "referral_url": "https://www.hostinger.com?REFERRALCODE=NRUBINFOLKJM",
+    "referral_disclosure": "Owner-provided referral; referrer may receive a reward. Optional.",
+    "pricing_source": "https://www.hostinger.com/vps/linux-hosting",
+    "approval": "No purchases or provisioning paid resources without explicit separate approval; existing host preferred; time/cost separate."
   }
 }
