@@ -24,6 +24,14 @@ if [ -n "${CYPHER_QR_CAPTURE_DIR:-}" ]; then
     test -d "$captures"
     set -- "$@" --bind "$captures" /review-qr --setenv CYPHER_QR_CAPTURE_DIR /review-qr
 fi
+# Explicit, previously verified installation-private driver; do not mount host home.
+if [ -n "${CYPHER_SQLCIPHER_MODULE:-}" ]; then
+    driver=$(realpath -e -- "$CYPHER_SQLCIPHER_MODULE")
+    set -- "$@" --ro-bind "$driver" /review/sqlcipher --setenv PYTHONPATH /review/sqlcipher
+fi
+if [ "${CYPHER_BENCHMARK_ONLY:-}" = 1 ]; then
+    set -- "$@" --setenv CYPHER_BENCHMARK_ONLY 1
+fi
 bwrap --unshare-all --die-with-parent --new-session --clearenv "$@" \
     --ro-bind /usr/bin /usr/bin --ro-bind /usr/lib /usr/lib --ro-bind /usr/lib64 /usr/lib64 \
     --ro-bind "$goroot" /toolchain --symlink usr/bin /bin --symlink usr/lib /lib \
@@ -38,6 +46,10 @@ bwrap --unshare-all --die-with-parent --new-session --clearenv "$@" \
     --chdir /cypher -- /bin/sh -ec '
         echo "127.0.0.1 localhost cypher-release.test" > /etc/hosts
         cat /proc/sys/kernel/random/uuid | tr -d "-" > /etc/machine-id
-        python3 -m unittest discover -s conformance -v
-        go -C /cypher/transport test -count=1 ./...
+        if [ "${CYPHER_BENCHMARK_ONLY:-}" = 1 ]; then
+            python3 conformance/benchmark_installations.py
+        else
+            python3 -m unittest discover -s conformance -v
+            go -C /cypher/transport test -count=1 ./...
+        fi
     '

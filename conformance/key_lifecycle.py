@@ -206,6 +206,9 @@ def rotate_owner(installation, old_key, new_key, new_der, now):
     db = installation.db
     with db:
         db.execute("BEGIN IMMEDIATE")
+        if db.execute("""SELECT 1 FROM endpoint_notices n JOIN contacts c ON c.id=n.contact_id
+                      WHERE c.status='active' AND n.acknowledged_at IS NULL""").fetchone():
+            raise ValueError("deliver endpoint notices before key rotation")
         if db.execute("SELECT 1 FROM contacts WHERE status='pending'").fetchone():
             raise ValueError("complete or explicitly block pending registrations before rotation")
         changed = db.execute("UPDATE identity SET public_key=?,key_version=? WHERE id=? AND public_key=? AND key_version=?",

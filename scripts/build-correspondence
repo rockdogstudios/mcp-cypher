@@ -9,8 +9,8 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-RUNTIME = ("initialize", "blackbook", "local_backend", "reference", "outgoing", "key_lifecycle", "recovery", "checkpoint")
-CONTRACT = ("schema/reference-v1.sql", "schema/key-lifecycle-v1.sql", "schema/inbox-v1.sql", "schema/black-book-v1.sql", "schema/invitation-ref-v1.sql", "protocol/v1/wire.schema.json", "protocol/v1/references-v1.schema.json", "protocol/v1/invitation-reference-v1.schema.json", "protocol/v1/black-book.md")
+RUNTIME = ("initialize", "blackbook", "local_backend", "reference", "outgoing", "key_lifecycle", "recovery", "checkpoint", "storage", "migrate_storage", "endpoint")
+CONTRACT = ("schema/endpoint-migration-v1.sql", "protocol/v1/endpoint-migration-v1.schema.json","schema/reference-v1.sql", "schema/key-lifecycle-v1.sql", "schema/inbox-v1.sql", "schema/black-book-v1.sql", "schema/invitation-ref-v1.sql", "protocol/v1/wire.schema.json", "protocol/v1/references-v1.schema.json", "protocol/v1/invitation-reference-v1.schema.json", "protocol/v1/black-book.md")
 
 
 def build(destination):
@@ -46,6 +46,7 @@ def build(destination):
         files["THIRD-PARTY.txt"] = legal
         files["protocol/v1/install.json"] = module/"install-v1.json"
         files["VERSION"] = ROOT/"deployment/VERSION"
+        files["storage-requirements.txt"] = ROOT/"deployment/storage-requirements.txt"
         for service in ("cypher-backend.service","cypher-gateway.service"):
             files["systemd/"+service] = ROOT/"deployment/systemd"/service
         files["RECOVERY.md"] = ROOT/"protocol/v1/RECOVERY.md"

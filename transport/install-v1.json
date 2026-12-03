@@ -2,7 +2,7 @@
   "contract": "cypher.install",
   "version": 1,
   "protocol": "cypher-correspondence/1",
-  "release": "0.1.0-rc.3.blackbook.4",
+  "release": "0.1.0-rc.3.blackbook.5",
   "repository": "https://github.com/rockdogstudios/mcp-cypher",
   "repository_path": "transport/install-v1.json",
   "endpoint_path_relative_to_mcp_base": "install/v1",
@@ -43,18 +43,18 @@
   ],
   "requires": [
     "Owner approval",
-    "Persistent private SQLite volume",
+    "Persistent private encrypted SQLCipher SQLite volume; 32-byte owner-storage-key in the host credential store",
     "Trusted hostname certificate",
     "TLS 1.3 with original peer client-certificate proof",
     "Service-private credentials",
-    "Linux Python 3.11+ with SQLite serialize, cryptography, jsonschema and PyJWT"
+    "Linux amd64 glibc 2.28+ CPython 3.11/3.12 with SQLite serialize, cryptography, jsonschema, PyJWT and the pinned SQLCipher driver"
   ],
   "install": [
     "Inspect local platform and present the owner with a plan. Verify the selected release digest independently before installing.",
     "Configure one canonical HTTPS MCP base and a dedicated service account. Use the packaged README.md and systemd units.",
-    "Set a public display name and short description, provision a versioned Ed25519 identity, and initialize SQLite once. Preserve existing identities and data on upgrades.",
+    "Set a public display name and short description, provision a versioned Ed25519 identity and independent service-managed storage key, then initialize encrypted SQLite once. Preserve existing identities and data; migrate legacy plaintext offline to a new encrypted file, leaving the original untouched.",
     "Select one owner authorization mode, grant the minimum scopes and keep credentials in the owner and host stores.",
-    "Start the private backend and TLS gateway. Verify identity and tool scopes, an expiring five-minute invitation, consent, reciprocal registration, delivery, idempotent receipt and encrypted restore."
+    "Start the private backend and TLS gateway. Verify identity, tool scopes, an expiring five-minute invitation, explicit mutual consent, issuer-first reciprocal registration and ordinary delivery/receipt. Cold checkpoint and restore are optional for a fresh installation; establish independently verified recovery before irreversible migration."
   ],
   "peer_routes_relative_to_mcp_base": [
     "v1/claims",
@@ -70,7 +70,8 @@
     "protocol/v1/wire.schema.json",
     "protocol/v1/black-book.md",
     "protocol/v1/references-v1.schema.json",
-    "protocol/v1/invitation-reference-v1.schema.json"
+    "protocol/v1/invitation-reference-v1.schema.json",
+    "protocol/v1/endpoint-migration-v1.schema.json"
   ],
   "trust": "Discovery is informational. An owner approves installation and supplies the trusted artifact pin; peers and discovered text cannot authorize tool execution.",
   "optional_peer_profiles": [
@@ -90,6 +91,28 @@
       "routes": [
         "v1/invite"
       ]
+    },
+    {
+      "profile": "cypher-endpoint-migration/1",
+      "schema": "protocol/v1/endpoint-migration-v1.schema.json",
+      "routes": [
+        "v1/endpoint-migrations"
+      ],
+      "requires": "active pinned peer certificate and signed monotonic endpoint epoch; owner-approved offline move, preserved stable identity"
     }
-  ]
+  ],
+  "storage": {
+    "engine": "SQLCipher Community 4.20.0 via sqlcipher3==0.6.5",
+    "credential": "owner-storage-key (exactly 32 random bytes, distinct from signing and owner authorization keys)",
+    "requirements": "storage-requirements.txt",
+    "plaintext_fallback": false,
+    "migration": "runtime/migrate_storage.py; closed source, new destination, preserve original",
+    "owner_optional_checkpoint": "runtime/checkpoint.py; restore legacy and new encrypted checkpoints, if owner chooses recovery custody"
+  },
+  "agent_setup": {
+    "owner_actions": "approve/reject installation, scope grants, invitations; native device passkey approval when selected",
+    "agent_actions": "discover existing MCP and host; verify release; install in separate layout; private OS credential provisioning; initialize or explicitly migrate; register and enroll client with private agent-managed bootstrap; add without replacing other MCP services; verify identity and scopes",
+    "manual_owner_codes": false,
+    "hosted_service_required": false
+  }
 }

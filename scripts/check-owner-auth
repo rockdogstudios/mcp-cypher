@@ -29,6 +29,11 @@ if [ -n "$sdk" ]; then
     set -- "$@" --ro-bind "$sdk" /review/agent/node_modules --setenv CYPHER_OWNER_SDK_MODULE /review/agent/node_modules/@modelcontextprotocol/sdk
 fi
 # No home, existing system state, real credentials, or external network.
+# Explicit, previously verified installation-private driver; do not mount host home.
+if [ -n "${CYPHER_SQLCIPHER_MODULE:-}" ]; then
+    driver=$(realpath -e -- "$CYPHER_SQLCIPHER_MODULE")
+    set -- "$@" --ro-bind "$driver" /review/sqlcipher --setenv PYTHONPATH /review/sqlcipher
+fi
 bwrap --unshare-all --die-with-parent --new-session --clearenv "$@" \
   --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
   --dev /dev --proc /proc --tmpfs /tmp --tmpfs /etc --ro-bind /etc/fonts /etc/fonts \

@@ -14,7 +14,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-const ReleaseVersion = "0.1.0-rc.3.blackbook.4"
+const ReleaseVersion = "0.1.0-rc.3.blackbook.5"
 
 type ownerTool struct {
 	scope, description string
@@ -45,6 +45,7 @@ var ownerTools = map[string]ownerTool{
 	"approve":           {"contacts.manage", "Approve the exact claimant after the owner's review.", []string{"relationship_id", "claimant"}, nil},
 	"register":          {"contacts.manage", "Deliver or retry a reciprocal registration.", []string{"relationship_id"}, nil},
 	"block":             {"contacts.manage", "Block this relationship and cancel queued deliveries.", []string{"relationship_id"}, nil},
+	"deliver-endpoint":  {"contacts.manage", "Deliver an owner-authorized signed endpoint migration notice to an existing contact.", []string{"relationship_id", "endpoint_epoch"}, nil},
 	"deliver-rotation":  {"contacts.manage", "Deliver a committed local key rotation to one contact.", []string{"relationship_id", "key_version"}, nil},
 	"profile":           {"profiles.write", "Submit an attributed edit to one shared contact profile.", []string{"relationship_id", "id", "base_revision", "name", "description"}, nil},
 	"note":              {"notes.write", "Save an owner-private note about this contact.", []string{"relationship_id", "text"}, nil},
@@ -90,7 +91,7 @@ func (tool ownerTool) schema() map[string]any {
 		switch field {
 		case "offer", "claimant":
 			kind = "object"
-		case "base_revision", "key_version", "limit":
+		case "base_revision", "key_version", "endpoint_epoch", "limit":
 			kind = "integer"
 		}
 		properties[field] = map[string]any{"type": kind}

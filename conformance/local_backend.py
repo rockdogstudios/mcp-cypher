@@ -25,6 +25,8 @@ from key_lifecycle import (apply_rotation, enroll_claim, key_id, offer, request_
 from outgoing import post_peer, resolve_invitation_reference
 from reference import unique_keys, Installation, MessageConflict, encode, validate
 import blackbook as book
+import storage
+import endpoint
 from key_lifecycle import verify_offer
 
 
@@ -45,22 +47,18 @@ def credential(directory, name):
         os.close(parent)
 
 
-def open_installation(path, owner_id):
-    # Require an already initialized installation in the host's private state directory.
+def open_installation(path, owner_id, directory):
     require_private_directory(path.parent)
-    info = path.lstat()
-    if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o077 or info.st_nlink != 1:
-        raise PermissionError("private owner database required")
-    db = sqlite3.connect(path.resolve().as_uri() + "?mode=rw", uri=True)
-    db.row_factory = sqlite3.Row
+    db = storage.connect(path, credential(directory, storage.KEY_NAME))
     try:
         rows = db.execute("SELECT * FROM identity").fetchall()
         if len(rows) != 1 or rows[0]["id"] != owner_id:
             raise ValueError("local owner mismatch")
         identity = dict(rows[0], type="identity", version=1)
-    finally:
+        return Installation(path, identity, connection=db)
+    except BaseException:
         db.close()
-    return Installation(path, identity)
+        raise
 
 
 def identity_credentials(store, directory):
@@ -165,7 +163,7 @@ def owner_operation(store, op, data, creds, now):
     fields = {"read":{"message_id"}, "read-note":{"relationship_id"}, "identity": set(), "offer": set(), "claim": {"offer"}, "approve": {"relationship_id","claimant"},
               "send": {"relationship_id","body"}, "note": {"relationship_id","text"}, "block": {"relationship_id"},
               "claimant":{"relationship_id"}, "profile":{"relationship_id","id","base_revision","name","description"},
-              "deliver": {"message_id"}, "register": {"relationship_id"}, "deliver-rotation": {"relationship_id","key_version"}}
+              "deliver": {"message_id"}, "register": {"relationship_id"}, "deliver-rotation": {"relationship_id","key_version"}, "deliver-endpoint":{"relationship_id","endpoint_epoch"}}
     if op not in fields or set(data) != fields[op]:
         raise ValueError("unexpected owner operation or fields")
     if op == "identity":
@@ -215,6 +213,21 @@ def owner_operation(store, op, data, creds, now):
         if response != change:
             raise ValueError("invalid profile confirmation")
         return change if issuer else store.profile_change(change, peer, now)
+    if op == "deliver-endpoint":
+        peer = contact(store, rid)
+        store._contact(rid, peer, ("active",))
+        row = store.db.execute("SELECT envelope FROM endpoint_notices WHERE contact_id=? AND epoch=?",
+                               (rid, data["endpoint_epoch"])).fetchone()
+        if row is None:
+            raise ValueError("unknown endpoint notice")
+        notice = json.loads(row[0])
+        reply = post_peer(peer["endpoint"], "endpoint-migrations", notice, identity_credentials(store, creds))
+        if reply != {"relationship_id":rid, "endpoint_epoch":data["endpoint_epoch"]}:
+            raise ValueError("invalid endpoint receipt")
+        with store.db:
+            store.db.execute("UPDATE endpoint_notices SET acknowledged_at=COALESCE(acknowledged_at,?) WHERE contact_id=? AND epoch=?",
+                             (now, rid, data["endpoint_epoch"]))
+        return reply
     if op in ("register","deliver-rotation"):
         peer = contact(store, rid)
         if op == "deliver-rotation":
@@ -275,6 +288,8 @@ def dispatch(store, route, record, verified_der, creds, now):
         return redeem_reference(store,record["token"],key,leaf,now)
     if route == "claims":
         return enroll_claim(store, record, now)
+    if route == "endpoint-migrations":
+        return endpoint.apply(store, record, unb64(verified_der,16384), now)
     if route == "rotations":
         apply_rotation(store, record, now)
         return {"relationship_id":record["relationship_id"],"key_version":record["identity"]["key_version"]}
@@ -314,7 +329,7 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(length).decode(), object_pairs_hook=unique_keys)
             if not isinstance(data, dict):
                 raise ValueError("object required")
-            store = open_installation(self.server.database, self.server.owner)
+            store = open_installation(self.server.database, self.server.owner, self.server.credentials)
             if self.headers.get("Cypher-Resource") != store.identity["endpoint"]:
                 raise PermissionError("gateway resource differs from installation endpoint")
             reply = dispatch(store, self.path[4:], data, self.headers.get("Cypher-Peer-DER"),
@@ -325,9 +340,9 @@ class Handler(BaseHTTPRequestHandler):
         except MessageConflict:
             status,reply = 409, {"error":"conflicting message"}
         except (ValueError, TypeError, KeyError, ValidationError, InvalidSignature,
-                jwt.InvalidTokenError, x509.ExtensionNotFound, UnsupportedAlgorithm, RecursionError, sqlite3.IntegrityError):
+                jwt.InvalidTokenError, x509.ExtensionNotFound, UnsupportedAlgorithm, RecursionError, sqlite3.IntegrityError, storage.cipher.IntegrityError):
             status,reply = 400, {"error":"invalid operation"}
-        except (OSError, sqlite3.Error):
+        except (OSError, sqlite3.Error, storage.cipher.Error, RuntimeError):
             status,reply = 503, {"error":"local service unavailable"}
         finally:
             if store:
@@ -387,7 +402,7 @@ def main():
     os.umask(0o077)
     for directory in [args.socket.parent, args.database.parent]:
         require_private_directory(directory)
-    open_installation(args.database,args.owner).db.close()
+    open_installation(args.database,args.owner,os.environ["CREDENTIALS_DIRECTORY"]).db.close()
     def stop(*_):
         raise SystemExit(0)
     signal.signal(signal.SIGTERM, stop)
