@@ -31,6 +31,9 @@ type obj = map[string]any
 var b64 = base64.RawURLEncoding.Strict()
 var denied = errors.New("operation denied")
 
+const invitationLifetime int64 = 3600
+const legacyInvitationLifetime int64 = 300
+
 func text(m obj, k string) string  { s, _ := m[k].(string); return s }
 func number(m obj, k string) int64 { n, _ := m[k].(float64); return int64(n) }
 func instant(i int64) float64      { return float64(i) }
@@ -61,9 +64,18 @@ func encoded(v any) []byte {
 type state struct {
 	Self, Peer, Registration, LatestRotation, SentRotation, Pending, Profile obj
 	OfferDigest, LastClaimDigest, RID, Phase, TokenHash, Note                string
-	Deadline, Revision                                                       int64
+	CreatedAt, Deadline, Revision                                            int64
 	Inbox, Changes                                                           map[string]obj
 }
+
+func (s *state) offerCreatedAt() int64 {
+	if s.CreatedAt == 0 {
+		// Old disposable peer state had only a five-minute deadline.
+		return s.Deadline - legacyInvitationLifetime
+	}
+	return s.CreatedAt
+}
+
 type peer struct {
 	mu   sync.Mutex
 	dir  string
@@ -149,12 +161,12 @@ func (p *peer) invitation() (obj, error) {
 	now := time.Now().Unix()
 	rid, token := identifier(), identifier()
 	i := wire("invitation")
-	i["id"], i["issuer"], i["token"], i["created_at"], i["expires_at"] = rid, s.Self, token, instant(now), instant(now+300)
+	i["id"], i["issuer"], i["token"], i["created_at"], i["expires_at"] = rid, s.Self, token, instant(now), instant(now+invitationLifetime)
 	c := claims(s.Self, der, rid, text(s.Self, "id"))
 	c["created_at"], c["expires_at"], c["token_sha256"] = i["created_at"], i["expires_at"], digest([]byte(token))
 	o := wire("enrollment_offer")
 	o["invitation"], o["certificate"], o["proof"] = i, b64.EncodeToString(der), sign(key, "cypher-offer-v1", c)
-	s.Phase, s.RID, s.Deadline, s.TokenHash = "offered", rid, now+300, text(c, "token_sha256")
+	s.Phase, s.RID, s.CreatedAt, s.Deadline, s.TokenHash = "offered", rid, now, now+invitationLifetime, text(c, "token_sha256")
 	return o, p.save()
 }
 func (p *peer) takeOffer(o obj) (obj, error) {
@@ -171,7 +183,8 @@ func (p *peer) takeOffer(o obj) (obj, error) {
 	rid, token := text(i, "id"), text(i, "token")
 	now := time.Now().Unix()
 	retry := s.Phase == "requested" && s.OfferDigest == digest(encoded(o))
-	if (s.Phase != "" && !retry) || text(who, "id") == text(s.Self, "id") || number(i, "expires_at")-number(i, "created_at") != 300 ||
+	lifetime := number(i, "expires_at") - number(i, "created_at")
+	if (s.Phase != "" && !retry) || text(who, "id") == text(s.Self, "id") || (lifetime != invitationLifetime && lifetime != legacyInvitationLifetime) ||
 		now < number(i, "created_at") || now >= number(i, "expires_at") {
 		return nil, denied
 	}
@@ -208,7 +221,7 @@ func (p *peer) handle(route string, m obj, leaf *x509.Certificate) (obj, error) 
 		c := claims(who, der, rid, text(s.Self, "id"))
 		c["token_sha256"] = tokenHash
 		now := time.Now().Unix()
-		if (s.Phase != "offered" && s.Phase != "claimed") || rid != s.RID || now < s.Deadline-300 || now >= s.Deadline || tokenHash != s.TokenHash ||
+		if (s.Phase != "offered" && s.Phase != "claimed") || rid != s.RID || now < s.offerCreatedAt() || now >= s.Deadline || tokenHash != s.TokenHash ||
 			text(who, "id") == text(s.Self, "id") || !verify(pub, "cypher-claim-v1", text(m, "proof"), c) {
 			return nil, denied
 		}
@@ -360,7 +373,7 @@ func (p *peer) owner(op string, m obj) (obj, error) {
 			return nil, denied
 		}
 		if s.Phase == "claimed" {
-			if time.Now().Unix() >= s.Deadline || !reflect.DeepEqual(m, s.Peer) {
+			if now := time.Now().Unix(); now < s.offerCreatedAt() || now >= s.Deadline || !reflect.DeepEqual(m, s.Peer) {
 				return nil, denied
 			}
 			reg := wire("relationship")

@@ -1,0 +1,3 @@
+# Cypher 0.1.0-rc.4.native.5
+
+Source `827de3e8f4aa0f940b66942b341f6530a347a405`. Archive `cypher-0.1.0-rc.4.native.5-linux-amd64.tar.gz`, 10,022,106 bytes, SHA-256 `1f0ae1179f279485cb71b3f4fa6999f3663eb208c63b90280a28eea966e9191b`. Two final builds byte-identical. Existing pinned Go/SQLCipher build inputs unchanged; Linux amd64 glibc >=2.38, OpenSSL 3 libcrypto.so.3. No new service/dependency. Self-contained owner authority only; explicit already authorized local grant compatibility. Secure built-in first-time passkey and actual scope approval, no implicit fallback. Read packaged README and RECOVERY. Preserve existing identities, data, prior artifacts and rollback; do not deploy without owner confirmation. See REVIEW.md for exact ordinary and virtual-device evidence.

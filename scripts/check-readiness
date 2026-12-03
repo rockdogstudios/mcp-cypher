@@ -29,13 +29,25 @@ if [ -n "${CYPHER_SQLCIPHER_MODULE:-}" ]; then
     driver=$(realpath -e -- "$CYPHER_SQLCIPHER_MODULE")
     set -- "$@" --ro-bind "$driver" /review/sqlcipher --setenv PYTHONPATH /review/sqlcipher
 fi
+if [ "${CYPHER_PYTHON_ONLY:-}" = 1 ]; then
+    set -- "$@" --setenv CYPHER_PYTHON_ONLY 1
+fi
 if [ "${CYPHER_BENCHMARK_ONLY:-}" = 1 ]; then
     set -- "$@" --setenv CYPHER_BENCHMARK_ONLY 1
+fi
+if [ -n "${CYPHER_NATIVE_LIBDIR:-}" ]; then
+    native=$(realpath -e -- "$CYPHER_NATIVE_LIBDIR")
+    # Only the pinned, temporarily vendored driver source is patched.
+    python3 "$project/scripts/sqlcipher-driver-overlay.py" "$inputs/transport"
+    set -- "$@" --ro-bind "$native" /review/native-sqlcipher --ro-bind /usr/include /usr/include --ro-bind /usr/libexec /usr/libexec --setenv CYPHER_NATIVE_GO 1
+fi
+if [ "${CYPHER_GO_ONLY:-}" = 1 ]; then
+    set -- "$@" --setenv CYPHER_GO_ONLY 1
 fi
 bwrap --unshare-all --die-with-parent --new-session --clearenv "$@" \
     --ro-bind /usr/bin /usr/bin --ro-bind /usr/lib /usr/lib --ro-bind /usr/lib64 /usr/lib64 \
     --ro-bind "$goroot" /toolchain --symlink usr/bin /bin --symlink usr/lib /lib \
-    --symlink usr/lib64 /lib64 --dev /dev --proc /proc --tmpfs /tmp --tmpfs /etc \
+    --symlink usr/lib64 /lib64 --dev /dev --proc /proc --tmpfs /tmp --tmpfs /etc --ro-bind /etc/fonts /etc/fonts --ro-bind /usr/share/fonts /usr/share/fonts \
     --setenv PATH /toolchain/bin:/usr/bin --setenv GOROOT /toolchain \
     --setenv CYPHER_DISPOSABLE_MACHINE 1 --setenv GOCACHE /tmp/go-cache --setenv GOPATH /tmp/go --setenv GOPROXY off \
     --setenv GOTOOLCHAIN local --setenv CGO_ENABLED 0 --setenv PYTHONDONTWRITEBYTECODE 1 \
@@ -49,7 +61,13 @@ bwrap --unshare-all --die-with-parent --new-session --clearenv "$@" \
         if [ "${CYPHER_BENCHMARK_ONLY:-}" = 1 ]; then
             python3 conformance/benchmark_installations.py
         else
-            python3 -m unittest discover -s conformance -v
-            go -C /cypher/transport test -count=1 ./...
+            if [ "${CYPHER_GO_ONLY:-}" != 1 ]; then python3 -m unittest discover -s conformance -v; fi
+            if [ "${CYPHER_PYTHON_ONLY:-}" != 1 ]; then
+                if [ "${CYPHER_NATIVE_GO:-}" = 1 ]; then
+                    CGO_ENABLED=1 CGO_CFLAGS=-I/review/native-sqlcipher CGO_LDFLAGS="-L/review/native-sqlcipher -lcrypto -ldl -lm" go -C /cypher/transport test -tags "libsqlite3 sqlite_omit_load_extension" -count=1 ./...
+                else
+                    go -C /cypher/transport test -count=1 ./...
+                fi
+            fi
         fi
     '

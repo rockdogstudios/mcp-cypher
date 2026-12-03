@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"cypher.contact/transport/own"
+	"cypher.contact/transport/presentation"
 )
 
 //go:embed install-v1.json
@@ -36,11 +37,13 @@ type Gateway struct {
 	owner                *verifier
 	host, base, metadata string
 	backend              *http.Client
+	localDispatch        func(context.Context, string, []byte, []byte) (int, []byte)
+	style                *presentation.Style
 	mcpHandler           http.Handler
 }
 
-func NewGateway(policy OwnerPolicy, secret []byte, socket string, issuerTrust *tls.Config) (*Gateway, error) {
-	owner, err := newVerifier(policy, secret, issuerTrust)
+func NewGateway(policy OwnerPolicy, secret []byte, socket string) (*Gateway, error) {
+	owner, err := newVerifier(policy, secret)
 	if err != nil {
 		return nil, err
 	}
@@ -100,7 +103,7 @@ func newGateway(owner *verifier, socket string) (*Gateway, error) {
 		}
 		return d.DialContext(ctx, "unix", socket)
 	}}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	gateway := &Gateway{owner: owner, host: u.Host, base: base, metadata: "/.well-known/oauth-protected-resource" + base, backend: client}
+	gateway := &Gateway{owner: owner, host: u.Host, base: base, metadata: "/.well-known/oauth-protected-resource" + base, backend: client, style: presentation.Default()}
 	gateway.mcpHandler = gateway.newMCPHandler()
 	return gateway, nil
 }
@@ -252,7 +255,22 @@ func (g *Gateway) authorize(w http.ResponseWriter, r *http.Request, scope string
 	return nil, false
 }
 
+// AttachNativeBook connects the in-process correspondence core before starting
+// the listener. Owner authorization and TLS pinning stay at the gateway boundary.
+func (g *Gateway) UsePresentation(style *presentation.Style) {
+	if style != nil {
+		g.style = style
+	}
+}
+
+func (g *Gateway) AttachNativeBook(dispatch func(context.Context, string, []byte, []byte) (int, []byte)) {
+	g.localDispatch = dispatch
+}
+
 func (g *Gateway) dispatch(ctx context.Context, route string, body, leaf []byte) (int, []byte) {
+	if g.localDispatch != nil {
+		return g.localDispatch(ctx, route, body, leaf)
+	}
 	upstream, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://local/v1/"+route, bytes.NewReader(body))
 	if err != nil {
 		return 503, []byte(`{"error":"backend unavailable"}`)

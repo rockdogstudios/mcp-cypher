@@ -16,28 +16,82 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"slices"
 	"syscall"
 	"time"
 
 	"cypher.contact/transport"
+	"cypher.contact/transport/book"
 	"cypher.contact/transport/own"
+	"cypher.contact/transport/presentation"
 )
 
 func run() error {
 	filename := flag.String("config", "", "private host configuration file (non-secret settings)")
 	admin := flag.String("auth-admin", "", "offline embedded authority action: bootstrap, recover or register-client")
+	welcome := flag.Bool("welcome", false, "emit local welcome PNG; no identity or credentials are included")
+	welcomeStyle := flag.String("style", "", "optional local style JSON for welcome")
+	setup := flag.String("setup", "", "prepare one fresh approved owner from a nonsecret manifest; does not start services")
+	storageAdmin := flag.String("storage-admin", "", "offline storage action: initialize")
+	dbPath := flag.String("database", "", "new encrypted owner database for initialize")
+	endpointURL := flag.String("endpoint", "", "canonical owner resource for initialize")
+	name := flag.String("name", "", "public identity display name")
+	description := flag.String("description", "", "short public identity description")
 	clientFile := flag.String("auth-client-file", "", "private approved client JSON for register-client")
 	flag.Parse()
+	if *welcome {
+		if *admin != "" || *storageAdmin != "" {
+			return errors.New("welcome is presentation only")
+		}
+		style, e := presentation.Load(*welcomeStyle)
+		if e != nil {
+			return e
+		}
+		_, e = os.Stdout.Write(style.Welcome())
+		return e
+	}
+	syscall.Umask(0077)
+	_ = syscall.Setrlimit(syscall.RLIMIT_CORE, &syscall.Rlimit{})
+	executable, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	root := filepath.Dir(filepath.Dir(executable))
+	credential := func(name string) ([]byte, error) {
+		return transport.Credential(os.Getenv("CREDENTIALS_DIRECTORY"), name)
+	}
+	if *setup != "" {
+		if *storageAdmin != "" || *admin != "" || *filename != "" {
+			return errors.New("setup cannot be combined with another action")
+		}
+		result, e := prepareSetup(*setup, root, credential)
+		if e != nil {
+			return e
+		}
+		return json.NewEncoder(os.Stdout).Encode(result)
+	}
+	if *storageAdmin != "" {
+		if *storageAdmin != "initialize" || *admin != "" {
+			return errors.New("unsupported standalone storage action")
+		}
+		identity, e := book.Initialize(*dbPath, *endpointURL, *name, *description, root, credential)
+		if e != nil {
+			return e
+		}
+		return json.NewEncoder(os.Stdout).Encode(identity)
+	}
 	f, err := os.Open(*filename)
 	if err != nil {
 		return err
 	}
 	defer f.Close()
 	var config struct {
-		Listen, Socket string
-		AuthDatabase   string
-		Owner          transport.OwnerPolicy
+		Listen, Socket    string
+		Database, OwnerID string
+		Presentation      string
+		AuthDatabase      string
+		Owner             transport.OwnerPolicy
 	}
 	dec := json.NewDecoder(f)
 	dec.DisallowUnknownFields()
@@ -105,27 +159,55 @@ func run() error {
 		(len(leaf.ExtKeyUsage) > 0 && !slices.Contains(leaf.ExtKeyUsage, x509.ExtKeyUsageServerAuth) && !slices.Contains(leaf.ExtKeyUsage, x509.ExtKeyUsageAny)) {
 		return errors.New("TLS credential must be valid for the canonical service hostname")
 	}
-	grantName := "oauth-client-secret"
-	if config.Owner.Mode == "embedded-oauth" {
+	var grantName string
+	switch config.Owner.Mode {
+	case "embedded-oauth":
 		grantName = "owner-oauth-key"
-	} else if config.Owner.Mode == "local-bearer" {
+	case "local-bearer":
 		grantName = "owner-token-grant"
+	default:
+		return errors.New("explicit Cypher self-contained owner authorization mode required")
+	}
+	if config.Owner.ClientID != "" || config.Owner.Introspection != "" {
+		return errors.New("external owner authorization is unsupported")
 	}
 	secret, err := transport.Credential(directory, grantName)
 	if err != nil && config.Owner.Mode != "embedded-oauth" {
 		return err
 	}
 	var handler *transport.Gateway
+	if config.Database == "" || config.OwnerID == "" || config.Socket != "" {
+		return errors.New("native mode requires Database/OwnerID and no legacy Socket")
+	}
+	if config.AuthDatabase != "" && filepath.Clean(config.AuthDatabase) == filepath.Clean(config.Database) {
+		return errors.New("owner auth and correspondence require separate databases")
+	}
+	native, err := book.Open(config.Database, config.OwnerID, config.Owner.Resource, root, os.Getenv("CYPHER_RESOURCE_DIR"), credential)
+	if err != nil {
+		return err
+	}
+	defer native.Close()
+	config.Socket = "/unused/private-backend.sock" // legacy library adapter never reached in native runtime
+
 	if config.Owner.Mode == "embedded-oauth" {
 		handler, err = transport.NewEmbeddedGateway(context.Background(), config.Owner, secret, config.Socket, config.AuthDatabase)
 	} else {
-		handler, err = transport.NewGateway(config.Owner, secret, config.Socket, &tls.Config{MinVersion: tls.VersionTLS12})
+		handler, err = transport.NewGateway(config.Owner, secret, config.Socket)
 	}
 	clear(secret)
 	if err != nil {
 		return err
 	}
 	defer handler.Close()
+	if config.Presentation != "" {
+		style, styleErr := presentation.Load(config.Presentation)
+		if styleErr != nil {
+			slog.Warn("invalid local presentation style; using approved default")
+		} else {
+			handler.UsePresentation(style)
+		}
+	}
+	handler.AttachNativeBook(native.Dispatch)
 	listener, err := net.Listen("tcp", config.Listen)
 	if err != nil {
 		return err

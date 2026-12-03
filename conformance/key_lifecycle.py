@@ -13,7 +13,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 from cryptography.x509.oid import ExtendedKeyUsageOID
 
-from reference import unique_keys, encode, validate
+from reference import unique_keys, encode, validate, valid_invitation_window
 
 
 def b64(data):
@@ -152,7 +152,7 @@ def verify_offer(packet, now):
     claims.update(created_at=invite["created_at"], expires_at=invite["expires_at"],
                   token_sha256=hashlib.sha256(invite["token"].encode()).hexdigest())
     verify(packet["proof"], public, claims, "cypher-offer-v1")
-    if invite["expires_at"] != invite["created_at"] + 300 or not invite["created_at"] <= now < invite["expires_at"]:
+    if not valid_invitation_window(invite, now):
         raise ValueError("expired or invalid invitation")
     return invite, leaf
 

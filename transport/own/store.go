@@ -13,7 +13,7 @@ import (
 	"time"
 
 	oauth "authelia.com/provider/oauth2"
-	_ "modernc.org/sqlite"
+	_ "github.com/mattn/go-sqlite3"
 )
 
 const DBName = "owner-auth.sqlite"
@@ -94,7 +94,7 @@ func openStore(ctx context.Context, filename, binding string, create bool) (_ *s
 	if err = syscall.Flock(int(file.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
 		return nil, errors.New("auth database already in use; stop its gateway before administration")
 	}
-	db, err := sql.Open("sqlite", filename)
+	db, err := sql.Open("sqlite3", filename+"?_busy_timeout=5000")
 	if err != nil {
 		return nil, err
 	}

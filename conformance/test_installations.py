@@ -19,7 +19,7 @@ import unittest
 import zlib
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlencode, urlsplit
+from urllib.parse import urlencode, urlsplit
 
 from cryptography import x509
 from cryptography.fernet import Fernet
@@ -55,63 +55,6 @@ class PassThrough(socketserver.BaseRequestHandler):
         except OSError:
             return
 
-
-class Authority(BaseHTTPRequestHandler):
-    def send_json(self, response):
-        data=encode(response)
-        self.send_response(200)
-        self.send_header("Content-Type","application/json")
-        self.send_header("Content-Length",str(len(data)))
-        self.end_headers()
-        self.wfile.write(data)
-
-    def do_GET(self):
-        issuer=self.server.record["iss"]
-        url=urlsplit(self.path)
-        if url.path=="/.well-known/oauth-authorization-server":
-            self.send_json({"issuer":issuer,"authorization_endpoint":issuer+"/authorize",
-                            "token_endpoint":issuer+"/token","response_types_supported":["code"],
-                            "code_challenge_methods_supported":["S256"],"token_endpoint_auth_methods_supported":["none"]})
-            return
-        q=parse_qs(url.query)
-        if (url.path!="/authorize" or self.headers.get("X-Review-Consent")!=self.server.consent
-                or q.get("client_id")!=["sdk-review"] or q.get("response_type")!=["code"]
-                or q.get("redirect_uri")!=[self.server.callback] or q.get("resource")!=self.server.record["aud"]
-                or q.get("code_challenge_method")!=["S256"] or not q.get("code_challenge") or not q.get("state")):
-            self.send_error(403)
-            return
-        code=secrets.token_urlsafe(32)
-        self.server.codes[code]=q["code_challenge"][0]
-        self.send_response(302)
-        self.send_header("Location",self.server.callback+"?"+urlencode({"code":code,"state":q["state"][0]}))
-        self.end_headers()
-
-    def do_POST(self):
-        auth = base64.b64encode(b"gateway:" + self.server.secret).decode()
-        form = parse_qs(self.rfile.read(int(self.headers["Content-Length"])).decode())
-        if self.path=="/token":
-            verifier=form.get("code_verifier",[""])[0]
-            challenge=base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
-            if (form.get("grant_type")!=["authorization_code"] or form.get("client_id")!=["sdk-review"]
-                    or form.get("redirect_uri")!=[self.server.callback] or form.get("resource")!=self.server.record["aud"]
-                    or self.server.codes.pop(form.get("code",[""])[0],None)!=challenge):
-                self.send_error(400)
-                return
-            self.send_json({"access_token":self.server.token,"token_type":"Bearer","expires_in":300,"scope":"identity.read"})
-            return
-        if self.path != "/introspect" or self.headers.get("Authorization") != "Basic " + auth:
-            self.send_error(401)
-            return
-        response = dict(self.server.record)
-        response["active"] = response["active"] and form.get("token") == [self.server.token]
-        data = encode(response)
-        self.send_response(200)
-        self.send_header("Content-Length", str(len(data)))
-        self.end_headers()
-        self.wfile.write(data)
-
-    def log_message(self, *_):
-        pass
 
 
 def private_write(path, data):
@@ -150,6 +93,8 @@ class Installations(unittest.TestCase):
             cls.members = [(item.name, item.isfile()) for item in package.getmembers()]
             package.extractall(cls.installed, filter="data")
         cls.gateway = cls.installed / "bin/cypher-gateway"
+        cls.native = ".native." in (cls.installed/"VERSION").read_text()
+        cls.setup_supported = (cls.installed/"setup.example.json").is_file()
         cls.second = Path(cls.bin.name)/"second"
         subprocess.run(["go","build","-o",cls.second,ROOT/"conformance/gopair/main.go",ROOT/"conformance/gopair/schema.go"],check=True)
 
@@ -167,16 +112,15 @@ class Installations(unittest.TestCase):
         self.keys_dir=self.dir/"owner-credentials"
         for folder in (self.go_dir,self.edge_dir,self.keys_dir):
             folder.mkdir(mode=0o700)
+        if self.native:self.edge_dir=self.keys_dir
         private_write(self.keys_dir/storage.KEY_NAME, os.urandom(32))
         self.token=secrets.token_urlsafe(32)
-        secret=secrets.token_urlsafe(32).encode()
         # Chromium accepts ordinary ECDSA HTTPS certificates; peer signing keys stay Ed25519.
-        service_signer=ec.generate_private_key(ec.SECP256R1()) if self._testMethodName=="test_embedded_owner_lifecycle" else Ed25519PrivateKey.generate()
+        service_signer=ec.generate_private_key(ec.SECP256R1()) if self._testMethodName in ("test_embedded_owner_lifecycle","test_agent_setup_fresh") else Ed25519PrivateKey.generate()
         service,key=credential(self.dir,"public",service_signer,Usage.SERVER_AUTH)
         self.service=service
         private_write(self.edge_dir/"tls.crt",service.read_bytes())
         private_write(self.edge_dir/"tls.key",key.read_bytes())
-        private_write(self.edge_dir/"oauth-client-secret",secret)
         self.go_service,_=credential(self.go_dir,"service",Ed25519PrivateKey.generate(),Usage.SERVER_AUTH)
         shutil.copyfile(service,self.go_dir/"trusted-service.pem")
         for v in (1,2):
@@ -202,48 +146,70 @@ class Installations(unittest.TestCase):
         self.database=self.dir/"owner.sqlite"
         self.init_command = ["python3", self.installed/"runtime/initialize.py", "--name", "Kit", "--description",
                              "Writer", "--endpoint", self.address, "--database", self.database]
+        if self.native:self.init_command=[self.gateway,"-storage-admin","initialize","-name","Kit","-description","Writer","-endpoint",self.address,"-database",self.database]
         self.key_env = {**os.environ, "CREDENTIALS_DIRECTORY":str(self.keys_dir)}
         created = subprocess.run(self.init_command, env=self.key_env, cwd=self.dir, check=True, capture_output=True)
         self.identity = json.loads(created.stdout)
         self.store=open_installation(self.database,self.identity["id"],self.keys_dir)
         self.addCleanup(self.store.db.close)
         self.uds=self.dir/"cypher.sock"
-        self.start_backend()
-        issuer=HTTPServer(("127.0.0.1",0),Authority)
-        self.addCleanup(issuer.server_close)
-        ca,ca_key=credential(self.dir,"idp",Ed25519PrivateKey.generate(),Usage.SERVER_AUTH)
-        issuer_url=f"https://127.0.0.1:{issuer.server_port}"
-        self.good={"iss":issuer_url,"sub":"kit-owner","aud":[self.address],"active":True,
-                   "scope":"contacts.manage notes.write messages.write identity.read profiles.write messages.read contacts.read notes.read","exp":int(time.time())+900,"token_type":"Bearer"}
-        issuer.record=dict(self.good)
-        issuer.token,issuer.secret=self.token,secret
-        issuer.codes,issuer.consent,issuer.callback={},secrets.token_urlsafe(32),"http://127.0.0.1/cypher-review-callback"
+        if not self.native:self.start_backend()
+        self.good={"scope":"contacts.manage notes.write messages.write identity.read profiles.write messages.read contacts.read notes.read"}
         self.sdk_trust=self.dir/"sdk-roots.pem"
-        self.sdk_trust.write_bytes(service.read_bytes()+ca.read_bytes())
-        self.authority=issuer
-        server=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-        server.load_cert_chain(ca,ca_key)
-        issuer.socket=server.wrap_socket(issuer.socket,server_side=True)
-        thread=threading.Thread(target=issuer.serve_forever,kwargs={"poll_interval":0.02})
-        thread.start()
-        self.addCleanup(thread.join,3)
-        self.addCleanup(issuer.shutdown)
+        self.sdk_trust.write_bytes(service.read_bytes()+self.go_service.read_bytes())
+        self.write_local_grant(self.good["scope"].split())
         config={"Listen":f"127.0.0.1:{port}","Socket":str(self.uds),"Owner":{
-            "Issuer":issuer_url,"Subject":"kit-owner","Resource":self.address,"Introspection":issuer_url+"/introspect","ClientID":"gateway"}}
+            "Mode":"local-bearer","Subject":"kit-owner","Resource":self.address}}
         path=self.dir/"config.json"
         path.write_bytes(encode(config))
-        gateway=self.gateway
-        if self._testMethodName=="test_embedded_owner_lifecycle" and os.environ.get("CYPHER_OWNER_AUTH_BASELINE"):
-            gateway=Path(os.environ["CYPHER_OWNER_AUTH_BASELINE"])
-        self.gateway_args=[gateway,"-config",path]
-        self.gateway_env={"CREDENTIALS_DIRECTORY":str(self.edge_dir),"SSL_CERT_FILE":str(ca)}
+        self.gateway_args=[self.gateway,"-config",path]
+        self.gateway_env={"CREDENTIALS_DIRECTORY":str(self.edge_dir),"SSL_CERT_FILE":str(self.sdk_trust)}
         self.start_gateway()
 
-    def start_gateway(self):
+    def write_local_grant(self, scopes):
+        # Synthetic, explicitly pre-authorized owner fixture. No remote issuer.
+        private_write(self.edge_dir/"owner-token-grant",encode({"resource":self.address,"subject":"kit-owner",
+            "sha256":hashlib.sha256(self.token.encode()).hexdigest(),"expires_at":int(time.time())+900,"scopes":list(scopes)}))
+
+    def change_local_scopes(self, scopes):
+        stop(self.gateway_process)
+        self.write_local_grant(scopes)
+        self.start_gateway(expected=200 if "identity.read" in scopes else 403)
+
+    def rotate_local_grant(self, scopes):
+        previous=self.token
+        self.token=secrets.token_urlsafe(32)
+        self.change_local_scopes(scopes)
+        return previous
+
+    def prepare_native(self):
+        # Native release owns a single process per installation. The test
+        # supervisor supplies exactly the same separate credential names.
+        if self.edge_dir!=self.keys_dir:
+            for name in ("tls.crt","tls.key","owner-oauth-key","owner-token-grant"):
+                f=self.edge_dir/name
+                if f.exists(): private_write(self.keys_dir/name,f.read_bytes())
+        trust=self.dir/"native-trust.pem"
+        trust.write_bytes(self.sdk_trust.read_bytes()+self.service.read_bytes()+self.go_service.read_bytes())
+        config=Path(self.gateway_args[-1]);settings=json.loads(config.read_bytes())
+        settings.pop("Socket",None);settings.update(Database=str(self.database),OwnerID=self.identity["id"])
+        config.write_bytes(encode(settings))
+        self.gateway_env.update(CREDENTIALS_DIRECTORY=str(self.keys_dir),SSL_CERT_FILE=str(trust),
+            CYPHER_PRIVATE_PEERS=json.dumps({self.go_address:["127.0.0.1"],**getattr(self,"extra_peers",{})}))
+        for name,value in getattr(self,"book_env",{}).items():
+            if name!="SSL_CERT_FILE":self.gateway_env[name]=value
+
+    def start_gateway(self, expected=200):
+        if self.native:
+            if getattr(self,"gateway_process",None) and self.gateway_process.poll() is None:return
+            self.prepare_native()
         self.gateway_process=self.start(self.gateway_args,env=self.gateway_env)
-        self.await_ready(self.gateway_process,lambda: self.http(self.address,"owner/identity",{},owner=True)[0]==200)
+        if self.native:self.backend=self.gateway_process
+        self.await_ready(self.gateway_process,lambda: self.http(self.address,"owner/identity",{},owner=True)[0]==expected)
 
     def start_backend(self):
+        if self.native:
+            self.start_gateway();return
         self.backend=self.start(["python3",self.installed/"runtime/local_backend.py","--socket",self.uds,
                                  "--database",self.database,"--owner="+self.identity["id"]],
                                 env={"CREDENTIALS_DIRECTORY":str(self.keys_dir),"SSL_CERT_FILE":str(self.go_service),
@@ -352,6 +318,7 @@ class Installations(unittest.TestCase):
         folder=self.dir/"book-peer"; folder.mkdir(mode=0o700)
         keys=folder/"keys"; keys.mkdir(mode=0o700)
         edge=folder/"edge"; edge.mkdir(mode=0o700)
+        if self.native:edge=keys
         for name in ("tls.crt","tls.key"): private_write(edge/name,(self.edge_dir/name).read_bytes())
         key=Ed25519PrivateKey.generate(); cert,secret=credential(folder,"peer",key,Usage.CLIENT_AUTH)
         private_write(keys/"identity-1.key",secret.read_bytes())
@@ -361,12 +328,17 @@ class Installations(unittest.TestCase):
             probe.bind(("127.0.0.1",0)); port=probe.getsockname()[1]
         address=f"https://cypher-release.test:{port}/cypher" if os.environ.get("CYPHER_DISPOSABLE_MACHINE") else f"https://127.0.0.1:{port}/cypher"
         db=folder/"owner.sqlite"; uds=folder/"backend.sock"
-        identity=json.loads(subprocess.run(["python3",self.installed/"runtime/initialize.py","--database",db,"--endpoint",address,"--name","Bea","--description","Reader"],env={**os.environ,"CREDENTIALS_DIRECTORY":str(keys)},capture_output=True,check=True).stdout)
-        backend=self.start(["python3",self.installed/"runtime/local_backend.py","--database",db,"--owner",identity["id"],"--socket",uds],env={"CREDENTIALS_DIRECTORY":str(keys),"SSL_CERT_FILE":str(self.service),"CYPHER_PRIVATE_PEERS":json.dumps({self.address:["127.0.0.1"]})})
+        init=[self.gateway,"-storage-admin","initialize","-database",db,"-endpoint",address,"-name","Bea","-description","Reader"] if self.native else ["python3",self.installed/"runtime/initialize.py","--database",db,"--endpoint",address,"--name","Bea","--description","Reader"]
+        identity=json.loads(subprocess.run(init,env={**os.environ,"CREDENTIALS_DIRECTORY":str(keys)},capture_output=True,check=True).stdout)
+        peer_env={"CREDENTIALS_DIRECTORY":str(keys),"SSL_CERT_FILE":str(self.service),"CYPHER_PRIVATE_PEERS":json.dumps({self.address:["127.0.0.1"]})}
+        backend=None if self.native else self.start(["python3",self.installed/"runtime/local_backend.py","--database",db,"--owner",identity["id"],"--socket",uds],env=peer_env)
         token=secrets.token_urlsafe(32); scopes=self.good["scope"].split()+["messages.manage","references.read","references.manage","references.share"]
         private_write(edge/"owner-token-grant",encode({"resource":address,"subject":"bea-owner","sha256":hashlib.sha256(token.encode()).hexdigest(),"expires_at":int(time.time())+900,"scopes":scopes}))
-        conf=folder/"config.json"; conf.write_bytes(encode({"Listen":f"127.0.0.1:{port}","Socket":str(uds),"Owner":{"Mode":"local-bearer","Resource":address,"Subject":"bea-owner"}}))
-        process=self.start([self.gateway,"-config",conf],env={"CREDENTIALS_DIRECTORY":str(edge)})
+        conf=folder/"config.json";settings={"Listen":f"127.0.0.1:{port}","Socket":str(uds),"Owner":{"Mode":"local-bearer","Resource":address,"Subject":"bea-owner"}}
+        if self.native:settings.pop("Socket");settings.update(Database=str(db),OwnerID=identity["id"])
+        conf.write_bytes(encode(settings))
+        process=self.start([self.gateway,"-config",conf],env=peer_env if self.native else {"CREDENTIALS_DIRECTORY":str(edge)})
+        if self.native:backend=process
         self.await_ready(process,lambda:self.http(address,"owner/identity",{},headers={"Authorization":"Bearer "+token})[0]==200)
         self.book_peer = dict(folder=folder, keys=keys, edge=edge, db=db, uds=uds, conf=conf, backend=backend, gateway=process, scopes=scopes)
         return address,token,identity
@@ -402,7 +374,9 @@ class Installations(unittest.TestCase):
             self.assertEqual(raw[:8], b"\x89PNG\r\n\x1a\n")
             self.assertEqual(int.from_bytes(raw[16:20],"big"), 975)
             self.assertEqual(int.from_bytes(raw[20:24],"big"), 2000)
-            return json.loads(content[1]["text"]), content[1]["text"], raw
+            packet = json.loads(content[1]["text"])
+            self.assertEqual(packet["invitation"]["expires_at"] - packet["invitation"]["created_at"], 3600)
+            return packet, content[1]["text"], raw
 
         def reference_for(packet):
             return self.address.rstrip("/")+"/v1/invite#"+packet["invitation"]["token"]
@@ -424,7 +398,7 @@ class Installations(unittest.TestCase):
         offer,fallback,card=offer_image()
         rid=offer["invitation"]["id"]
         reference=reference_for(offer)
-        self.assertEqual(offer["invitation"]["expires_at"]-offer["invitation"]["created_at"],300)
+        self.assertEqual(offer["invitation"]["expires_at"]-offer["invitation"]["created_at"],3600)
         self.assertEqual(other("contacts")["items"],[])
         # An ordinary GET/link preview sends no fragment and cannot redeem.
         dest=urlsplit(self.address)
@@ -479,7 +453,7 @@ class Installations(unittest.TestCase):
         cancelled,_,_=offer_image()
         self.call("cancel_invitation",{"relationship_id":cancelled["invitation"]["id"]})
         unavailable(reference_for(cancelled))
-        expired=issue_reference(self.store,self.key,(self.keys_dir/"identity-1.der").read_bytes(),int(time.time())-300)
+        expired=issue_reference(self.store,self.key,(self.keys_dir/"identity-1.der").read_bytes(),int(time.time())-3600)
         unavailable(reference_for(expired))
         unavailable_text=encode(expired).decode()
         unavailable(unavailable_text)
@@ -504,7 +478,7 @@ class Installations(unittest.TestCase):
         self.assertEqual(other("messages",{"direction":"inbound"})["items"][0]["message"]["body"],"Synthetic introduction complete")
 
         # QR tools do not appear in or execute under a read-only agent grant.
-        self.authority.record={**self.good,"scope":"identity.read"}
+        self.change_local_scopes(["identity.read"])
         names=[tool["name"] for tool in self.rpc("tools/list",{})[1]["result"]["tools"]]
         self.assertNotIn("cypher_offer_qr",names)
         self.assertNotIn("cypher_decode_invitation",names)
@@ -517,8 +491,125 @@ class Installations(unittest.TestCase):
             for name,raw in variants.items():
                 private_write(Path(capture)/name,raw)
 
+    def test_agent_setup_fresh(self):
+        if not self.setup_supported:self.skipTest("automated native setup")
+        # No real service changes; two fresh isolated owner preparations.
+        for mode in ("local-bearer","embedded-oauth"):
+            folder=self.dir/("setup-"+mode);folder.mkdir(mode=0o700)
+            keys=folder/"credentials";keys.mkdir(mode=0o700)
+            for name in ("tls.crt","tls.key"):private_write(keys/name,(self.edge_dir/name).read_bytes())
+            key=Ed25519PrivateKey.generate();cert,pem=credential(folder,"peer",key,Usage.CLIENT_AUTH)
+            private_write(keys/"identity-1.key",pem.read_bytes());private_write(keys/"identity-1.der",x509.load_pem_x509_certificate(cert.read_bytes()).public_bytes(serialization.Encoding.DER))
+            private_write(keys/storage.KEY_NAME,os.urandom(32))
+            with socket.socket() as probe:probe.bind(("127.0.0.1",0));port=probe.getsockname()[1]
+            host="cypher-release.test" if os.environ.get("CYPHER_DISPOSABLE_MACHINE") else "127.0.0.1"
+            origin=f"https://{host}:{port}";address=origin+"/cypher";state=folder/"state"
+            owner={"Mode":mode,"Resource":address,"Subject":"synthetic-setup-owner"}
+            m={"state_dir":str(state),"listen":f"127.0.0.1:{port}","name":"Setup review","description":"Synthetic","owner":owner}
+            token=secrets.token_urlsafe(32)
+            if mode=="local-bearer":
+                private_write(keys/"owner-token-grant",encode({"resource":address,"subject":owner["Subject"],"sha256":hashlib.sha256(token.encode()).hexdigest(),"expires_at":int(time.time())+900,"scopes":["identity.read"]}))
+            else:
+                private_write(keys/"owner-oauth-key",os.urandom(32));owner.pop("Mode")
+                m["client"]={"id":"synthetic-agent","redirect_uris":["http://127.0.0.1:17897/callback"],"scopes":["identity.read"]}
+                m["bootstrap_file"]=str(folder/"bootstrap")
+            manifest=folder/"approved.json";private_write(manifest,encode(m))
+            env={**os.environ,"CREDENTIALS_DIRECTORY":str(keys)}
+            # A fresh implicit mode must never silently use a pre-authorized fixture grant.
+            if mode=="local-bearer":
+                default=dict(m,owner={k:v for k,v in owner.items() if k!="Mode"})
+                rejected=folder/"unsupported.json";private_write(rejected,encode(default))
+                self.assertNotEqual(subprocess.run([self.gateway,"-setup",rejected],env=env,capture_output=True).returncode,0)
+                self.assertFalse(state.exists())
+                external=dict(m,owner={**owner,"Mode":"oauth","Issuer":origin,"Introspection":origin+"/introspect","ClientID":"not-a-local-authority"})
+                private_write(rejected,encode(external))
+                self.assertNotEqual(subprocess.run([self.gateway,"-setup",rejected],env=env,capture_output=True).returncode,0)
+                self.assertFalse(state.exists())
+            began=time.monotonic()
+            proc=subprocess.run([self.gateway,"-setup",manifest],env=env,capture_output=True,check=True)
+            result=json.loads(proc.stdout);self.assertEqual(result["state"],"prepared")
+            self.assertEqual(result["owner_consent_required"],mode=="embedded-oauth")
+            self.assertFalse((state/"owner.sqlite").read_bytes().startswith(storage.SQLITE_HEADER))
+            if mode=="embedded-oauth":
+                config=json.loads(Path(result["config"]).read_bytes())
+                self.assertEqual(config["Owner"]["Mode"],"embedded-oauth")
+                self.assertEqual(config["Owner"]["Issuer"],origin)
+                secret=(folder/"bootstrap").read_bytes();self.assertGreater(len(secret),30)
+                self.assertNotIn(secret,proc.stdout);self.assertNotIn(secret,(state/"auth/owner-auth.sqlite").read_bytes())
+                self.assertEqual((folder/"bootstrap").stat().st_mode&0o777,0o600)
+                (folder/"bootstrap").unlink() # synthetic test cleanup, secret never logged
+            old=(state/"owner.sqlite").read_bytes()
+            self.assertNotEqual(subprocess.run([self.gateway,"-setup",manifest],env=env,capture_output=True).returncode,0)
+            self.assertEqual((state/"owner.sqlite").read_bytes(),old)
+            if self.native and int((self.installed/"VERSION").read_text().strip().rsplit(".",1)[-1]) >= 3:
+                malformed=subprocess.run([self.gateway,"-config",result["config"]],env={**env,"CYPHER_PRIVATE_PEERS":json.dumps({address:"127.0.0.1"})},capture_output=True,timeout=5)
+                self.assertNotEqual(malformed.returncode,0)
+                self.assertIn(b"arrays of IP literals",malformed.stderr)
+                self.assertEqual((state/"owner.sqlite").read_bytes(),old)
+            gw=self.start([self.gateway,"-config",result["config"]],env=env)
+            if mode=="local-bearer":
+                self.await_ready(gw,lambda:self.http(address,"owner/identity",{},headers={"Authorization":"Bearer "+token})[0]==200)
+                self.assertEqual(self.peer_call(address,token,"identity"),result["identity"])
+            else:
+                # Device passkey and exact owner consent are separate from automated preparation.
+                self.await_ready(gw,lambda:self.http(address,"owner/identity",{},headers={"Authorization":"Bearer "+token})[0]==401)
+            self.assertEqual(self.call("identity"),self.identity) # unrelated existing owner intact
+            print(f"Fresh {mode} automated preparation and service smoke: {time.monotonic()-began:.3f}s (synthetic, no human time)",flush=True)
+
+    def test_native_local_presentation(self):
+        if not self.native:self.skipTest("native presentation configuration")
+        # Real packaged gateway; local configured artwork/palette only.
+        address,token,identity=self.start_book_peer()
+        other=lambda name,data=None:self.peer_call(address,token,name,data)
+        self.extra_peers={address:["127.0.0.1"]}
+        style=self.dir/"style";style.mkdir(mode=0o700)
+        art=self.installed/"presentation"
+        # Produce an editable local example without external image generation.
+        for name in ("card","welcome"):
+            src=(art/(name+".svg")).read_text().replace("#1b211a","#152821").replace("#3c3028","#39261f")
+            src=src.replace('font-family="Bitstream Charter, Georgia, serif"','font-family="Ubuntu Sans"')
+            shutil.copyfile(art/(name+".png"),style/(name+"-default.png"))
+            subprocess.run(["rsvg-convert","-o",style/(name+".png")],input=src.encode(),check=True)
+        settings={"invite_artwork":"card.png","welcome_artwork":"welcome.png",
+                  "qr_palette":{"paper":"#FFFFFF","ink":"#152821","accent":"#39261F"}}
+        style_file=style/"style.json";private_write(style_file,encode(settings))
+        config=Path(self.gateway_args[-1]);conf=json.loads(config.read_bytes());conf["Presentation"]=str(style_file)
+        config.write_bytes(encode(conf));stop(self.gateway_process);self.start_gateway()
+        status,result=self.rpc("tools/call",{"name":"cypher_offer_qr","arguments":{}})
+        self.assertEqual(status,200);content=result["result"]["content"]
+        self.assertEqual([x["type"] for x in content],["image","text"])
+        image=base64.b64decode(content[0]["data"]);offer=json.loads(content[1]["text"])
+        variants={"custom-consumed-original.png":image}
+        for width,label in [(390,"mobile"),(768,"desktop")]:
+            encoded=base64.b64encode(image).decode();height=round(width*2000/975)
+            svg=f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 975 2000"><image width="975" height="2000" href="data:image/png;base64,{encoded}"/></svg>'
+            variants[f"custom-consumed-{label}-{width}.png"]=subprocess.run(["rsvg-convert"],input=svg.encode(),capture_output=True,check=True).stdout
+        preview=other("decode_invitation",{"image_base64":base64.b64encode(variants["custom-consumed-mobile-390.png"]).decode()})
+        self.assertEqual(preview,{"state":"review_required","offer":offer})
+        self.assertEqual(other("contacts")["items"],[])
+        rid=offer["invitation"]["id"];other("claim",{"offer":offer});self.call("approve",{"relationship_id":rid,"claimant":identity})
+        self.call("register",{"relationship_id":rid});other("register",{"relationship_id":rid})
+        self.assertEqual(other("contacts",{"status":"active"})["items"][0]["id"],rid)
+        default_welcome=subprocess.check_output([self.gateway,"-welcome"])
+        custom_welcome=subprocess.check_output([self.gateway,"-welcome","-style",style_file])
+        self.assertEqual(default_welcome,(art/"welcome.png").read_bytes())
+        self.assertEqual(custom_welcome,(style/"welcome.png").read_bytes());self.assertNotEqual(custom_welcome,default_welcome)
+        # Invalid palette refuses override, with no changes to core/auth.
+        failed=dict(settings,qr_palette={"paper":"#FFFFFF","ink":"#AAAAAA","accent":"#CCCCCC"})
+        bad=style/"invalid.json";private_write(bad,encode(failed))
+        self.assertNotEqual(subprocess.run([self.gateway,"-welcome","-style",bad],capture_output=True).returncode,0)
+        capture=os.environ.get("CYPHER_QR_CAPTURE_DIR")
+        if capture:
+            self.assertTrue(os.environ.get("CYPHER_DISPOSABLE_MACHINE"))
+            for name,data in variants.items():private_write(Path(capture)/name,data)
+            private_write(Path(capture)/"default-welcome.png",default_welcome)
+            private_write(Path(capture)/"custom-welcome.png",custom_welcome)
+            # Only relative art names and nonsecret palette; no credentials.
+            private_write(Path(capture)/"style.example.json",encode(settings))
+        print("Custom local artwork, typography, safe palette, consumed mobile scan and both welcome templates passed",flush=True)
+
     def test_black_book_management_and_references(self):
-        self.authority.record={**self.good,"scope":self.good["scope"]+" messages.manage references.read references.manage references.share"}
+        self.change_local_scopes(self.good["scope"].split()+["messages.manage","references.read","references.manage","references.share"])
         address,token,identity=self.start_book_peer()
         other=lambda name,data=None:self.peer_call(address,token,name,data)
         media=self.dir/"resources"; media.mkdir(mode=0o700)
@@ -566,7 +657,7 @@ class Installations(unittest.TestCase):
             self.assertEqual(status,200); self.assertTrue(result["result"]["isError"])
         finally:self.address,self.token=old
         self.assertTrue(other("messages",{"q":"Sample image"})["items"])
-        self.authority.record={**self.good,"scope":"messages.read"}
+        self.change_local_scopes(["messages.read"])
         listing=self.rpc("tools/list",{})[1]["result"]["tools"]
         self.assertIn("cypher_messages",[tool["name"] for tool in listing]);self.assertNotIn("cypher_message_state",[tool["name"] for tool in listing])
         self.assertEqual(self.rpc("tools/call",{"name":"cypher_message_state","arguments":{"message_id":incoming["id"],"action":"read"}})[0],403)
@@ -612,9 +703,11 @@ class Installations(unittest.TestCase):
             storage.connect(old_db,os.urandom(32))
         # Missing key fails startup without touching a valid encrypted file.
         empty=self.dir/"missing-storage";empty.mkdir(mode=0o700)
-        missing=subprocess.run(["python3",self.installed/"runtime/local_backend.py","--database",old_db,
-            "--owner",self.identity["id"],"--socket",self.uds],env={**os.environ,"CREDENTIALS_DIRECTORY":str(empty)},
-            capture_output=True,timeout=5)
+        if self.native:
+            for name in ("tls.crt","tls.key","owner-token-grant"):private_write(empty/name,(self.edge_dir/name).read_bytes())
+            missing_cmd=self.gateway_args
+        else:missing_cmd=["python3",self.installed/"runtime/local_backend.py","--database",old_db,"--owner",self.identity["id"],"--socket",self.uds]
+        missing=subprocess.run(missing_cmd,env={**os.environ,"CREDENTIALS_DIRECTORY":str(empty)},capture_output=True,timeout=5)
         self.assertNotEqual(missing.returncode,0);self.assertEqual(old_db.read_bytes(),old_bytes)
         self.assertFalse(self.uds.exists())
 
@@ -631,16 +724,19 @@ class Installations(unittest.TestCase):
         self.identity=result["identity"];self.database=new_db;self.address=new_address
         # The resource-bound owner grant is separate from stable signing identity.
         old_token=self.token;self.token=secrets.token_urlsafe(32)
-        self.good={**self.good,"aud":[new_address]};self.authority.record=self.good;self.authority.token=self.token
+        self.write_local_grant(self.good["scope"].split())
         config=Path(self.gateway_args[-1]);settings=json.loads(config.read_bytes());settings["Owner"]["Resource"]=new_address
         config.write_bytes(encode(settings));self.start_backend();self.start_gateway()
         self.assertEqual(self.http(new_address,"owner/identity",{},headers={"Authorization":"Bearer "+old_token})[0],401)
         # Test host policy explicitly allows only the new enrolled disposable endpoint.
         b=self.book_peer;stop(b["backend"])
-        b["backend"]=self.start(["python3",self.installed/"runtime/local_backend.py","--database",b["db"],
-            "--owner",identity["id"],"--socket",b["uds"]],env={"CREDENTIALS_DIRECTORY":str(b["keys"]),
-            "SSL_CERT_FILE":str(self.service),"CYPHER_PRIVATE_PEERS":json.dumps({new_address:["127.0.0.1"]})})
-        self.await_ready(b["backend"],b["uds"].exists)
+        peer_env={"CREDENTIALS_DIRECTORY":str(b["keys"]),"SSL_CERT_FILE":str(self.service),"CYPHER_PRIVATE_PEERS":json.dumps({new_address:["127.0.0.1"]})}
+        if self.native:
+            b["backend"]=b["gateway"]=self.start([self.gateway,"-config",b["conf"]],env=peer_env)
+            self.await_ready(b["gateway"],lambda:self.http(address,"owner/identity",{},headers={"Authorization":"Bearer "+token})[0]==200)
+        else:
+            b["backend"]=self.start(["python3",self.installed/"runtime/local_backend.py","--database",b["db"],"--owner",identity["id"],"--socket",b["uds"]],env=peer_env)
+            self.await_ready(b["backend"],b["uds"].exists)
         receipt={"relationship_id":rid,"endpoint_epoch":result["endpoint_epoch"]}
         self.assertEqual(self.call("deliver_endpoint",receipt),receipt)
         self.assertEqual(self.call("deliver_endpoint",receipt),receipt)
@@ -664,26 +760,25 @@ class Installations(unittest.TestCase):
         self.assertEqual((status,result["result"]["protocolVersion"]),(200,"2025-11-25"))
         self.assertEqual(result["result"]["serverInfo"]["version"],(self.installed/"VERSION").read_text().strip())
         self.assertEqual(self.rpc("notifications/initialized",{},notify=True)[0],202)
-        self.authority.record={**self.good,"scope":"identity.read"}
+        self.change_local_scopes(["identity.read"])
         _, listing=self.rpc("tools/list",{})
         self.assertEqual([tool["name"] for tool in listing["result"]["tools"]],["cypher_identity"])
         self.assertEqual(self.call("identity"),self.identity)
         self.assertEqual(self.rpc("tools/call",{"name":"cypher_offer","arguments":{}})[0],403)
         self.assertEqual(self.rpc("tools/list",{},origin="https://other.invalid")[0],403)
-        self.authority.record={**self.good,"active":False}
+        old=self.rotate_local_grant(["identity.read"])
+        current=self.token; self.token=old
         self.assertEqual(self.rpc("tools/list",{})[0],401)
+        self.token=current
+        self.assertEqual(self.rpc("tools/list",{})[0],200)
 
     @unittest.skipUnless(os.environ.get("CYPHER_SDK_TEST_CLIENT"), "optional official TypeScript SDK review client")
-    def test_independent_mcp_sdk_and_pkce(self):
-        setup={"url":self.address,"owner":self.identity["id"],"trust":str(self.sdk_trust),
-               "issuer":self.good["iss"],"consent":self.authority.consent}
-        self.authority.record={**self.good,"scope":"identity.read"}
-        for config,mode in [(dict(setup,token=self.token),"bearer"),(setup,"authorization-code-pkce")]:
-            check=subprocess.run([os.environ["CYPHER_SDK_TEST_CLIENT"]],input=encode(config),
-                                 capture_output=True,timeout=20)
-            self.assertEqual(check.returncode,0,check.stderr.decode()[-1500:])
-            self.assertEqual(json.loads(check.stdout),{"toolCount":1,"mode":mode})
-        self.assertEqual(self.authority.codes,{})
+    def test_independent_mcp_sdk_bearer(self):
+        self.change_local_scopes(["identity.read"])
+        setup={"url":self.address,"owner":self.identity["id"],"trust":str(self.sdk_trust),"token":self.token}
+        check=subprocess.run([os.environ["CYPHER_SDK_TEST_CLIENT"]],input=encode(setup),capture_output=True,timeout=20)
+        self.assertEqual(check.returncode,0,check.stderr.decode()[-1500:])
+        self.assertEqual(json.loads(check.stdout),{"toolCount":1,"mode":"bearer"})
 
     def test_standalone_package_inventory(self):
         expected = {
@@ -696,6 +791,10 @@ class Installations(unittest.TestCase):
             "protocol/v1/install.json", "schema/inbox-v1.sql", "schema/black-book-v1.sql", "schema/invitation-ref-v1.sql", "protocol/v1/references-v1.schema.json", "protocol/v1/invitation-reference-v1.schema.json", "protocol/v1/black-book.md", "VERSION","RECOVERY.md","THIRD-PARTY.txt",
             "systemd/cypher-backend.service","systemd/cypher-gateway.service",
         }
+        if self.native:
+            expected.difference_update({"runtime/initialize.py","runtime/blackbook.py","runtime/local_backend.py","runtime/outgoing.py","systemd/cypher-backend.service"})
+            expected.update({"schema/invitation-lifetime-v1.sql","runtime/storage_admin.py","presentation/card.svg","presentation/card.png","presentation/welcome.svg","presentation/welcome.png","presentation/style.example.json"})
+        if self.setup_supported:expected.add("setup.example.json")
         self.assertCountEqual(self.members, [(name, True) for name in expected])
 
     @unittest.skipUnless(os.environ.get("CYPHER_OWNER_BROWSER"), "optional isolated native WebAuthn browser fixture")
@@ -713,7 +812,7 @@ class Installations(unittest.TestCase):
         self.owner("deliver",{"message_id":first_message["id"]})
         queued=self.call("send",{"relationship_id":rid,"body":"Pending across owner recovery"})
         previous_identity=self.identity
-        old_external_token=self.token
+        old_local_token=self.token
         def rss():
             return int(next(line.split()[1] for line in Path(f"/proc/{self.gateway_process.pid}/status").read_text().splitlines()
                             if line.startswith("VmRSS:")))
@@ -763,8 +862,10 @@ class Installations(unittest.TestCase):
             admin("register-client","-auth-client-file",approved)
             approved.unlink()
         def start_embedded():
+            if self.native:self.prepare_native()
             self.gateway_process=self.start(self.gateway_args,env=self.gateway_env)
-            self.await_ready(self.gateway_process,lambda: self.http(resource,"owner/identity",{},headers={"Authorization":"Bearer "+old_external_token})[0]==401)
+            if self.native:self.backend=self.gateway_process
+            self.await_ready(self.gateway_process,lambda: self.http(resource,"owner/identity",{},headers={"Authorization":"Bearer "+old_local_token})[0]==401)
         startup=time.monotonic()
         start_embedded()
         startup_ms=int((time.monotonic()-startup)*1000)
@@ -806,15 +907,14 @@ class Installations(unittest.TestCase):
             result=json.loads(browser.stdout.readline())
             self.assertTrue(result.get("ok"),f"native ceremony failed: {result.get('stage')} {result.get('phase')} {result.get('location')} {result.get('error')} {result.get('oauthError')} {result.get('consentStatus')} {result.get('consentMessage')} {result.get('status')}")
             return result
-        browser_op("start",issuer=issuer,bootstrap=bootstrap,callback=redirect)
-        def enroll(client):
+        def enroll(client, initial=False):
             verifier=secrets.token_urlsafe(32)
             challenge=base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
             state=secrets.token_urlsafe(24)
             scope=" ".join(clients[client])
             query=urlencode({"client_id":client,"redirect_uri":redirect,"response_type":"code","code_challenge":challenge,
                              "code_challenge_method":"S256","scope":scope,"state":state,"resource":resource})
-            approval=browser_op("approve",url=metadata[1]["authorization_endpoint"]+"?"+query,client=client,scopes=scope,resource=resource)
+            approval=browser_op("start" if initial else "approve",url=metadata[1]["authorization_endpoint"]+"?"+query,client=client,scopes=scope,resource=resource,**({"issuer":issuer,"bootstrap":bootstrap,"callback":redirect} if initial else {}))
             self.assertEqual(approval.get("state"),state)
             self.assertEqual(approval.get("iss"),issuer)
             self.assertTrue(approval.get("code"),f"consent: {approval.get('error')}")
@@ -833,13 +933,15 @@ class Installations(unittest.TestCase):
             self.assertTrue(replacement["refresh_token"]!=grant["refresh_token"],"refresh credential did not rotate")
             return replacement
         if os.environ.get("CYPHER_OWNER_SDK_MODULE"):
+            browser_op("start",issuer=issuer,bootstrap=bootstrap,callback=redirect)
             sdk=browser_op("sdk",client="synthetic-full",scopes=" ".join(clients["synthetic-full"]),resource=resource,
                            trust=str(self.service),owner=self.identity["id"])
             self.assertGreater(sdk["toolCount"],1)
             full=sdk["tokens"]
             print("Official MCP TypeScript SDK connected and listed scoped tools.",flush=True)
         else:
-            full=enroll("synthetic-full")
+            full=enroll("synthetic-full",initial=True)
+            print("One protected authorization session completed: initial virtual passkey, verified sign-in, explicit scope approval, PKCE exchange.",flush=True)
         read=enroll("synthetic-read")
         self.token=full["access_token"]
         self.assertEqual(self.call("identity"),previous_identity)
@@ -894,7 +996,8 @@ class Installations(unittest.TestCase):
         self.store=open_installation(self.database,self.identity["id"],self.keys_dir)
         self.addCleanup(self.store.db.close)
         self.assertEqual(self.store.queued(),[queued])
-        self.start_backend()
+        if self.native:self.prepare_native()
+        else:self.start_backend()
         recovered=admin("recover").stdout.decode().strip()
         private_write(self.edge_dir/"owner-oauth-key",os.urandom(32))
         start_embedded()
@@ -923,17 +1026,18 @@ class Installations(unittest.TestCase):
         browser.stdin.close()
         browser.wait(timeout=10)
 
-    def test_service_certificate_and_introspection_secret_renewal(self):
+    def test_service_certificate_and_owner_grant_renewal(self):
         stop(self.gateway_process)
         previous_trust=ssl.create_default_context(cafile=str(self.service))
         self.service,key=credential(self.dir,"renewed",Ed25519PrivateKey.generate(),Usage.SERVER_AUTH)
         private_write(self.edge_dir/"tls.crt",self.service.read_bytes())
         private_write(self.edge_dir/"tls.key",key.read_bytes())
-        new_secret=secrets.token_urlsafe(32).encode()
-        private_write(self.edge_dir/"oauth-client-secret",new_secret)
-        self.authority.secret=new_secret
+        previous_token=self.token
+        self.token=secrets.token_urlsafe(32)
+        self.write_local_grant(self.good["scope"].split())
         self.start_gateway()
         self.assertEqual(self.call("identity"),self.identity)
+        self.assertEqual(self.http(self.address,"owner/identity",{},headers={"Authorization":"Bearer "+previous_token})[0],401)
         address=urlsplit(self.address)
         old=http.client.HTTPSConnection(address.hostname,address.port,context=previous_trust,timeout=4)
         try:
@@ -945,19 +1049,18 @@ class Installations(unittest.TestCase):
     def test_packaged_initializer_preserves_existing_owner(self):
         retry = subprocess.run(self.init_command, env=self.key_env, cwd=self.dir, capture_output=True)
         self.assertNotEqual(retry.returncode, 0)
-        self.assertIn(b"Database already exists", retry.stderr)
+        self.assertIn(b"destination must not exist" if self.native else b"Database already exists",retry.stderr)
         self.assertEqual(self.owner("identity"), self.identity)
         self.assertEqual(self.database.stat().st_mode & 0o777, 0o600)
 
     def test_owner_scope_revocation_and_private_credentials(self):
         status=lambda: self.http(self.address,"owner/identity",{},owner=True)[0]
         self.assertEqual(status(),200)
-        for name,value,result in [("active",False,401),("iss","https://other.invalid",401),
-                                   ("sub","other",401),("aud",["https://other.invalid"],401),("scope","notes.write",403),
-                                   ("exp",int(time.time()),401),("nbf",int(time.time())+30,401),("cnf",{},401)]:
-            self.authority.record={**self.good,name:value}
-            self.assertEqual(status(),result,name)
-        self.authority.record=self.good
+        self.change_local_scopes(["notes.write"])
+        self.assertEqual(status(),403)
+        old=self.rotate_local_grant(self.good["scope"].split())
+        self.assertEqual(self.http(self.address,"owner/identity",{},headers={"Authorization":"Bearer "+old})[0],401)
+        self.assertEqual(status(),200)
         self.assertEqual(self.http(self.address,"owner/identity",{},client=self.clients[1])[0],401)
         self.assertEqual(self.http(self.address,"messages",{},owner=True)[0],403)
         self.assertEqual(self.http(self.address,"messages",{},headers={"Cypher-Peer-DER":"ignored"})[0],403)
@@ -973,7 +1076,7 @@ class Installations(unittest.TestCase):
         if os.environ.get("CYPHER_DISPOSABLE_MACHINE") != "1":
             self.skipTest("requires the isolated readiness machine")
         source=secrets.token_bytes(32)
-        name="oauth-client-secret"
+        name="owner-storage-key"
         vault=self.dir/"test-host-key"
         sealed=self.dir/"encrypted.cred"
         env={**os.environ,"SYSTEMD_CREDENTIAL_SECRET":str(vault)}
@@ -1003,7 +1106,7 @@ class Installations(unittest.TestCase):
         self.exercise_active(rid)
 
     def test_python_issuer(self):
-        expired=issue_offer(self.store,self.key,(self.keys_dir/"identity-1.der").read_bytes(),int(time.time())-300)
+        expired=issue_offer(self.store,self.key,(self.keys_dir/"identity-1.der").read_bytes(),int(time.time())-3600)
         self.op("claim",expired,success=False)
         offer=self.owner("offer")
         rid=offer["invitation"]["id"]
@@ -1042,9 +1145,11 @@ class Installations(unittest.TestCase):
         replacement=Ed25519PrivateKey.generate()
         self.make_identity_files(2,replacement)
         cli=["python3", self.installed/"runtime/checkpoint.py"]
+        if self.native:stop(self.gateway_process)
         changed=subprocess.run(cli+["rotate","--database",self.database,"--owner="+self.identity["id"]],
                                env=self.key_env,check=True,capture_output=True)
         self.assertEqual(json.loads(changed.stdout)["key_version"],2)
+        if self.native:self.start_gateway()
         self.identity=self.owner("identity")
         self.store.db.close()
         self.store=open_installation(self.database,self.identity["id"],self.keys_dir)

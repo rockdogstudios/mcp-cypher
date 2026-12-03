@@ -90,7 +90,7 @@ async function status() {
     consent: "Approve agent access?",
     manage: "Access & permissions."
   }[view];
-  message(s.verified ? "Owner verified." : s.enrolled ? "Use your registered passkey." : "Enter the protected enrollment code from your installation administrator.", s.verified ? "verified" : "neutral");
+  message(s.verified ? "Owner verified." : s.enrolled ? "Use your registered passkey." : "Your agent prepares enrollment privately. Create your passkey when ready.", s.verified ? "verified" : "neutral");
   if (s.authorize) {
     el("client").textContent = s.client;
     el("resource").textContent = s.resource;

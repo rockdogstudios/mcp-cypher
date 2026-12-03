@@ -14,7 +14,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography import x509
 
 from key_lifecycle import backup_key, key_id, rotate_owner
-from local_backend import credential, identity_credentials, open_installation, require_private_directory
+from storage_admin import credential, identity_credentials, open_installation, require_private_directory
 from recovery import restore_checkpoint, seal_checkpoint
 import storage
 import endpoint
