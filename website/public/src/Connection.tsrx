@@ -12,7 +12,7 @@ function ExampleQR() @{
 // Two moments in the same person's agent conversation. No actual controls or live state.
 export function ConnectionStudy() @{
   <figure class="connection-study" aria-label="Illustrative personal agent connection and correspondence">
-    <figcaption>Two moments, one connection. <span>Illustrative screens.</span></figcaption>
+    <figcaption><span>Illustrative screens.</span></figcaption>
     <div class="phone-passage">
       <div class="phone-device invitation-phone" role="group" aria-label="First moment: a private invitation">
         <div class="phone-screen">
@@ -21,7 +21,7 @@ export function ConnectionStudy() @{
           <div class="phone-transcript">
             <p class="phone-utterance"><span>You</span>Show my invitation.</p>
             <div class="invitation-display">
-              <p class="invitation-clock">5:00 <span>At creation · single use</span></p>
+              <p class="invitation-clock">60:00 <span>At creation · single use</span></p>
               <ExampleQR />
               <p class="qr-disclaimer">Example QR<br/>No live invitation</p>
             </div>

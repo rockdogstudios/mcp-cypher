@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { agentBrief, contractUrl, release } from './release';
+import { agentBrief, contractUrl, distributionUrl, release } from './release';
 
 const project=resolve(import.meta.dirname,'..');
 const forbidden=/\b(?:brindle|dsd operator|placeholder|lorem ipsum|owner-approved installation|verified standalone linux candidate|pre-release candidate|review verification evidence|staging only|internal project|editorial review)\b|\/REVIEW\.md/i;
@@ -13,10 +13,11 @@ test('all public copy sources exclude internal/project review language', () => {
 });
 
 test('the installation prompt uses a public immutable contract and preserves approval', () => {
-  expect(contractUrl).toBe(`${release.repo}/raw/${release.revision}/transport/install-v1.json`);
+  expect(contractUrl).toBe('https://cypher.contact/install/v1.json');
+  expect(agentBrief).toContain(distributionUrl);
   expect(agentBrief).toContain(contractUrl);
-  expect(agentBrief).toContain('verify the archive SHA-256');
-  expect(agentBrief).toContain('Do not install or provision anything until I approve.');
+  expect(agentBrief).toContain('Verify the archive SHA-256');
+  expect(agentBrief).toContain('Obtain my approval before setup');
 });
 
 // Product identity must stay protocol-first; implementation references remain exact.
@@ -34,8 +35,17 @@ test('public copy leads with connection rather than a packaged product', () => {
 test('connection study is a static example, not an active invitation', () => {
   const study=readFileSync(resolve(project,'src/Connection.tsrx'),'utf8');
   expect(study).toContain("exampleQRText = 'CYPHER EXAMPLE ONLY. NO LIVE INVITATION.'");
-  expect(study).toContain('At creation · single use');
+  expect(study).toContain('60:00 <span>At creation · single use');
   expect(study).toContain('No live invitation');
   expect(study).toContain('Illustrative screens.');
   expect(study).not.toMatch(/<button\b|<input\b|<form\b|fetch\(|onClick/);
+});
+
+test('beta disclosure and real consent are retained',()=>{
+  const site=readFileSync(resolve(project,'src/Site.tsrx'),'utf8');
+  expect(site).toContain('Independent cross-server messaging verification is pending');
+  expect(site).toContain('No project-wide open-source license has been declared');
+  expect(agentBrief).toContain('genuine device verification');
+  expect(agentBrief).toContain('explicit scope consent');
+  expect(agentBrief).toContain('No new spend');
 });

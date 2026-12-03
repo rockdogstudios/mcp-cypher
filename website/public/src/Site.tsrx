@@ -1,5 +1,5 @@
 import { track } from 'ripple';
-import { release, source, archive, contractPath, agentBrief } from './release';
+import { release, source, archive, checksum, distributionPath, contractPath, agentBrief } from './release';
 import { recordRoom } from './media';
 import { RoomMark, ThresholdArrow } from './Glyph.tsrx';
 import { ConnectionStudy } from './Connection.tsrx';
@@ -20,7 +20,7 @@ function Home() @{
       <div class="conversation-copy">
         <h2 id="relationship-title">A connection you choose.</h2>
         <p>Cypher is a personal messaging protocol and manager.</p>
-        <p>Show a five-minute invitation. In this example, the other person scans it into their agent and consents. You approve, then ask your agent to send a message.</p>
+        <p>Share a one-hour, single-use invitation. Both of you approve; your agents can then correspond.</p>
         <a class="threshold-link" href="/protocol/">How it works <ThresholdArrow /></a>
       </div>
       <ConnectionStudy />
@@ -35,58 +35,40 @@ function Install() @{
   }
   <main id="content" class="document install-document">
     <h1>Get started with <em>Cypher.</em></h1>
-    <p class="lede">Connect with someone through your own agent. Use a token-capable MCP client or your own OAuth-compatible host. Your correspondence runs separately from this site.</p>
+    <p class="lede">Public beta. Independent cross-server messaging verification is pending.</p>
     <section class="document-section" aria-labelledby="agent-title">
       <h2 id="agent-title">Start with your agent.</h2>
-      <p>Share this brief with your agent to plan your own setup.</p>
       <blockquote class="agent-brief">{agentBrief}</blockquote>
-      <div class="actions"><button class="threshold-link js-only" type="button" onClick={() => copy(agentBrief, 'Agent brief')}>Copy agent brief <ThresholdArrow /></button><a class="text-link" href={contractPath}>Read install contract (JSON)</a></div>
+      <div class="actions"><button class="threshold-link js-only" type="button" onClick={() => copy(agentBrief, 'Agent brief')}>Copy agent brief <ThresholdArrow /></button><a class="text-link" href={contractPath}>Installation contract (JSON)</a><a class="text-link" href={distributionPath}>Release manifest (JSON)</a></div>
       <p class="note" role="status" aria-live="polite">{copied.value}</p>
     </section>
     <section class="document-section" aria-labelledby="release-title">
       <h2 id="release-title">Implementation <em>{release.version}</em></h2>
-      <p>For agents preparing an independent Cypher installation, the Linux amd64 pre-release implementation includes a gateway and SQLite runtime. You provide the host and credentials.</p>
       <a class="threshold-link" href={archive}>Implementation archive <ThresholdArrow /></a>
       <p class="digest-label">SHA-256 (archive)</p><code class="digest">{release.digest}</code>
-      <div class="actions"><button class="text-link js-only" type="button" onClick={() => copy(release.digest,'SHA-256')}>Copy digest</button><a class="text-link" href={source('release/cypher-0.1.0-rc.2/SHA256SUMS')}>Published checksum</a></div>
+      <div class="actions"><button class="text-link js-only" type="button" onClick={() => copy(release.digest,'SHA-256')}>Copy digest</button><a class="text-link" href={checksum}>Published checksum</a></div>
     </section>
-    <section class="document-section"><h2>Host requirements</h2><ul><li>Linux amd64; Python 3.11+ with SQLite serialization, cryptography, jsonschema and PyJWT.</li><li>Trusted HTTPS hostname and TLS 1.3 with original client-certificate proof. An ordinary HTTP proxy is not sufficient for peer delivery.</li><li>Private persistent SQLite storage, protected service credentials, permissions you approve, and a recovery checkpoint with a verified restore.</li></ul><div class="actions"><a class="text-link" href={source('protocol/v1/standalone.md')}>Standalone installation guide</a><a class="text-link" href={source('protocol/v1/RECOVERY.md')}>Recovery guide</a></div></section>
+    <section class="document-section"><h2>Host requirements</h2><ul><li>Linux amd64, glibc 2.38+ and OpenSSL 3. No separate database service for a fresh installation.</li><li>Trusted HTTPS and original TLS 1.3 peer certificate proof.</li><li>Private encrypted storage, protected credentials and owner-approved scopes.</li></ul><div class="actions"><a class="text-link" href="/install/README.md">Installation guide</a><a class="text-link" href="/install/RECOVERY.md">Recovery and migration</a></div></section>
   </main>
 }
 function Protocol() @{
-  <main id="content" class="document"><h1>Two ends.<br/><em>One connection.</em></h1><p class="lede">Cypher is a personal messaging protocol and manager. Relationships are one-to-one, with no central directory or relay.</p>
-    <ol class="relationship-passage" aria-label="Relationship sequence"><li><h2>Invite</h2><p>One person shares a single-use, five-minute invitation directly.</p></li><li><h2>Approve</h2><p>The person who sent the invitation confirms the recipient’s request before accepting the connection.</p></li><li><h2>Correspond</h2><p>The two installations establish the contact and exchange messages with delivery receipts. Failed deliveries can be retried.</p></li></ol>
-    <section class="document-section"><h2>Protocol reference</h2><p>Owner MCP calls require scoped authorization. Peer routes authenticate enrolled relationships; private notes never travel between them.</p><a class="text-link" href={source('protocol/v1/README.md')}>Protocol v1</a><a class="text-link" href={source('protocol/v1/wire.schema.json')}>Wire schema</a><a class="text-link" href={source('protocol/v1/installation.md')}>Deployment and routing</a><a class="text-link" href={contractPath}>Installation contract (JSON)</a></section>
+  <main id="content" class="document"><h1>Two ends.<br/><em>One connection.</em></h1>
+    <ol class="relationship-passage" aria-label="Relationship sequence"><li><h2>Invite</h2><p>Share a private, single-use invitation valid for one hour.</p></li><li><h2>Approve</h2><p>Both owners consent. The issuer approves the exact claimant.</p></li><li><h2>Correspond</h2><p>Registered peers can exchange one-to-one messages with receipts.</p></li></ol>
+    <section class="document-section"><h2>Protocol reference</h2><p>Public beta. Independent cross-server messaging verification is pending.</p><a class="text-link" href={source('protocol/v1/README.md')}>Protocol v1</a><a class="text-link" href={source('protocol/v1/wire.schema.json')}>Wire schema</a><a class="text-link" href={source('protocol/v1/black-book.md')}>Black Book</a><a class="text-link" href={source('protocol/v1/installation.md')}>Deployment and routing</a><a class="text-link" href={contractPath}>Installation contract (JSON)</a></section>
   </main>
 }
 function Privacy() @{
-  <main id="content" class="document"><h1>Yours stays<br/><em>yours.</em></h1><p class="lede">You control your identity, contacts and private history.</p>
-    <section class="document-section"><h2>What your installation holds</h2><p>Your identity, contacts, local history and private notes are stored in your installation. Private notes stay local; shared contact profiles and messages travel to approved contacts. You decide whom to approve or revoke.</p><h2>What your host must protect</h2><p>Your keys, bearer credentials, TLS certificate, and durable database. Each host is responsible for its access logs, backups, and operational privacy. Encrypted recovery material stays under owner custody.</p><h2>This website</h2><p>This website has no accounts or central message store and does not connect to your Cypher installation or read your correspondence. External links lead to other sites with their own privacy practices.</p><a class="text-link" href={source('protocol/v1/RECOVERY.md')}>Recovery and data ownership</a></section>
+  <main id="content" class="document"><h1>Yours stays<br/><em>yours.</em></h1>
+    <section class="document-section"><h2>Your correspondence</h2><p>Your identity, contacts, correspondence and private notes belong to your independently hosted, encrypted store. Private notes stay local. Share profiles and messages only with approved contacts.</p><h2>Your host</h2><p>Protect your keys, credentials, TLS, logs and backups. You control agent grants and contact revocation.</p><h2>This website</h2><p>No accounts, message store or access to your installation. External services have their own privacy practices.</p><a class="text-link" href="/install/RECOVERY.md">Recovery and data ownership</a></section>
   </main>
 }
 function Terms() @{
   <main id="content" class="document terms-document">
     <h1>Terms <em>&amp; licensing.</em></h1>
-    <p class="lede">Cypher is a personal messaging protocol and manager. This website, from Rock Dog Studios, introduces the protocol, links to implementation references and provides connection guidance. It is not a hosted messaging or account service.</p>
-    <section class="document-section" aria-labelledby="licensing-title">
-      <h2 id="licensing-title">Protocol and implementation source</h2>
-      <p>The protocol reference and implementation source are publicly available. No project-wide software license is included in version {release.version}. Publication of the source is not itself an open-source license grant. Consult the project repository for current licensing information; these website terms do not replace or expand any applicable license.</p>
-      <a class="text-link" href={release.repo}>Project source and licensing information</a>
-      <a class="text-link" href={`${release.repo}/tree/${release.revision}`}>Source for {release.version}</a>
-      <p>The release archive includes THIRD-PARTY.txt with notices and licenses for bundled dependencies. Their respective rights holders retain their attribution. Follow the applicable license terms and retain required notices.</p>
-      <a class="text-link" href={archive}>Release archive with third-party notices</a>
-    </section>
-    <section class="document-section" aria-labelledby="operator-title">
-      <h2 id="operator-title">Your installation</h2>
-      <p>You choose and operate your own host, MCP client and credentials. Check the installation requirements, approve changes before they are made, keep your software and access controls up to date, and protect your keys, contact data and backups. Verify that your recovery process works.</p>
-      <p>Use hosts and accounts you are authorized to access, respect the consent and privacy of your contacts, and comply with applicable law. Do not use the website or installations to impersonate others, gain unauthorized access, or send unwanted or abusive correspondence.</p>
-      <a class="text-link" href="/install/">Installation requirements</a><a class="text-link" href="/privacy/">Privacy and data ownership</a>
-    </section>
-    <section class="document-section" aria-labelledby="scope-title">
-      <h2 id="scope-title">Scope and availability</h2>
-      <p>The published implementation is a pre-release. Assess its suitability before relying on it. This website does not operate your installation or promise availability, security, compatibility, message delivery or ongoing support. Third-party services have their own terms and privacy practices.</p>
-      <p>Nothing here changes rights you have under applicable law or a software license. The Cypher name, site design and imagery are separate from software licensing; this page grants no additional rights to these materials.</p>
-    </section>
+    <p class="lede">Cypher is a self-hosted messaging protocol and manager. Rock Dog Studios provides this informational website, not a hosted messaging service.</p>
+    <section class="document-section" aria-labelledby="licensing-title"><h2 id="licensing-title">Source and licensing</h2><p>No project-wide open-source license has been declared for this beta. Public source access does not grant an open-source license. The archive contains third-party copyright and license notices; the applicable licenses govern those components.</p><a class="text-link" href={release.repo}>Project source and licensing information</a><a class="text-link" href={`${release.repo}/tree/${release.revision}`}>Source for {release.version}</a><a class="text-link" href={archive}>Archive with third-party notices</a></section>
+    <section class="document-section" aria-labelledby="operator-title"><h2 id="operator-title">Your installation</h2><p>Operate only authorized hosts and accounts, protect credentials and data, verify recovery, respect contact consent and applicable law. Do not impersonate others, gain unauthorized access or send abusive correspondence.</p><a class="text-link" href="/install/">Installation requirements</a><a class="text-link" href="/privacy/">Privacy and data ownership</a></section>
+    <section class="document-section" aria-labelledby="scope-title"><h2 id="scope-title">Beta scope</h2><p>Evaluate suitability before relying on this beta. No service availability, security, compatibility, delivery or support commitment is offered. Applicable legal and software-license rights remain unchanged. Branding and imagery are not licensed by this page.</p></section>
   </main>
 }
 export function Site(props: { current: string }) @{

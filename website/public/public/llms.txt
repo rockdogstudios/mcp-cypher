@@ -1,21 +1,18 @@
 # Cypher
 
-> Cypher is a personal messaging protocol and manager for private, one-to-one correspondence through your own agent. Independent installations exchange messages with approved contacts; there is no central inbox.
+> Personal messaging protocol and manager. Independently hosted, owner-authorized correspondence. Public beta; independent cross-server messaging verification is pending.
 
-## Start here
+- [Cypher](https://cypher.contact/)
+- [Get started](https://cypher.contact/install/)
+- [Installation contract v1](https://cypher.contact/install/v1.json): exact native.6 contract.
+- [Release manifest](https://cypher.contact/releases/release.json): artifact, SHA-256, source and verification status.
+- [Implementation archive](https://cypher.contact/releases/cypher-0.1.0-rc.4.native.6-linux-amd64.tar.gz)
+- [Published checksum](https://cypher.contact/releases/SHA256SUMS.txt)
+- [Installation guide](https://cypher.contact/install/README.md)
+- [Recovery and migration](https://cypher.contact/install/RECOVERY.md)
+- [Protocol](https://cypher.contact/protocol/)
+- [Source at exact release revision](https://github.com/rockdogstudios/mcp-cypher/tree/058f948ae9947c18b61d1b2603fcd3064bf07764)
+- [Privacy](https://cypher.contact/privacy/)
+- [Terms & licensing](https://cypher.contact/terms/)
 
-- [Cypher](https://cypher.contact/): protocol and manager overview.
-- [Get started with Cypher](https://cypher.contact/install/): connection guidance and system requirements.
-- [Installation contract v1 (JSON)](https://cypher.contact/install/v1.json): machine-readable installation requirements and authorization.
-- [Immutable installation contract v1](https://github.com/rockdogstudios/mcp-cypher/raw/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/transport/install-v1.json): equivalent published contract.
-- [Implementation 0.1.0-rc.2 for Linux amd64](https://github.com/rockdogstudios/mcp-cypher/raw/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/cypher-0.1.0-rc.2-linux-amd64.tar.gz): immutable technical release archive.
-- [Published SHA-256 checksum](https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/SHA256SUMS): verify the archive before installation.
-
-## Learn more
-
-- [Protocol](https://cypher.contact/protocol/): invitation, approval, and correspondence.
-- [Protocol v1 reference](https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/README.md): versioned technical specification.
-- [Privacy](https://cypher.contact/privacy/): data ownership and host responsibilities.
-- [Terms & licensing](https://cypher.contact/terms/): website scope, release licensing information and self-hosted responsibilities.
-
-Read the installation contract and obtain the owner's approval before installing or provisioning anything.
+Obtain owner approval before setup. Genuine device verification and explicit scope consent are required. Preserve existing data and services; no unapproved spend.

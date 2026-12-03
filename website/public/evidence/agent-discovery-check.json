@@ -1,10 +1,10 @@
 {
-  "base": "http://127.0.0.1:37549",
+  "base": "http://127.0.0.1:42917",
   "routes": [
     {
       "route": "/",
       "http": 200,
-      "htmlBytes": 8172,
+      "htmlBytes": 8200,
       "semanticParity": "exact",
       "noJavaScript": "pass",
       "title": "Cypher — correspondence, on your terms"
@@ -12,7 +12,7 @@
     {
       "route": "/install/",
       "http": 200,
-      "htmlBytes": 6188,
+      "htmlBytes": 5577,
       "semanticParity": "exact",
       "noJavaScript": "pass",
       "title": "Get started with Cypher"
@@ -20,7 +20,7 @@
     {
       "route": "/protocol/",
       "http": 200,
-      "htmlBytes": 4271,
+      "htmlBytes": 4236,
       "semanticParity": "exact",
       "noJavaScript": "pass",
       "title": "Cypher protocol"
@@ -28,7 +28,7 @@
     {
       "route": "/privacy/",
       "http": 200,
-      "htmlBytes": 3898,
+      "htmlBytes": 3603,
       "semanticParity": "exact",
       "noJavaScript": "pass",
       "title": "Cypher privacy"
@@ -36,7 +36,7 @@
     {
       "route": "/terms/",
       "http": 200,
-      "htmlBytes": 5868,
+      "htmlBytes": 4832,
       "semanticParity": "exact",
       "noJavaScript": "pass",
       "title": "Cypher terms & licensing"
@@ -46,5 +46,6 @@
   "llms": "200 text/plain; canonical links and immutable package verified",
   "contract": "200 exact bytes",
   "sitemap": "robots and sitemap 200; all five canonical routes listed",
-  "hydration": "same static main node; Ripple clipboard interaction passed"
+  "hydration": "same static main node; Ripple clipboard interaction passed",
+  "distribution": "exact native.6 archive, checksum, manifest and guides; external cross-server pending"
 }

@@ -1,13 +1,13 @@
 {
-  "base": "http://127.0.0.1:37549",
+  "base": "http://127.0.0.1:42917",
   "surfaces": [
     {
       "route": "/install/",
       "width": 1440,
       "state": "agent brief copied",
       "title": "Get started with Cypher",
-      "description": "Get started with Cypher through your own agent. Explore connection guidance, host requirements and the machine-readable installation contract.",
-      "text": "Skip to content\ncypher\n.\nRoom\nConnect\nProtocol\nPrivacy\nGet started with Cypher.\n\nConnect with someone through your own agent. Use a token-capable MCP client or your own OAuth-compatible host. Your correspondence runs separately from this site.\n\nStart with your agent.\n\nShare this brief with your agent to plan your own setup.\n\nRead https://github.com/rockdogstudios/mcp-cypher/raw/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/transport/install-v1.json. Check my system requirements, verify the archive SHA-256, and present an installation plan for my approval. Do not install or provision anything until I approve.\nCopy agent brief\nRead install contract (JSON)\n\nAgent brief copied.\n\nImplementation 0.1.0-rc.2\n\nFor agents preparing an independent Cypher installation, the Linux amd64 pre-release implementation includes a gateway and SQLite runtime. You provide the host and credentials.\n\nImplementation archive\n\nSHA-256 (archive)\n\nc75a3ab75218669cd2217b67909c1a0be47427e6d8a1da6cd2f9db50d39fb168\nCopy digest\nPublished checksum\nHost requirements\nLinux amd64; Python 3.11+ with SQLite serialization, cryptography, jsonschema and PyJWT.\nTrusted HTTPS hostname and TLS 1.3 with original client-certificate proof. An ordinary HTTP proxy is not sufficient for peer delivery.\nPrivate persistent SQLite storage, protected service credentials, permissions you approve, and a recovery checkpoint with a verified restore.\nStandalone installation guide\nRecovery guide\ncypher.contact\n© 2026 Rock Dog Studios\nTerms & licensing\nSource repository",
+      "description": "Get started with Cypher through your own agent. Public beta, owner-authorized setup, host requirements and release verification.",
+      "text": "Skip to content\ncypher\n.\nRoom\nConnect\nProtocol\nPrivacy\nGet started with Cypher.\n\nPublic beta. Independent cross-server messaging verification is pending.\n\nStart with your agent.\nSet up Cypher on my MCP. Read https://cypher.contact/install/v1.json and https://cypher.contact/releases/release.json. Verify the archive SHA-256 and my existing host/client. Obtain my approval before setup, preserve my data and services, and require genuine device verification and explicit scope consent. No new spend or human-typed Cypher codes.\nCopy agent brief\nInstallation contract (JSON)\nRelease manifest (JSON)\n\nAgent brief copied.\n\nImplementation 0.1.0-rc.4.native.6\nImplementation archive\n\nSHA-256 (archive)\n\n2ca715c9c60721702c5ba40962e826d58b446d6bab04e0c64fa51736bcc56a05\nCopy digest\nPublished checksum\nHost requirements\nLinux amd64, glibc 2.38+ and OpenSSL 3. No separate database service for a fresh installation.\nTrusted HTTPS and original TLS 1.3 peer certificate proof.\nPrivate encrypted storage, protected credentials and owner-approved scopes.\nInstallation guide\nRecovery and migration\ncypher.contact\n© 2026 Rock Dog Studios\nTerms & licensing\nSource repository",
       "accessible": [
         "Cypher home",
         "Main navigation"
@@ -20,10 +20,11 @@
         "/protocol/",
         "/privacy/",
         "/install/v1.json",
-        "https://github.com/rockdogstudios/mcp-cypher/raw/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/cypher-0.1.0-rc.2-linux-amd64.tar.gz",
-        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/SHA256SUMS",
-        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/standalone.md",
-        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/RECOVERY.md",
+        "/releases/release.json",
+        "/releases/cypher-0.1.0-rc.4.native.6-linux-amd64.tar.gz",
+        "/releases/SHA256SUMS.txt",
+        "/install/README.md",
+        "/install/RECOVERY.md",
         "/terms/",
         "https://github.com/rockdogstudios/mcp-cypher"
       ],
@@ -34,8 +35,8 @@
       "width": 1440,
       "state": "checksum copied",
       "title": "Get started with Cypher",
-      "description": "Get started with Cypher through your own agent. Explore connection guidance, host requirements and the machine-readable installation contract.",
-      "text": "Skip to content\ncypher\n.\nRoom\nConnect\nProtocol\nPrivacy\nGet started with Cypher.\n\nConnect with someone through your own agent. Use a token-capable MCP client or your own OAuth-compatible host. Your correspondence runs separately from this site.\n\nStart with your agent.\n\nShare this brief with your agent to plan your own setup.\n\nRead https://github.com/rockdogstudios/mcp-cypher/raw/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/transport/install-v1.json. Check my system requirements, verify the archive SHA-256, and present an installation plan for my approval. Do not install or provision anything until I approve.\nCopy agent brief\nRead install contract (JSON)\n\nSHA-256 copied.\n\nImplementation 0.1.0-rc.2\n\nFor agents preparing an independent Cypher installation, the Linux amd64 pre-release implementation includes a gateway and SQLite runtime. You provide the host and credentials.\n\nImplementation archive\n\nSHA-256 (archive)\n\nc75a3ab75218669cd2217b67909c1a0be47427e6d8a1da6cd2f9db50d39fb168\nCopy digest\nPublished checksum\nHost requirements\nLinux amd64; Python 3.11+ with SQLite serialization, cryptography, jsonschema and PyJWT.\nTrusted HTTPS hostname and TLS 1.3 with original client-certificate proof. An ordinary HTTP proxy is not sufficient for peer delivery.\nPrivate persistent SQLite storage, protected service credentials, permissions you approve, and a recovery checkpoint with a verified restore.\nStandalone installation guide\nRecovery guide\ncypher.contact\n© 2026 Rock Dog Studios\nTerms & licensing\nSource repository",
+      "description": "Get started with Cypher through your own agent. Public beta, owner-authorized setup, host requirements and release verification.",
+      "text": "Skip to content\ncypher\n.\nRoom\nConnect\nProtocol\nPrivacy\nGet started with Cypher.\n\nPublic beta. Independent cross-server messaging verification is pending.\n\nStart with your agent.\nSet up Cypher on my MCP. Read https://cypher.contact/install/v1.json and https://cypher.contact/releases/release.json. Verify the archive SHA-256 and my existing host/client. Obtain my approval before setup, preserve my data and services, and require genuine device verification and explicit scope consent. No new spend or human-typed Cypher codes.\nCopy agent brief\nInstallation contract (JSON)\nRelease manifest (JSON)\n\nSHA-256 copied.\n\nImplementation 0.1.0-rc.4.native.6\nImplementation archive\n\nSHA-256 (archive)\n\n2ca715c9c60721702c5ba40962e826d58b446d6bab04e0c64fa51736bcc56a05\nCopy digest\nPublished checksum\nHost requirements\nLinux amd64, glibc 2.38+ and OpenSSL 3. No separate database service for a fresh installation.\nTrusted HTTPS and original TLS 1.3 peer certificate proof.\nPrivate encrypted storage, protected credentials and owner-approved scopes.\nInstallation guide\nRecovery and migration\ncypher.contact\n© 2026 Rock Dog Studios\nTerms & licensing\nSource repository",
       "accessible": [
         "Cypher home",
         "Main navigation"
@@ -48,10 +49,11 @@
         "/protocol/",
         "/privacy/",
         "/install/v1.json",
-        "https://github.com/rockdogstudios/mcp-cypher/raw/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/cypher-0.1.0-rc.2-linux-amd64.tar.gz",
-        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/SHA256SUMS",
-        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/standalone.md",
-        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/RECOVERY.md",
+        "/releases/release.json",
+        "/releases/cypher-0.1.0-rc.4.native.6-linux-amd64.tar.gz",
+        "/releases/SHA256SUMS.txt",
+        "/install/README.md",
+        "/install/RECOVERY.md",
         "/terms/",
         "https://github.com/rockdogstudios/mcp-cypher"
       ],
@@ -63,7 +65,7 @@
       "state": "default",
       "title": "Cypher — correspondence, on your terms",
       "description": "Cypher is a personal messaging protocol and manager for private, direct, one-to-one correspondence through your own agent.",
-      "text": "Skip to content\ncypher\n.\nRoom\nConnect\nProtocol\nPrivacy\nBetween you\nand yours.\n\nPrivate, one-to-one correspondence through your own agent.\n\nConnect with Cypher\nA connection you choose.\n\nCypher is a personal messaging protocol and manager.\n\nShow a five-minute invitation. In this example, the other person scans it into their agent and consents. You approve, then ask your agent to send a message.\n\nHow it works\nTwo moments, one connection.\nIllustrative screens.\n\nYour agent\nExample\n\nYou\nShow my invitation.\n\n5:00\nAt creation · single use\n\nExample QR\nNo live invitation\n\nShare it privately.\n\nYour agent\nExample\n\nAgent\nAlex wants to connect.\n\nYou\nApprove Alex.\n\n✓ Connected\n\nYou\nTell Alex I saved a seat.\n\n✓ Delivered\n\nAlex\nOn my way.\n\ncypher.contact\n© 2026 Rock Dog Studios\nTerms & licensing\nSource repository",
+      "text": "Skip to content\ncypher\n.\nRoom\nConnect\nProtocol\nPrivacy\nBetween you\nand yours.\n\nPrivate, one-to-one correspondence through your own agent.\n\nConnect with Cypher\nA connection you choose.\n\nCypher is a personal messaging protocol and manager.\n\nShare a one-hour, single-use invitation. Both of you approve; your agents can then correspond.\n\nHow it works\nIllustrative screens.\n\nYour agent\nExample\n\nYou\nShow my invitation.\n\n60:00\nAt creation · single use\n\nExample QR\nNo live invitation\n\nShare it privately.\n\nYour agent\nExample\n\nAgent\nAlex wants to connect.\n\nYou\nApprove Alex.\n\n✓ Connected\n\nYou\nTell Alex I saved a seat.\n\n✓ Delivered\n\nAlex\nOn my way.\n\ncypher.contact\n© 2026 Rock Dog Studios\nTerms & licensing\nSource repository",
       "accessible": [
         "Cypher home",
         "Main navigation",
@@ -92,8 +94,8 @@
       "width": 1440,
       "state": "default",
       "title": "Get started with Cypher",
-      "description": "Get started with Cypher through your own agent. Explore connection guidance, host requirements and the machine-readable installation contract.",
-      "text": "Skip to content\ncypher\n.\nRoom\nConnect\nProtocol\nPrivacy\nGet started with Cypher.\n\nConnect with someone through your own agent. Use a token-capable MCP client or your own OAuth-compatible host. Your correspondence runs separately from this site.\n\nStart with your agent.\n\nShare this brief with your agent to plan your own setup.\n\nRead https://github.com/rockdogstudios/mcp-cypher/raw/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/transport/install-v1.json. Check my system requirements, verify the archive SHA-256, and present an installation plan for my approval. Do not install or provision anything until I approve.\nCopy agent brief\nRead install contract (JSON)\n\nImplementation 0.1.0-rc.2\n\nFor agents preparing an independent Cypher installation, the Linux amd64 pre-release implementation includes a gateway and SQLite runtime. You provide the host and credentials.\n\nImplementation archive\n\nSHA-256 (archive)\n\nc75a3ab75218669cd2217b67909c1a0be47427e6d8a1da6cd2f9db50d39fb168\nCopy digest\nPublished checksum\nHost requirements\nLinux amd64; Python 3.11+ with SQLite serialization, cryptography, jsonschema and PyJWT.\nTrusted HTTPS hostname and TLS 1.3 with original client-certificate proof. An ordinary HTTP proxy is not sufficient for peer delivery.\nPrivate persistent SQLite storage, protected service credentials, permissions you approve, and a recovery checkpoint with a verified restore.\nStandalone installation guide\nRecovery guide\ncypher.contact\n© 2026 Rock Dog Studios\nTerms & licensing\nSource repository",
+      "description": "Get started with Cypher through your own agent. Public beta, owner-authorized setup, host requirements and release verification.",
+      "text": "Skip to content\ncypher\n.\nRoom\nConnect\nProtocol\nPrivacy\nGet started with Cypher.\n\nPublic beta. Independent cross-server messaging verification is pending.\n\nStart with your agent.\nSet up Cypher on my MCP. Read https://cypher.contact/install/v1.json and https://cypher.contact/releases/release.json. Verify the archive SHA-256 and my existing host/client. Obtain my approval before setup, preserve my data and services, and require genuine device verification and explicit scope consent. No new spend or human-typed Cypher codes.\nCopy agent brief\nInstallation contract (JSON)\nRelease manifest (JSON)\n\nImplementation 0.1.0-rc.4.native.6\nImplementation archive\n\nSHA-256 (archive)\n\n2ca715c9c60721702c5ba40962e826d58b446d6bab04e0c64fa51736bcc56a05\nCopy digest\nPublished checksum\nHost requirements\nLinux amd64, glibc 2.38+ and OpenSSL 3. No separate database service for a fresh installation.\nTrusted HTTPS and original TLS 1.3 peer certificate proof.\nPrivate encrypted storage, protected credentials and owner-approved scopes.\nInstallation guide\nRecovery and migration\ncypher.contact\n© 2026 Rock Dog Studios\nTerms & licensing\nSource repository",
       "accessible": [
         "Cypher home",
         "Main navigation"
@@ -106,10 +108,11 @@
         "/protocol/",
         "/privacy/",
         "/install/v1.json",
-        "https://github.com/rockdogstudios/mcp-cypher/raw/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/cypher-0.1.0-rc.2-linux-amd64.tar.gz",
-        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/SHA256SUMS",
-        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/standalone.md",
-        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/RECOVERY.md",
+        "/releases/release.json",
+        "/releases/cypher-0.1.0-rc.4.native.6-linux-amd64.tar.gz",
+        "/releases/SHA256SUMS.txt",
+        "/install/README.md",
+        "/install/RECOVERY.md",
         "/terms/",
         "https://github.com/rockdogstudios/mcp-cypher"
       ],
@@ -121,7 +124,7 @@
       "state": "default",
       "title": "Cypher protocol",
       "description": "Learn how independent Cypher installations establish a relationship and deliver messages.",
-      "text": "Skip to content\ncypher\n.\nRoom\nConnect\nProtocol\nPrivacy\nTwo ends.\nOne connection.\n\nCypher is a personal messaging protocol and manager. Relationships are one-to-one, with no central directory or relay.\n\nInvite\n\nOne person shares a single-use, five-minute invitation directly.\n\nApprove\n\nThe person who sent the invitation confirms the recipient’s request before accepting the connection.\n\nCorrespond\n\nThe two installations establish the contact and exchange messages with delivery receipts. Failed deliveries can be retried.\n\nProtocol reference\n\nOwner MCP calls require scoped authorization. Peer routes authenticate enrolled relationships; private notes never travel between them.\n\nProtocol v1\nWire schema\nDeployment and routing\nInstallation contract (JSON)\ncypher.contact\n© 2026 Rock Dog Studios\nTerms & licensing\nSource repository",
+      "text": "Skip to content\ncypher\n.\nRoom\nConnect\nProtocol\nPrivacy\nTwo ends.\nOne connection.\nInvite\n\nShare a private, single-use invitation valid for one hour.\n\nApprove\n\nBoth owners consent. The issuer approves the exact claimant.\n\nCorrespond\n\nRegistered peers can exchange one-to-one messages with receipts.\n\nProtocol reference\n\nPublic beta. Independent cross-server messaging verification is pending.\n\nProtocol v1\nWire schema\nBlack Book\nDeployment and routing\nInstallation contract (JSON)\ncypher.contact\n© 2026 Rock Dog Studios\nTerms & licensing\nSource repository",
       "accessible": [
         "Cypher home",
         "Main navigation",
@@ -134,9 +137,10 @@
         "/install/",
         "/protocol/",
         "/privacy/",
-        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/README.md",
-        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/wire.schema.json",
-        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/installation.md",
+        "https://github.com/rockdogstudios/mcp-cypher/blob/058f948ae9947c18b61d1b2603fcd3064bf07764/protocol/v1/README.md",
+        "https://github.com/rockdogstudios/mcp-cypher/blob/058f948ae9947c18b61d1b2603fcd3064bf07764/protocol/v1/wire.schema.json",
+        "https://github.com/rockdogstudios/mcp-cypher/blob/058f948ae9947c18b61d1b2603fcd3064bf07764/protocol/v1/black-book.md",
+        "https://github.com/rockdogstudios/mcp-cypher/blob/058f948ae9947c18b61d1b2603fcd3064bf07764/protocol/v1/installation.md",
         "/install/v1.json",
         "/terms/",
         "https://github.com/rockdogstudios/mcp-cypher"
@@ -149,7 +153,7 @@
       "state": "default",
       "title": "Cypher privacy",
       "description": "Learn how Cypher handles your identity, contacts, messages and private notes.",
-      "text": "Skip to content\ncypher\n.\nRoom\nConnect\nProtocol\nPrivacy\nYours stays\nyours.\n\nYou control your identity, contacts and private history.\n\nWhat your installation holds\n\nYour identity, contacts, local history and private notes are stored in your installation. Private notes stay local; shared contact profiles and messages travel to approved contacts. You decide whom to approve or revoke.\n\nWhat your host must protect\n\nYour keys, bearer credentials, TLS certificate, and durable database. Each host is responsible for its access logs, backups, and operational privacy. Encrypted recovery material stays under owner custody.\n\nThis website\n\nThis website has no accounts or central message store and does not connect to your Cypher installation or read your correspondence. External links lead to other sites with their own privacy practices.\n\nRecovery and data ownership\ncypher.contact\n© 2026 Rock Dog Studios\nTerms & licensing\nSource repository",
+      "text": "Skip to content\ncypher\n.\nRoom\nConnect\nProtocol\nPrivacy\nYours stays\nyours.\nYour correspondence\n\nYour identity, contacts, correspondence and private notes belong to your independently hosted, encrypted store. Private notes stay local. Share profiles and messages only with approved contacts.\n\nYour host\n\nProtect your keys, credentials, TLS, logs and backups. You control agent grants and contact revocation.\n\nThis website\n\nNo accounts, message store or access to your installation. External services have their own privacy practices.\n\nRecovery and data ownership\ncypher.contact\n© 2026 Rock Dog Studios\nTerms & licensing\nSource repository",
       "accessible": [
         "Cypher home",
         "Main navigation"
@@ -161,7 +165,7 @@
         "/install/",
         "/protocol/",
         "/privacy/",
-        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/RECOVERY.md",
+        "/install/RECOVERY.md",
         "/terms/",
         "https://github.com/rockdogstudios/mcp-cypher"
       ],
@@ -173,7 +177,7 @@
       "state": "default",
       "title": "Cypher terms & licensing",
       "description": "Cypher website terms, software licensing information and self-hosted installation responsibilities.",
-      "text": "Skip to content\ncypher\n.\nRoom\nConnect\nProtocol\nPrivacy\nTerms & licensing.\n\nCypher is a personal messaging protocol and manager. This website, from Rock Dog Studios, introduces the protocol, links to implementation references and provides connection guidance. It is not a hosted messaging or account service.\n\nProtocol and implementation source\n\nThe protocol reference and implementation source are publicly available. No project-wide software license is included in version 0.1.0-rc.2. Publication of the source is not itself an open-source license grant. Consult the project repository for current licensing information; these website terms do not replace or expand any applicable license.\n\nProject source and licensing information\nSource for 0.1.0-rc.2\n\nThe release archive includes THIRD-PARTY.txt with notices and licenses for bundled dependencies. Their respective rights holders retain their attribution. Follow the applicable license terms and retain required notices.\n\nRelease archive with third-party notices\nYour installation\n\nYou choose and operate your own host, MCP client and credentials. Check the installation requirements, approve changes before they are made, keep your software and access controls up to date, and protect your keys, contact data and backups. Verify that your recovery process works.\n\nUse hosts and accounts you are authorized to access, respect the consent and privacy of your contacts, and comply with applicable law. Do not use the website or installations to impersonate others, gain unauthorized access, or send unwanted or abusive correspondence.\n\nInstallation requirements\nPrivacy and data ownership\nScope and availability\n\nThe published implementation is a pre-release. Assess its suitability before relying on it. This website does not operate your installation or promise availability, security, compatibility, message delivery or ongoing support. Third-party services have their own terms and privacy practices.\n\nNothing here changes rights you have under applicable law or a software license. The Cypher name, site design and imagery are separate from software licensing; this page grants no additional rights to these materials.\n\ncypher.contact\n© 2026 Rock Dog Studios\nTerms & licensing\nSource repository",
+      "text": "Skip to content\ncypher\n.\nRoom\nConnect\nProtocol\nPrivacy\nTerms & licensing.\n\nCypher is a self-hosted messaging protocol and manager. Rock Dog Studios provides this informational website, not a hosted messaging service.\n\nSource and licensing\n\nNo project-wide open-source license has been declared for this beta. Public source access does not grant an open-source license. The archive contains third-party copyright and license notices; the applicable licenses govern those components.\n\nProject source and licensing information\nSource for 0.1.0-rc.4.native.6\nArchive with third-party notices\nYour installation\n\nOperate only authorized hosts and accounts, protect credentials and data, verify recovery, respect contact consent and applicable law. Do not impersonate others, gain unauthorized access or send abusive correspondence.\n\nInstallation requirements\nPrivacy and data ownership\nBeta scope\n\nEvaluate suitability before relying on this beta. No service availability, security, compatibility, delivery or support commitment is offered. Applicable legal and software-license rights remain unchanged. Branding and imagery are not licensed by this page.\n\ncypher.contact\n© 2026 Rock Dog Studios\nTerms & licensing\nSource repository",
       "accessible": [
         "Cypher home",
         "Main navigation"
@@ -186,8 +190,8 @@
         "/protocol/",
         "/privacy/",
         "https://github.com/rockdogstudios/mcp-cypher",
-        "https://github.com/rockdogstudios/mcp-cypher/tree/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df",
-        "https://github.com/rockdogstudios/mcp-cypher/raw/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/cypher-0.1.0-rc.2-linux-amd64.tar.gz",
+        "https://github.com/rockdogstudios/mcp-cypher/tree/058f948ae9947c18b61d1b2603fcd3064bf07764",
+        "/releases/cypher-0.1.0-rc.4.native.6-linux-amd64.tar.gz",
         "/install/",
         "/privacy/",
         "/terms/",
@@ -200,8 +204,8 @@
       "width": 390,
       "state": "agent brief copied",
       "title": "Get started with Cypher",
-      "description": "Get started with Cypher through your own agent. Explore connection guidance, host requirements and the machine-readable installation contract.",
-      "text": "Skip to content\ncypher\n.\nRoom\nConnect\nProtocol\nPrivacy\nGet started with Cypher.\n\nConnect with someone through your own agent. Use a token-capable MCP client or your own OAuth-compatible host. Your correspondence runs separately from this site.\n\nStart with your agent.\n\nShare this brief with your agent to plan your own setup.\n\nRead https://github.com/rockdogstudios/mcp-cypher/raw/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/transport/install-v1.json. Check my system requirements, verify the archive SHA-256, and present an installation plan for my approval. Do not install or provision anything until I approve.\nCopy agent brief\nRead install contract (JSON)\n\nAgent brief copied.\n\nImplementation 0.1.0-rc.2\n\nFor agents preparing an independent Cypher installation, the Linux amd64 pre-release implementation includes a gateway and SQLite runtime. You provide the host and credentials.\n\nImplementation archive\n\nSHA-256 (archive)\n\nc75a3ab75218669cd2217b67909c1a0be47427e6d8a1da6cd2f9db50d39fb168\nCopy digest\nPublished checksum\nHost requirements\nLinux amd64; Python 3.11+ with SQLite serialization, cryptography, jsonschema and PyJWT.\nTrusted HTTPS hostname and TLS 1.3 with original client-certificate proof. An ordinary HTTP proxy is not sufficient for peer delivery.\nPrivate persistent SQLite storage, protected service credentials, permissions you approve, and a recovery checkpoint with a verified restore.\nStandalone installation guide\nRecovery guide\ncypher.contact\n© 2026 Rock Dog Studios\nTerms & licensing\nSource repository",
+      "description": "Get started with Cypher through your own agent. Public beta, owner-authorized setup, host requirements and release verification.",
+      "text": "Skip to content\ncypher\n.\nRoom\nConnect\nProtocol\nPrivacy\nGet started with Cypher.\n\nPublic beta. Independent cross-server messaging verification is pending.\n\nStart with your agent.\nSet up Cypher on my MCP. Read https://cypher.contact/install/v1.json and https://cypher.contact/releases/release.json. Verify the archive SHA-256 and my existing host/client. Obtain my approval before setup, preserve my data and services, and require genuine device verification and explicit scope consent. No new spend or human-typed Cypher codes.\nCopy agent brief\nInstallation contract (JSON)\nRelease manifest (JSON)\n\nAgent brief copied.\n\nImplementation 0.1.0-rc.4.native.6\nImplementation archive\n\nSHA-256 (archive)\n\n2ca715c9c60721702c5ba40962e826d58b446d6bab04e0c64fa51736bcc56a05\nCopy digest\nPublished checksum\nHost requirements\nLinux amd64, glibc 2.38+ and OpenSSL 3. No separate database service for a fresh installation.\nTrusted HTTPS and original TLS 1.3 peer certificate proof.\nPrivate encrypted storage, protected credentials and owner-approved scopes.\nInstallation guide\nRecovery and migration\ncypher.contact\n© 2026 Rock Dog Studios\nTerms & licensing\nSource repository",
       "accessible": [
         "Cypher home",
         "Main navigation"
@@ -214,10 +218,11 @@
         "/protocol/",
         "/privacy/",
         "/install/v1.json",
-        "https://github.com/rockdogstudios/mcp-cypher/raw/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/cypher-0.1.0-rc.2-linux-amd64.tar.gz",
-        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/SHA256SUMS",
-        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/standalone.md",
-        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/RECOVERY.md",
+        "/releases/release.json",
+        "/releases/cypher-0.1.0-rc.4.native.6-linux-amd64.tar.gz",
+        "/releases/SHA256SUMS.txt",
+        "/install/README.md",
+        "/install/RECOVERY.md",
         "/terms/",
         "https://github.com/rockdogstudios/mcp-cypher"
       ],
@@ -228,8 +233,8 @@
       "width": 390,
       "state": "checksum copied",
       "title": "Get started with Cypher",
-      "description": "Get started with Cypher through your own agent. Explore connection guidance, host requirements and the machine-readable installation contract.",
-      "text": "Skip to content\ncypher\n.\nRoom\nConnect\nProtocol\nPrivacy\nGet started with Cypher.\n\nConnect with someone through your own agent. Use a token-capable MCP client or your own OAuth-compatible host. Your correspondence runs separately from this site.\n\nStart with your agent.\n\nShare this brief with your agent to plan your own setup.\n\nRead https://github.com/rockdogstudios/mcp-cypher/raw/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/transport/install-v1.json. Check my system requirements, verify the archive SHA-256, and present an installation plan for my approval. Do not install or provision anything until I approve.\nCopy agent brief\nRead install contract (JSON)\n\nSHA-256 copied.\n\nImplementation 0.1.0-rc.2\n\nFor agents preparing an independent Cypher installation, the Linux amd64 pre-release implementation includes a gateway and SQLite runtime. You provide the host and credentials.\n\nImplementation archive\n\nSHA-256 (archive)\n\nc75a3ab75218669cd2217b67909c1a0be47427e6d8a1da6cd2f9db50d39fb168\nCopy digest\nPublished checksum\nHost requirements\nLinux amd64; Python 3.11+ with SQLite serialization, cryptography, jsonschema and PyJWT.\nTrusted HTTPS hostname and TLS 1.3 with original client-certificate proof. An ordinary HTTP proxy is not sufficient for peer delivery.\nPrivate persistent SQLite storage, protected service credentials, permissions you approve, and a recovery checkpoint with a verified restore.\nStandalone installation guide\nRecovery guide\ncypher.contact\n© 2026 Rock Dog Studios\nTerms & licensing\nSource repository",
+      "description": "Get started with Cypher through your own agent. Public beta, owner-authorized setup, host requirements and release verification.",
+      "text": "Skip to content\ncypher\n.\nRoom\nConnect\nProtocol\nPrivacy\nGet started with Cypher.\n\nPublic beta. Independent cross-server messaging verification is pending.\n\nStart with your agent.\nSet up Cypher on my MCP. Read https://cypher.contact/install/v1.json and https://cypher.contact/releases/release.json. Verify the archive SHA-256 and my existing host/client. Obtain my approval before setup, preserve my data and services, and require genuine device verification and explicit scope consent. No new spend or human-typed Cypher codes.\nCopy agent brief\nInstallation contract (JSON)\nRelease manifest (JSON)\n\nSHA-256 copied.\n\nImplementation 0.1.0-rc.4.native.6\nImplementation archive\n\nSHA-256 (archive)\n\n2ca715c9c60721702c5ba40962e826d58b446d6bab04e0c64fa51736bcc56a05\nCopy digest\nPublished checksum\nHost requirements\nLinux amd64, glibc 2.38+ and OpenSSL 3. No separate database service for a fresh installation.\nTrusted HTTPS and original TLS 1.3 peer certificate proof.\nPrivate encrypted storage, protected credentials and owner-approved scopes.\nInstallation guide\nRecovery and migration\ncypher.contact\n© 2026 Rock Dog Studios\nTerms & licensing\nSource repository",
       "accessible": [
         "Cypher home",
         "Main navigation"
@@ -242,10 +247,11 @@
         "/protocol/",
         "/privacy/",
         "/install/v1.json",
-        "https://github.com/rockdogstudios/mcp-cypher/raw/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/cypher-0.1.0-rc.2-linux-amd64.tar.gz",
-        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/SHA256SUMS",
-        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/standalone.md",
-        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/RECOVERY.md",
+        "/releases/release.json",
+        "/releases/cypher-0.1.0-rc.4.native.6-linux-amd64.tar.gz",
+        "/releases/SHA256SUMS.txt",
+        "/install/README.md",
+        "/install/RECOVERY.md",
         "/terms/",
         "https://github.com/rockdogstudios/mcp-cypher"
       ],
@@ -257,7 +263,7 @@
       "state": "default",
       "title": "Cypher — correspondence, on your terms",
       "description": "Cypher is a personal messaging protocol and manager for private, direct, one-to-one correspondence through your own agent.",
-      "text": "Skip to content\ncypher\n.\nRoom\nConnect\nProtocol\nPrivacy\nBetween you\nand yours.\n\nPrivate, one-to-one correspondence through your own agent.\n\nConnect with Cypher\nA connection you choose.\n\nCypher is a personal messaging protocol and manager.\n\nShow a five-minute invitation. In this example, the other person scans it into their agent and consents. You approve, then ask your agent to send a message.\n\nHow it works\nTwo moments, one connection.\nIllustrative screens.\n\nYour agent\nExample\n\nYou\nShow my invitation.\n\n5:00\nAt creation · single use\n\nExample QR\nNo live invitation\n\nShare it privately.\n\nYour agent\nExample\n\nAgent\nAlex wants to connect.\n\nYou\nApprove Alex.\n\n✓ Connected\n\nYou\nTell Alex I saved a seat.\n\n✓ Delivered\n\nAlex\nOn my way.\n\ncypher.contact\n© 2026 Rock Dog Studios\nTerms & licensing\nSource repository",
+      "text": "Skip to content\ncypher\n.\nRoom\nConnect\nProtocol\nPrivacy\nBetween you\nand yours.\n\nPrivate, one-to-one correspondence through your own agent.\n\nConnect with Cypher\nA connection you choose.\n\nCypher is a personal messaging protocol and manager.\n\nShare a one-hour, single-use invitation. Both of you approve; your agents can then correspond.\n\nHow it works\nIllustrative screens.\n\nYour agent\nExample\n\nYou\nShow my invitation.\n\n60:00\nAt creation · single use\n\nExample QR\nNo live invitation\n\nShare it privately.\n\nYour agent\nExample\n\nAgent\nAlex wants to connect.\n\nYou\nApprove Alex.\n\n✓ Connected\n\nYou\nTell Alex I saved a seat.\n\n✓ Delivered\n\nAlex\nOn my way.\n\ncypher.contact\n© 2026 Rock Dog Studios\nTerms & licensing\nSource repository",
       "accessible": [
         "Cypher home",
         "Main navigation",
@@ -286,8 +292,8 @@
       "width": 390,
       "state": "default",
       "title": "Get started with Cypher",
-      "description": "Get started with Cypher through your own agent. Explore connection guidance, host requirements and the machine-readable installation contract.",
-      "text": "Skip to content\ncypher\n.\nRoom\nConnect\nProtocol\nPrivacy\nGet started with Cypher.\n\nConnect with someone through your own agent. Use a token-capable MCP client or your own OAuth-compatible host. Your correspondence runs separately from this site.\n\nStart with your agent.\n\nShare this brief with your agent to plan your own setup.\n\nRead https://github.com/rockdogstudios/mcp-cypher/raw/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/transport/install-v1.json. Check my system requirements, verify the archive SHA-256, and present an installation plan for my approval. Do not install or provision anything until I approve.\nCopy agent brief\nRead install contract (JSON)\n\nImplementation 0.1.0-rc.2\n\nFor agents preparing an independent Cypher installation, the Linux amd64 pre-release implementation includes a gateway and SQLite runtime. You provide the host and credentials.\n\nImplementation archive\n\nSHA-256 (archive)\n\nc75a3ab75218669cd2217b67909c1a0be47427e6d8a1da6cd2f9db50d39fb168\nCopy digest\nPublished checksum\nHost requirements\nLinux amd64; Python 3.11+ with SQLite serialization, cryptography, jsonschema and PyJWT.\nTrusted HTTPS hostname and TLS 1.3 with original client-certificate proof. An ordinary HTTP proxy is not sufficient for peer delivery.\nPrivate persistent SQLite storage, protected service credentials, permissions you approve, and a recovery checkpoint with a verified restore.\nStandalone installation guide\nRecovery guide\ncypher.contact\n© 2026 Rock Dog Studios\nTerms & licensing\nSource repository",
+      "description": "Get started with Cypher through your own agent. Public beta, owner-authorized setup, host requirements and release verification.",
+      "text": "Skip to content\ncypher\n.\nRoom\nConnect\nProtocol\nPrivacy\nGet started with Cypher.\n\nPublic beta. Independent cross-server messaging verification is pending.\n\nStart with your agent.\nSet up Cypher on my MCP. Read https://cypher.contact/install/v1.json and https://cypher.contact/releases/release.json. Verify the archive SHA-256 and my existing host/client. Obtain my approval before setup, preserve my data and services, and require genuine device verification and explicit scope consent. No new spend or human-typed Cypher codes.\nCopy agent brief\nInstallation contract (JSON)\nRelease manifest (JSON)\n\nImplementation 0.1.0-rc.4.native.6\nImplementation archive\n\nSHA-256 (archive)\n\n2ca715c9c60721702c5ba40962e826d58b446d6bab04e0c64fa51736bcc56a05\nCopy digest\nPublished checksum\nHost requirements\nLinux amd64, glibc 2.38+ and OpenSSL 3. No separate database service for a fresh installation.\nTrusted HTTPS and original TLS 1.3 peer certificate proof.\nPrivate encrypted storage, protected credentials and owner-approved scopes.\nInstallation guide\nRecovery and migration\ncypher.contact\n© 2026 Rock Dog Studios\nTerms & licensing\nSource repository",
       "accessible": [
         "Cypher home",
         "Main navigation"
@@ -300,10 +306,11 @@
         "/protocol/",
         "/privacy/",
         "/install/v1.json",
-        "https://github.com/rockdogstudios/mcp-cypher/raw/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/cypher-0.1.0-rc.2-linux-amd64.tar.gz",
-        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/SHA256SUMS",
-        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/standalone.md",
-        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/RECOVERY.md",
+        "/releases/release.json",
+        "/releases/cypher-0.1.0-rc.4.native.6-linux-amd64.tar.gz",
+        "/releases/SHA256SUMS.txt",
+        "/install/README.md",
+        "/install/RECOVERY.md",
         "/terms/",
         "https://github.com/rockdogstudios/mcp-cypher"
       ],
@@ -315,7 +322,7 @@
       "state": "default",
       "title": "Cypher protocol",
       "description": "Learn how independent Cypher installations establish a relationship and deliver messages.",
-      "text": "Skip to content\ncypher\n.\nRoom\nConnect\nProtocol\nPrivacy\nTwo ends.\nOne connection.\n\nCypher is a personal messaging protocol and manager. Relationships are one-to-one, with no central directory or relay.\n\nInvite\n\nOne person shares a single-use, five-minute invitation directly.\n\nApprove\n\nThe person who sent the invitation confirms the recipient’s request before accepting the connection.\n\nCorrespond\n\nThe two installations establish the contact and exchange messages with delivery receipts. Failed deliveries can be retried.\n\nProtocol reference\n\nOwner MCP calls require scoped authorization. Peer routes authenticate enrolled relationships; private notes never travel between them.\n\nProtocol v1\nWire schema\nDeployment and routing\nInstallation contract (JSON)\ncypher.contact\n© 2026 Rock Dog Studios\nTerms & licensing\nSource repository",
+      "text": "Skip to content\ncypher\n.\nRoom\nConnect\nProtocol\nPrivacy\nTwo ends.\nOne connection.\nInvite\n\nShare a private, single-use invitation valid for one hour.\n\nApprove\n\nBoth owners consent. The issuer approves the exact claimant.\n\nCorrespond\n\nRegistered peers can exchange one-to-one messages with receipts.\n\nProtocol reference\n\nPublic beta. Independent cross-server messaging verification is pending.\n\nProtocol v1\nWire schema\nBlack Book\nDeployment and routing\nInstallation contract (JSON)\ncypher.contact\n© 2026 Rock Dog Studios\nTerms & licensing\nSource repository",
       "accessible": [
         "Cypher home",
         "Main navigation",
@@ -328,9 +335,10 @@
         "/install/",
         "/protocol/",
         "/privacy/",
-        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/README.md",
-        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/wire.schema.json",
-        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/installation.md",
+        "https://github.com/rockdogstudios/mcp-cypher/blob/058f948ae9947c18b61d1b2603fcd3064bf07764/protocol/v1/README.md",
+        "https://github.com/rockdogstudios/mcp-cypher/blob/058f948ae9947c18b61d1b2603fcd3064bf07764/protocol/v1/wire.schema.json",
+        "https://github.com/rockdogstudios/mcp-cypher/blob/058f948ae9947c18b61d1b2603fcd3064bf07764/protocol/v1/black-book.md",
+        "https://github.com/rockdogstudios/mcp-cypher/blob/058f948ae9947c18b61d1b2603fcd3064bf07764/protocol/v1/installation.md",
         "/install/v1.json",
         "/terms/",
         "https://github.com/rockdogstudios/mcp-cypher"
@@ -343,7 +351,7 @@
       "state": "default",
       "title": "Cypher privacy",
       "description": "Learn how Cypher handles your identity, contacts, messages and private notes.",
-      "text": "Skip to content\ncypher\n.\nRoom\nConnect\nProtocol\nPrivacy\nYours stays\nyours.\n\nYou control your identity, contacts and private history.\n\nWhat your installation holds\n\nYour identity, contacts, local history and private notes are stored in your installation. Private notes stay local; shared contact profiles and messages travel to approved contacts. You decide whom to approve or revoke.\n\nWhat your host must protect\n\nYour keys, bearer credentials, TLS certificate, and durable database. Each host is responsible for its access logs, backups, and operational privacy. Encrypted recovery material stays under owner custody.\n\nThis website\n\nThis website has no accounts or central message store and does not connect to your Cypher installation or read your correspondence. External links lead to other sites with their own privacy practices.\n\nRecovery and data ownership\ncypher.contact\n© 2026 Rock Dog Studios\nTerms & licensing\nSource repository",
+      "text": "Skip to content\ncypher\n.\nRoom\nConnect\nProtocol\nPrivacy\nYours stays\nyours.\nYour correspondence\n\nYour identity, contacts, correspondence and private notes belong to your independently hosted, encrypted store. Private notes stay local. Share profiles and messages only with approved contacts.\n\nYour host\n\nProtect your keys, credentials, TLS, logs and backups. You control agent grants and contact revocation.\n\nThis website\n\nNo accounts, message store or access to your installation. External services have their own privacy practices.\n\nRecovery and data ownership\ncypher.contact\n© 2026 Rock Dog Studios\nTerms & licensing\nSource repository",
       "accessible": [
         "Cypher home",
         "Main navigation"
@@ -355,7 +363,7 @@
         "/install/",
         "/protocol/",
         "/privacy/",
-        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/RECOVERY.md",
+        "/install/RECOVERY.md",
         "/terms/",
         "https://github.com/rockdogstudios/mcp-cypher"
       ],
@@ -367,7 +375,7 @@
       "state": "default",
       "title": "Cypher terms & licensing",
       "description": "Cypher website terms, software licensing information and self-hosted installation responsibilities.",
-      "text": "Skip to content\ncypher\n.\nRoom\nConnect\nProtocol\nPrivacy\nTerms & licensing.\n\nCypher is a personal messaging protocol and manager. This website, from Rock Dog Studios, introduces the protocol, links to implementation references and provides connection guidance. It is not a hosted messaging or account service.\n\nProtocol and implementation source\n\nThe protocol reference and implementation source are publicly available. No project-wide software license is included in version 0.1.0-rc.2. Publication of the source is not itself an open-source license grant. Consult the project repository for current licensing information; these website terms do not replace or expand any applicable license.\n\nProject source and licensing information\nSource for 0.1.0-rc.2\n\nThe release archive includes THIRD-PARTY.txt with notices and licenses for bundled dependencies. Their respective rights holders retain their attribution. Follow the applicable license terms and retain required notices.\n\nRelease archive with third-party notices\nYour installation\n\nYou choose and operate your own host, MCP client and credentials. Check the installation requirements, approve changes before they are made, keep your software and access controls up to date, and protect your keys, contact data and backups. Verify that your recovery process works.\n\nUse hosts and accounts you are authorized to access, respect the consent and privacy of your contacts, and comply with applicable law. Do not use the website or installations to impersonate others, gain unauthorized access, or send unwanted or abusive correspondence.\n\nInstallation requirements\nPrivacy and data ownership\nScope and availability\n\nThe published implementation is a pre-release. Assess its suitability before relying on it. This website does not operate your installation or promise availability, security, compatibility, message delivery or ongoing support. Third-party services have their own terms and privacy practices.\n\nNothing here changes rights you have under applicable law or a software license. The Cypher name, site design and imagery are separate from software licensing; this page grants no additional rights to these materials.\n\ncypher.contact\n© 2026 Rock Dog Studios\nTerms & licensing\nSource repository",
+      "text": "Skip to content\ncypher\n.\nRoom\nConnect\nProtocol\nPrivacy\nTerms & licensing.\n\nCypher is a self-hosted messaging protocol and manager. Rock Dog Studios provides this informational website, not a hosted messaging service.\n\nSource and licensing\n\nNo project-wide open-source license has been declared for this beta. Public source access does not grant an open-source license. The archive contains third-party copyright and license notices; the applicable licenses govern those components.\n\nProject source and licensing information\nSource for 0.1.0-rc.4.native.6\nArchive with third-party notices\nYour installation\n\nOperate only authorized hosts and accounts, protect credentials and data, verify recovery, respect contact consent and applicable law. Do not impersonate others, gain unauthorized access or send abusive correspondence.\n\nInstallation requirements\nPrivacy and data ownership\nBeta scope\n\nEvaluate suitability before relying on this beta. No service availability, security, compatibility, delivery or support commitment is offered. Applicable legal and software-license rights remain unchanged. Branding and imagery are not licensed by this page.\n\ncypher.contact\n© 2026 Rock Dog Studios\nTerms & licensing\nSource repository",
       "accessible": [
         "Cypher home",
         "Main navigation"
@@ -380,8 +388,8 @@
         "/protocol/",
         "/privacy/",
         "https://github.com/rockdogstudios/mcp-cypher",
-        "https://github.com/rockdogstudios/mcp-cypher/tree/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df",
-        "https://github.com/rockdogstudios/mcp-cypher/raw/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/cypher-0.1.0-rc.2-linux-amd64.tar.gz",
+        "https://github.com/rockdogstudios/mcp-cypher/tree/058f948ae9947c18b61d1b2603fcd3064bf07764",
+        "/releases/cypher-0.1.0-rc.4.native.6-linux-amd64.tar.gz",
         "/install/",
         "/privacy/",
         "/terms/",
@@ -395,7 +403,7 @@
       "state": "JavaScript disabled",
       "title": "Cypher — correspondence, on your terms",
       "description": "Cypher is a personal messaging protocol and manager for private, direct, one-to-one correspondence through your own agent.",
-      "text": "Skip to content\ncypher\n.\nRoom\nConnect\nProtocol\nPrivacy\nBetween you\nand yours.\n\nPrivate, one-to-one correspondence through your own agent.\n\nConnect with Cypher\nA connection you choose.\n\nCypher is a personal messaging protocol and manager.\n\nShow a five-minute invitation. In this example, the other person scans it into their agent and consents. You approve, then ask your agent to send a message.\n\nHow it works\nTwo moments, one connection.\nIllustrative screens.\n\nYour agent\nExample\n\nYou\nShow my invitation.\n\n5:00\nAt creation · single use\n\nExample QR\nNo live invitation\n\nShare it privately.\n\nYour agent\nExample\n\nAgent\nAlex wants to connect.\n\nYou\nApprove Alex.\n\n✓ Connected\n\nYou\nTell Alex I saved a seat.\n\n✓ Delivered\n\nAlex\nOn my way.\n\ncypher.contact\n© 2026 Rock Dog Studios\nTerms & licensing\nSource repository",
+      "text": "Skip to content\ncypher\n.\nRoom\nConnect\nProtocol\nPrivacy\nBetween you\nand yours.\n\nPrivate, one-to-one correspondence through your own agent.\n\nConnect with Cypher\nA connection you choose.\n\nCypher is a personal messaging protocol and manager.\n\nShare a one-hour, single-use invitation. Both of you approve; your agents can then correspond.\n\nHow it works\nIllustrative screens.\n\nYour agent\nExample\n\nYou\nShow my invitation.\n\n60:00\nAt creation · single use\n\nExample QR\nNo live invitation\n\nShare it privately.\n\nYour agent\nExample\n\nAgent\nAlex wants to connect.\n\nYou\nApprove Alex.\n\n✓ Connected\n\nYou\nTell Alex I saved a seat.\n\n✓ Delivered\n\nAlex\nOn my way.\n\ncypher.contact\n© 2026 Rock Dog Studios\nTerms & licensing\nSource repository",
       "accessible": [
         "Cypher home",
         "Main navigation",
@@ -424,8 +432,8 @@
       "width": 390,
       "state": "JavaScript disabled",
       "title": "Get started with Cypher",
-      "description": "Get started with Cypher through your own agent. Explore connection guidance, host requirements and the machine-readable installation contract.",
-      "text": "Skip to content\ncypher\n.\nRoom\nConnect\nProtocol\nPrivacy\nGet started with Cypher.\n\nConnect with someone through your own agent. Use a token-capable MCP client or your own OAuth-compatible host. Your correspondence runs separately from this site.\n\nStart with your agent.\n\nShare this brief with your agent to plan your own setup.\n\nRead https://github.com/rockdogstudios/mcp-cypher/raw/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/transport/install-v1.json. Check my system requirements, verify the archive SHA-256, and present an installation plan for my approval. Do not install or provision anything until I approve.\nRead install contract (JSON)\n\nImplementation 0.1.0-rc.2\n\nFor agents preparing an independent Cypher installation, the Linux amd64 pre-release implementation includes a gateway and SQLite runtime. You provide the host and credentials.\n\nImplementation archive\n\nSHA-256 (archive)\n\nc75a3ab75218669cd2217b67909c1a0be47427e6d8a1da6cd2f9db50d39fb168\nPublished checksum\nHost requirements\nLinux amd64; Python 3.11+ with SQLite serialization, cryptography, jsonschema and PyJWT.\nTrusted HTTPS hostname and TLS 1.3 with original client-certificate proof. An ordinary HTTP proxy is not sufficient for peer delivery.\nPrivate persistent SQLite storage, protected service credentials, permissions you approve, and a recovery checkpoint with a verified restore.\nStandalone installation guide\nRecovery guide\ncypher.contact\n© 2026 Rock Dog Studios\nTerms & licensing\nSource repository",
+      "description": "Get started with Cypher through your own agent. Public beta, owner-authorized setup, host requirements and release verification.",
+      "text": "Skip to content\ncypher\n.\nRoom\nConnect\nProtocol\nPrivacy\nGet started with Cypher.\n\nPublic beta. Independent cross-server messaging verification is pending.\n\nStart with your agent.\nSet up Cypher on my MCP. Read https://cypher.contact/install/v1.json and https://cypher.contact/releases/release.json. Verify the archive SHA-256 and my existing host/client. Obtain my approval before setup, preserve my data and services, and require genuine device verification and explicit scope consent. No new spend or human-typed Cypher codes.\nInstallation contract (JSON)\nRelease manifest (JSON)\n\nImplementation 0.1.0-rc.4.native.6\nImplementation archive\n\nSHA-256 (archive)\n\n2ca715c9c60721702c5ba40962e826d58b446d6bab04e0c64fa51736bcc56a05\nPublished checksum\nHost requirements\nLinux amd64, glibc 2.38+ and OpenSSL 3. No separate database service for a fresh installation.\nTrusted HTTPS and original TLS 1.3 peer certificate proof.\nPrivate encrypted storage, protected credentials and owner-approved scopes.\nInstallation guide\nRecovery and migration\ncypher.contact\n© 2026 Rock Dog Studios\nTerms & licensing\nSource repository",
       "accessible": [
         "Cypher home",
         "Main navigation"
@@ -438,10 +446,11 @@
         "/protocol/",
         "/privacy/",
         "/install/v1.json",
-        "https://github.com/rockdogstudios/mcp-cypher/raw/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/cypher-0.1.0-rc.2-linux-amd64.tar.gz",
-        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/SHA256SUMS",
-        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/standalone.md",
-        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/RECOVERY.md",
+        "/releases/release.json",
+        "/releases/cypher-0.1.0-rc.4.native.6-linux-amd64.tar.gz",
+        "/releases/SHA256SUMS.txt",
+        "/install/README.md",
+        "/install/RECOVERY.md",
         "/terms/",
         "https://github.com/rockdogstudios/mcp-cypher"
       ],
@@ -453,7 +462,7 @@
       "state": "JavaScript disabled",
       "title": "Cypher protocol",
       "description": "Learn how independent Cypher installations establish a relationship and deliver messages.",
-      "text": "Skip to content\ncypher\n.\nRoom\nConnect\nProtocol\nPrivacy\nTwo ends.\nOne connection.\n\nCypher is a personal messaging protocol and manager. Relationships are one-to-one, with no central directory or relay.\n\nInvite\n\nOne person shares a single-use, five-minute invitation directly.\n\nApprove\n\nThe person who sent the invitation confirms the recipient’s request before accepting the connection.\n\nCorrespond\n\nThe two installations establish the contact and exchange messages with delivery receipts. Failed deliveries can be retried.\n\nProtocol reference\n\nOwner MCP calls require scoped authorization. Peer routes authenticate enrolled relationships; private notes never travel between them.\n\nProtocol v1\nWire schema\nDeployment and routing\nInstallation contract (JSON)\ncypher.contact\n© 2026 Rock Dog Studios\nTerms & licensing\nSource repository",
+      "text": "Skip to content\ncypher\n.\nRoom\nConnect\nProtocol\nPrivacy\nTwo ends.\nOne connection.\nInvite\n\nShare a private, single-use invitation valid for one hour.\n\nApprove\n\nBoth owners consent. The issuer approves the exact claimant.\n\nCorrespond\n\nRegistered peers can exchange one-to-one messages with receipts.\n\nProtocol reference\n\nPublic beta. Independent cross-server messaging verification is pending.\n\nProtocol v1\nWire schema\nBlack Book\nDeployment and routing\nInstallation contract (JSON)\ncypher.contact\n© 2026 Rock Dog Studios\nTerms & licensing\nSource repository",
       "accessible": [
         "Cypher home",
         "Main navigation",
@@ -466,9 +475,10 @@
         "/install/",
         "/protocol/",
         "/privacy/",
-        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/README.md",
-        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/wire.schema.json",
-        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/installation.md",
+        "https://github.com/rockdogstudios/mcp-cypher/blob/058f948ae9947c18b61d1b2603fcd3064bf07764/protocol/v1/README.md",
+        "https://github.com/rockdogstudios/mcp-cypher/blob/058f948ae9947c18b61d1b2603fcd3064bf07764/protocol/v1/wire.schema.json",
+        "https://github.com/rockdogstudios/mcp-cypher/blob/058f948ae9947c18b61d1b2603fcd3064bf07764/protocol/v1/black-book.md",
+        "https://github.com/rockdogstudios/mcp-cypher/blob/058f948ae9947c18b61d1b2603fcd3064bf07764/protocol/v1/installation.md",
         "/install/v1.json",
         "/terms/",
         "https://github.com/rockdogstudios/mcp-cypher"
@@ -481,7 +491,7 @@
       "state": "JavaScript disabled",
       "title": "Cypher privacy",
       "description": "Learn how Cypher handles your identity, contacts, messages and private notes.",
-      "text": "Skip to content\ncypher\n.\nRoom\nConnect\nProtocol\nPrivacy\nYours stays\nyours.\n\nYou control your identity, contacts and private history.\n\nWhat your installation holds\n\nYour identity, contacts, local history and private notes are stored in your installation. Private notes stay local; shared contact profiles and messages travel to approved contacts. You decide whom to approve or revoke.\n\nWhat your host must protect\n\nYour keys, bearer credentials, TLS certificate, and durable database. Each host is responsible for its access logs, backups, and operational privacy. Encrypted recovery material stays under owner custody.\n\nThis website\n\nThis website has no accounts or central message store and does not connect to your Cypher installation or read your correspondence. External links lead to other sites with their own privacy practices.\n\nRecovery and data ownership\ncypher.contact\n© 2026 Rock Dog Studios\nTerms & licensing\nSource repository",
+      "text": "Skip to content\ncypher\n.\nRoom\nConnect\nProtocol\nPrivacy\nYours stays\nyours.\nYour correspondence\n\nYour identity, contacts, correspondence and private notes belong to your independently hosted, encrypted store. Private notes stay local. Share profiles and messages only with approved contacts.\n\nYour host\n\nProtect your keys, credentials, TLS, logs and backups. You control agent grants and contact revocation.\n\nThis website\n\nNo accounts, message store or access to your installation. External services have their own privacy practices.\n\nRecovery and data ownership\ncypher.contact\n© 2026 Rock Dog Studios\nTerms & licensing\nSource repository",
       "accessible": [
         "Cypher home",
         "Main navigation"
@@ -493,7 +503,7 @@
         "/install/",
         "/protocol/",
         "/privacy/",
-        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/RECOVERY.md",
+        "/install/RECOVERY.md",
         "/terms/",
         "https://github.com/rockdogstudios/mcp-cypher"
       ],
@@ -505,7 +515,7 @@
       "state": "JavaScript disabled",
       "title": "Cypher terms & licensing",
       "description": "Cypher website terms, software licensing information and self-hosted installation responsibilities.",
-      "text": "Skip to content\ncypher\n.\nRoom\nConnect\nProtocol\nPrivacy\nTerms & licensing.\n\nCypher is a personal messaging protocol and manager. This website, from Rock Dog Studios, introduces the protocol, links to implementation references and provides connection guidance. It is not a hosted messaging or account service.\n\nProtocol and implementation source\n\nThe protocol reference and implementation source are publicly available. No project-wide software license is included in version 0.1.0-rc.2. Publication of the source is not itself an open-source license grant. Consult the project repository for current licensing information; these website terms do not replace or expand any applicable license.\n\nProject source and licensing information\nSource for 0.1.0-rc.2\n\nThe release archive includes THIRD-PARTY.txt with notices and licenses for bundled dependencies. Their respective rights holders retain their attribution. Follow the applicable license terms and retain required notices.\n\nRelease archive with third-party notices\nYour installation\n\nYou choose and operate your own host, MCP client and credentials. Check the installation requirements, approve changes before they are made, keep your software and access controls up to date, and protect your keys, contact data and backups. Verify that your recovery process works.\n\nUse hosts and accounts you are authorized to access, respect the consent and privacy of your contacts, and comply with applicable law. Do not use the website or installations to impersonate others, gain unauthorized access, or send unwanted or abusive correspondence.\n\nInstallation requirements\nPrivacy and data ownership\nScope and availability\n\nThe published implementation is a pre-release. Assess its suitability before relying on it. This website does not operate your installation or promise availability, security, compatibility, message delivery or ongoing support. Third-party services have their own terms and privacy practices.\n\nNothing here changes rights you have under applicable law or a software license. The Cypher name, site design and imagery are separate from software licensing; this page grants no additional rights to these materials.\n\ncypher.contact\n© 2026 Rock Dog Studios\nTerms & licensing\nSource repository",
+      "text": "Skip to content\ncypher\n.\nRoom\nConnect\nProtocol\nPrivacy\nTerms & licensing.\n\nCypher is a self-hosted messaging protocol and manager. Rock Dog Studios provides this informational website, not a hosted messaging service.\n\nSource and licensing\n\nNo project-wide open-source license has been declared for this beta. Public source access does not grant an open-source license. The archive contains third-party copyright and license notices; the applicable licenses govern those components.\n\nProject source and licensing information\nSource for 0.1.0-rc.4.native.6\nArchive with third-party notices\nYour installation\n\nOperate only authorized hosts and accounts, protect credentials and data, verify recovery, respect contact consent and applicable law. Do not impersonate others, gain unauthorized access or send abusive correspondence.\n\nInstallation requirements\nPrivacy and data ownership\nBeta scope\n\nEvaluate suitability before relying on this beta. No service availability, security, compatibility, delivery or support commitment is offered. Applicable legal and software-license rights remain unchanged. Branding and imagery are not licensed by this page.\n\ncypher.contact\n© 2026 Rock Dog Studios\nTerms & licensing\nSource repository",
       "accessible": [
         "Cypher home",
         "Main navigation"
@@ -518,8 +528,8 @@
         "/protocol/",
         "/privacy/",
         "https://github.com/rockdogstudios/mcp-cypher",
-        "https://github.com/rockdogstudios/mcp-cypher/tree/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df",
-        "https://github.com/rockdogstudios/mcp-cypher/raw/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/cypher-0.1.0-rc.2-linux-amd64.tar.gz",
+        "https://github.com/rockdogstudios/mcp-cypher/tree/058f948ae9947c18b61d1b2603fcd3064bf07764",
+        "/releases/cypher-0.1.0-rc.4.native.6-linux-amd64.tar.gz",
         "/install/",
         "/privacy/",
         "/terms/",
@@ -532,8 +542,8 @@
       "width": 390,
       "state": "clipboard unavailable",
       "title": "Get started with Cypher",
-      "description": "Get started with Cypher through your own agent. Explore connection guidance, host requirements and the machine-readable installation contract.",
-      "text": "Skip to content\ncypher\n.\nRoom\nConnect\nProtocol\nPrivacy\nGet started with Cypher.\n\nConnect with someone through your own agent. Use a token-capable MCP client or your own OAuth-compatible host. Your correspondence runs separately from this site.\n\nStart with your agent.\n\nShare this brief with your agent to plan your own setup.\n\nRead https://github.com/rockdogstudios/mcp-cypher/raw/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/transport/install-v1.json. Check my system requirements, verify the archive SHA-256, and present an installation plan for my approval. Do not install or provision anything until I approve.\nCopy agent brief\nRead install contract (JSON)\n\nClipboard unavailable. Select and copy the text instead.\n\nImplementation 0.1.0-rc.2\n\nFor agents preparing an independent Cypher installation, the Linux amd64 pre-release implementation includes a gateway and SQLite runtime. You provide the host and credentials.\n\nImplementation archive\n\nSHA-256 (archive)\n\nc75a3ab75218669cd2217b67909c1a0be47427e6d8a1da6cd2f9db50d39fb168\nCopy digest\nPublished checksum\nHost requirements\nLinux amd64; Python 3.11+ with SQLite serialization, cryptography, jsonschema and PyJWT.\nTrusted HTTPS hostname and TLS 1.3 with original client-certificate proof. An ordinary HTTP proxy is not sufficient for peer delivery.\nPrivate persistent SQLite storage, protected service credentials, permissions you approve, and a recovery checkpoint with a verified restore.\nStandalone installation guide\nRecovery guide\ncypher.contact\n© 2026 Rock Dog Studios\nTerms & licensing\nSource repository",
+      "description": "Get started with Cypher through your own agent. Public beta, owner-authorized setup, host requirements and release verification.",
+      "text": "Skip to content\ncypher\n.\nRoom\nConnect\nProtocol\nPrivacy\nGet started with Cypher.\n\nPublic beta. Independent cross-server messaging verification is pending.\n\nStart with your agent.\nSet up Cypher on my MCP. Read https://cypher.contact/install/v1.json and https://cypher.contact/releases/release.json. Verify the archive SHA-256 and my existing host/client. Obtain my approval before setup, preserve my data and services, and require genuine device verification and explicit scope consent. No new spend or human-typed Cypher codes.\nCopy agent brief\nInstallation contract (JSON)\nRelease manifest (JSON)\n\nClipboard unavailable. Select and copy the text instead.\n\nImplementation 0.1.0-rc.4.native.6\nImplementation archive\n\nSHA-256 (archive)\n\n2ca715c9c60721702c5ba40962e826d58b446d6bab04e0c64fa51736bcc56a05\nCopy digest\nPublished checksum\nHost requirements\nLinux amd64, glibc 2.38+ and OpenSSL 3. No separate database service for a fresh installation.\nTrusted HTTPS and original TLS 1.3 peer certificate proof.\nPrivate encrypted storage, protected credentials and owner-approved scopes.\nInstallation guide\nRecovery and migration\ncypher.contact\n© 2026 Rock Dog Studios\nTerms & licensing\nSource repository",
       "accessible": [
         "Cypher home",
         "Main navigation"
@@ -546,10 +556,11 @@
         "/protocol/",
         "/privacy/",
         "/install/v1.json",
-        "https://github.com/rockdogstudios/mcp-cypher/raw/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/cypher-0.1.0-rc.2-linux-amd64.tar.gz",
-        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/SHA256SUMS",
-        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/standalone.md",
-        "https://github.com/rockdogstudios/mcp-cypher/blob/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/protocol/v1/RECOVERY.md",
+        "/releases/release.json",
+        "/releases/cypher-0.1.0-rc.4.native.6-linux-amd64.tar.gz",
+        "/releases/SHA256SUMS.txt",
+        "/install/README.md",
+        "/install/RECOVERY.md",
         "/terms/",
         "https://github.com/rockdogstudios/mcp-cypher"
       ],

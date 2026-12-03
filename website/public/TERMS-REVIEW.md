@@ -11,3 +11,7 @@ This record is not served. The HTML at `/terms/` is a proposed public-facing tex
 ## Decision needed before public publication
 
 Confirm the site copyright credit and appropriate legal rights holder; review the terms (scope, responsibility, consent, limits of service commitments, applicable rights, separate branding/media and third-party attribution). If the studio intends to license original Cypher code as open source, explicitly select the license, confirm rights and scope, and authorize a separate licensing change and release treatment. Do not imply any grant through these website terms, silently retrofit the immutable published archive, apply a dependency license to Cypher, or represent the site as approved legal terms before owner review. Keep the visual acceptance and publication gates in force.
+
+## Public beta update (3 December 2026)
+
+Verified native.6 source `058f948ae9947c18b61d1b2603fcd3064bf07764` and archive lack a project-wide license; bundled third-party notices retained. Ryan specifically authorized public beta with accurate terms/copyright and no unauthorized licensing choice. The concise terms remain informational, do not represent an open-source grant, do not demand assent or waive statutory rights, and are not legal advice. Public beta does not claim independent cross-server messaging verification.

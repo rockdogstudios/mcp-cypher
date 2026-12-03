@@ -2,7 +2,7 @@ import { chromium } from 'playwright';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { strict as assert } from 'node:assert';
-import { release, archive, contractPath, agentBrief } from '../src/release';
+import { release, archive, checksum, distributionPath, contractPath, agentBrief } from '../src/release';
 import { recordRoom } from '../src/media';
 import { createHash } from 'node:crypto';
 
@@ -10,7 +10,7 @@ const root = resolve(import.meta.dirname, '../dist');
 const evidence = process.env.CYPHER_BROWSER_EVIDENCE ? resolve(process.env.CYPHER_BROWSER_EVIDENCE) : resolve(import.meta.dirname, '../evidence');
 await mkdir(evidence, { recursive: true });
 const knownPages = new Set(['/', '/install/', '/protocol/', '/privacy/', '/terms/']);
-const discoveryPaths = new Set(['/llms.txt','/robots.txt','/sitemap.xml']);
+const discoveryPaths = new Set(['/llms.txt','/robots.txt','/sitemap.xml',distributionPath,checksum,archive,'/install/README.md','/install/RECOVERY.md']);
 const delivery = JSON.parse(await readFile(resolve(import.meta.dirname,'../../editorial/opening-time/delivery.json'),'utf8'));
 const mediaPaths = new Set<string>(delivery.derivatives.map((asset:{url:string})=>asset.url));
 const reviewBase = process.env.CYPHER_BROWSER_BASE;
@@ -56,6 +56,7 @@ try {
     assert(await study.getByText('Illustrative screens.',{exact:true}).isVisible());
     assert(await study.getByText('No live invitation',{exact:false}).isVisible());
     assert(await study.getByText('At creation · single use',{exact:true}).isVisible());
+    assert.match(await study.locator('.invitation-clock').textContent(),/^60:00/);
     assert(await study.locator('.phone-utterance').filter({hasText:'Approve Alex.'}).isVisible());
     assert(await study.locator('.phone-utterance').filter({hasText:'Tell Alex I saved a seat.'}).isVisible());
     assert(await study.locator('.phone-utterance').filter({hasText:'On my way.'}).isVisible());
@@ -110,6 +111,8 @@ try {
     assert.equal(await page.getByRole('link',{name:'Implementation archive'}).getAttribute('href'),archive);
     assert.equal(await page.getByRole('heading',{name:`Implementation ${release.version}`}).count(),1);
     assert.equal(await page.locator('code.digest').textContent(),release.digest);
+    assert(await page.getByText('Independent cross-server messaging verification is pending.',{exact:false}).isVisible());
+    assert.equal(await page.getByRole('link',{name:'Release manifest (JSON)'}).getAttribute('href'),distributionPath);
     await page.getByRole('button',{name:'Copy agent brief'}).click();
     await page.getByRole('status').getByText('Agent brief copied.').waitFor();
     assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),agentBrief);
@@ -131,8 +134,8 @@ try {
       if(route==='/terms/'){
         assert.equal(await page.getByRole('link',{name:'Project source and licensing information'}).getAttribute('href'),release.repo);
         assert.equal(await page.getByRole('link',{name:`Source for ${release.version}`}).getAttribute('href'),`${release.repo}/tree/${release.revision}`);
-        assert.equal(await page.getByRole('link',{name:'Release archive with third-party notices'}).getAttribute('href'),archive);
-        assert(await page.locator('main').getByText('No project-wide software license is included',{exact:false}).isVisible());
+        assert.equal(await page.getByRole('link',{name:'Archive with third-party notices'}).getAttribute('href'),archive);
+        assert(await page.locator('main').getByText('No project-wide open-source license has been declared',{exact:false}).isVisible());
       }
       if (route==='/protocol/'||route==='/privacy/'||route==='/terms/') await page.screenshot({path:`${evidence}/${route.slice(1,-1)}-${viewport.width}.png`,fullPage:true,scale:'css'});
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${viewport.width} overflow at ${route}`);
@@ -185,8 +188,13 @@ try {
   const llms=await fallbackPage.request.get(base+'/llms.txt');assert.equal(llms.status(),200);assert.match(llms.headers()['content-type'],/text\/plain/);
   const text=await llms.text();assert.equal(text,await readFile(resolve(import.meta.dirname,'../public/llms.txt'),'utf8'));
   for(const href of ['https://cypher.contact/','https://cypher.contact/install/v1.json',archive,'https://cypher.contact/protocol/','https://cypher.contact/privacy/','https://cypher.contact/terms/'])assert(text.includes(href),href);
-  assert(!forbidden.test(text));assert(!productDownloadFraming.test(text));assert(text.includes('personal messaging protocol and manager'));discovery.llms='200 text/plain; canonical links and immutable package verified';
+  assert(!forbidden.test(text));assert(!productDownloadFraming.test(text));assert(/personal messaging protocol and manager/i.test(text));discovery.llms='200 text/plain; canonical links and immutable package verified';
   const contract=await fallbackPage.request.get(base+contractPath);assert.equal(contract.status(),200);assert.equal(await contract.text(),await readFile(resolve(import.meta.dirname,'../../../transport/install-v1.json'),'utf8'));discovery.contract='200 exact bytes';
+  const manifestResp=await fallbackPage.request.get(base+distributionPath);assert.equal(manifestResp.status(),200);const manifest=await manifestResp.json();assert.equal(manifest.release,release.version);assert.equal(manifest.sha256,release.digest);assert.equal(manifest.source_revision,release.revision);assert.equal(manifest.installation_contract_sha256,release.contractDigest);assert.equal(manifest.verification.independent_cross_server_messaging,'pending');
+  const tar=await fallbackPage.request.get(base+archive);assert.equal(tar.status(),200);const tarBytes=await tar.body();assert.equal(tarBytes.length,release.bytes);assert.equal(createHash('sha256').update(tarBytes).digest('hex'),release.digest);
+  const sums=await fallbackPage.request.get(base+checksum);assert.equal(sums.status(),200);assert.equal(await sums.text(),`${release.digest}  ${archive.split('/').at(-1)}\n`);
+  for(const path of ['/install/README.md','/install/RECOVERY.md']){const resp=await fallbackPage.request.get(base+path);assert.equal(resp.status(),200);const guide=await resp.text();assert(!guide.includes('## Build/review boundary'));}
+  Object.assign(discovery,{distribution:'exact native.6 archive, checksum, manifest and guides; external cross-server pending'});
   for(const path of ['/robots.txt','/sitemap.xml']){const response=await fallbackPage.request.get(base+path);assert.equal(response.status(),200);assert.equal(await response.text(),await readFile(resolve(import.meta.dirname,'../public'+path),'utf8'));}const sitemap=await fallbackPage.request.get(base+'/sitemap.xml'); const sitemapText=await sitemap.text(); for(const [route] of routes)assert(sitemapText.includes(`<loc>https://cypher.contact${route}</loc>`),route); discovery.sitemap='robots and sitemap 200; all five canonical routes listed';
   await fallbackPage.goto(base+'/');
   await fallbackPage.getByRole('link',{name:'Connect with Cypher',exact:true}).click();
