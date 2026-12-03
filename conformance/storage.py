@@ -9,6 +9,7 @@ import stat
 from pathlib import Path
 
 import sqlcipher3 as cipher
+from reference import Installation
 
 KEY_NAME = "owner-storage-key"
 SQLITE_HEADER = b"SQLite format 3\x00"
@@ -27,22 +28,17 @@ def key_sql(key):
     return '"x\'' + key.hex() + '\'"'
 
 
-def connect(path, key, *, create=False, readonly=False):
+def connect(path, key):
     """Open only an encrypted database; the only creation sites use private staging."""
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     path = Path(path)
     private_file(path)
-    if not create:
-        with path.open("rb") as stream:
-            header = stream.read(16)
-        if len(header) != 16 or header == SQLITE_HEADER:
-            raise PermissionError("encrypted owner database required; migrate offline")
-    elif path.stat().st_size:
-        raise ValueError("new encrypted database staging file required")
+    with path.open("rb") as stream:
+        header = stream.read(16)
+    if len(header) != 16 or header == SQLITE_HEADER:
+        raise PermissionError("encrypted owner database required")
     value = key_sql(key)
-    if create and readonly:
-        raise ValueError("cannot create a read-only database")
-    db = cipher.connect(path.absolute().as_uri() + ("?mode=ro" if readonly else "?mode=rw"), uri=True,
+    db = cipher.connect(path.absolute().as_uri() + "?mode=rw", uri=True,
                         isolation_level="IMMEDIATE")
     try:
         version = db.execute("PRAGMA cipher_version").fetchone()
@@ -68,8 +64,38 @@ def connect(path, key, *, create=False, readonly=False):
         raise
 
 
-def verify(db):
-    if (db.execute("PRAGMA cipher_integrity_check").fetchone() is not None
-            or [tuple(row) for row in db.execute("PRAGMA integrity_check")] != [("ok",)]
-            or db.execute("PRAGMA foreign_key_check").fetchone() is not None):
-        raise ValueError("encrypted database integrity check failed")
+def credential(directory, name):
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC
+    parent = os.open(directory, flags | os.O_DIRECTORY)
+    try:
+        st = os.fstat(parent)
+        if st.st_uid not in (0, os.geteuid()) or st.st_mode & 0o077:
+            raise PermissionError("private credential directory required")
+        with os.fdopen(os.open(name, flags | os.O_NONBLOCK, dir_fd=parent), "rb") as f:
+            st = os.fstat(f.fileno())
+            if (not stat.S_ISREG(st.st_mode) or st.st_nlink != 1 or st.st_uid not in (0, os.geteuid())
+                    or st.st_mode & 0o077 or not 0 < st.st_size <= 65536):
+                raise PermissionError("private credential file required")
+            return f.read(65537)
+    finally:
+        os.close(parent)
+
+
+def open_installation(path, owner_id, directory):
+    require_private_directory(path.parent)
+    db = connect(path, credential(directory, KEY_NAME))
+    try:
+        rows = db.execute("SELECT * FROM identity").fetchall()
+        if len(rows) != 1 or rows[0]["id"] != owner_id:
+            raise ValueError("local owner mismatch")
+        identity = dict(rows[0], type="identity", version=1)
+        return Installation(path, identity, connection=db)
+    except BaseException:
+        db.close()
+        raise
+
+
+def require_private_directory(directory):
+    info = directory.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o077:
+        raise PermissionError("use a private service directory")

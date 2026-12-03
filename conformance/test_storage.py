@@ -1,7 +1,10 @@
 """Only synthetic legacy fixtures and ordinary encrypted persistence."""
 import hashlib
 import os
-import sqlite3
+import json
+import subprocess
+import tarfile
+from zipfile import ZipFile
 import tempfile
 import time
 import unittest
@@ -12,10 +15,9 @@ from cryptography.fernet import Fernet
 from cryptography.hazmat.primitives import serialization
 from cryptography.x509.oid import ExtendedKeyUsageOID
 from key_lifecycle import backup_key
-from storage_admin import open_installation
-from migrate_storage import migrate
-from recovery import restore_checkpoint, seal_checkpoint
-from reference import Installation, new_identity
+from storage import open_installation
+from recovery import seal_checkpoint
+from reference import Installation, new_identity, ROOT
 from test_peer_https import credential
 import storage
 
@@ -40,6 +42,7 @@ class Storage(unittest.TestCase):
             rid=invitation["id"]
             marker="SYNTHETIC-LEGACY-NOTE-6C3A"
             with model.db:
+                model.db.execute("PRAGMA user_version=19")
                 model.db.execute("INSERT INTO contact_notes VALUES(?,?,?)",(rid,marker,int(time.time())))
             vault=Fernet.generate_key();password=os.urandom(32)
             sealed=seal_checkpoint(model,vault);wrapped=backup_key(model,key,password)
@@ -47,7 +50,25 @@ class Storage(unittest.TestCase):
             before=source.read_bytes()
             self.assertIn(marker.encode(),before)
             dest=folder/"encrypted.sqlite"
-            self.assertEqual(migrate(source,dest,identity["id"],str(keys)),identity["id"])
+            candidate = folder/"candidate"
+            with tarfile.open(os.environ["CYPHER_REVIEW_CANDIDATE"]) as archive:
+                archive.extractall(candidate, filter="data")
+            historical = ROOT/"release/cypher-0.1.0-beta.2/cypher-0.1.0-beta.2-offline-admin.tar.gz"
+            self.assertEqual(hashlib.sha256(historical.read_bytes()).hexdigest(),
+                             "5934b742ca138a19efc7c70c2fdce548be7c8b3d00197597388b4e19d451e6ef")
+            with tarfile.open(historical) as archive:
+                archive.extractall(folder/"beta2", filter="data")
+            native = [candidate/"bin/cypher-gateway", "-storage-admin"]
+            python = ["python3", folder/"beta2/runtime/checkpoint.py"]
+            owner = "--owner="+identity["id"]
+            env = dict(os.environ, CREDENTIALS_DIRECTORY=str(keys))
+            def run(cmd, check=True):
+                result = subprocess.run(cmd, env=env, capture_output=True, text=True)
+                if check:
+                    self.assertEqual(result.returncode,0,result.stderr)
+                return result
+            migrate = native+["migrate", "--source", source, "--database", dest, owner]
+            self.assertEqual(run(migrate).stdout.strip(),identity["id"])
             self.assertEqual(before,source.read_bytes())
             self.assertNotIn(marker.encode(),dest.read_bytes())
             installed=open_installation(dest,identity["id"],str(keys))
@@ -61,17 +82,42 @@ class Storage(unittest.TestCase):
             self.assertTrue(journal.exists());self.assertNotIn(marker.encode(),journal.read_bytes())
             db.rollback()
             self.assertEqual(db.execute("SELECT private_note FROM contact_notes").fetchone()[0],marker)
-            new_sealed=seal_checkpoint(installed,vault);installed.db.close()
-            for i,checkpoint in enumerate((sealed,new_sealed)):
-                restored=folder/f"restored-{i}.sqlite"
-                new_key=os.urandom(32)
-                restore_checkpoint(checkpoint,hashlib.sha256(checkpoint).hexdigest(),vault,identity,wrapped,password,restored,storage_key=new_key)
-                self.assertNotIn(marker.encode(),restored.read_bytes())
-                self.assertFalse(restored.read_bytes().startswith(storage.SQLITE_HEADER))
-                unwrapped=storage.connect(restored,new_key)
-                try:
-                    self.assertEqual(unwrapped.execute("SELECT private_note FROM contact_notes").fetchone()[0],marker)
-                finally:unwrapped.close()
-            with self.assertRaises(FileExistsError):
-                migrate(source,dest,identity["id"],str(keys))
+            installed.db.close()
+            private(keys/"recovery-vault-key",vault)
+            private(keys/"recovery-passphrase",password)
+            legacy = folder/"plaintext-checkpoint.zip"
+            with ZipFile(legacy,"w") as archive:
+                archive.writestr("identity.json",json.dumps(identity))
+                archive.writestr("client.der",(keys/"identity-1.der").read_bytes())
+                archive.writestr("signing.pk8",wrapped)
+                archive.writestr("database.fernet",sealed)
+            for writer, reader, name in [(python,native,"beta2"),(native,python,"native"),(None,native,"legacy")]:
+                with self.subTest(writer=name):
+                    # Restore under a different at-rest key on the replacement host.
+                    (keys/storage.KEY_NAME).write_bytes(secret)
+                    checkpoint=legacy
+                    if writer:
+                        checkpoint=folder/(name+".zip")
+                        saved=run(writer+["backup","--database",dest,"--output",checkpoint,owner])
+                        self.assertEqual(saved.stdout.strip(),hashlib.sha256(checkpoint.read_bytes()).hexdigest())
+                    pin=hashlib.sha256(checkpoint.read_bytes()).hexdigest()
+                    new_key=os.urandom(32)
+                    (keys/storage.KEY_NAME).write_bytes(new_key)
+                    restore=reader+["restore","--checkpoint",checkpoint,"--into",folder,owner]
+                    before_dirs=set(folder.glob("cypher-restored-*"))
+                    self.assertNotEqual(run(restore+["--trusted-sha256","0"*64],False).returncode,0)
+                    self.assertEqual(before_dirs,set(folder.glob("cypher-restored-*")))
+                    restored=Path(run(restore+["--trusted-sha256",pin]).stdout.strip())
+                    for suffix in ["key","der"]:
+                        f="identity-1."+suffix
+                        self.assertEqual((keys/f).read_bytes(),(restored/"credentials"/f).read_bytes())
+                    self.assertNotIn(marker.encode(),(restored/"owner.sqlite").read_bytes())
+                    reopened=open_installation(restored/"owner.sqlite",identity["id"],str(keys))
+                    try:
+                        self.assertEqual(reopened.identity,identity)
+                        self.assertEqual(reopened.db.execute("PRAGMA user_version").fetchone()[0],19)
+                        self.assertEqual(reopened.db.execute("SELECT private_note FROM contact_notes").fetchone()[0],marker)
+                    finally:
+                        reopened.db.close()
+            self.assertNotEqual(run(migrate,False).returncode,0)
             self.assertEqual(source.read_bytes(),before)

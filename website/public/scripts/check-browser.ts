@@ -144,7 +144,7 @@ try {
     }
     assert.deepEqual(errors,[]); assert.deepEqual(external,[]);
     const json = await page.request.get(base+contractPath);
-    assert.equal(json.status(),200); assert.equal(await json.text(),await readFile(resolve(import.meta.dirname,'../../../transport/install-v1.json'),'utf8'));
+    assert.equal(json.status(),200); assert.equal(createHash('sha256').update(await json.body()).digest('hex'),release.contractDigest);
     checks.push({viewport,deviceScaleFactor:2,recordRoom:{...framing,bytes:chosen.bytes,sha256:chosen.sha256,ctaInViewport,originalServed:false,...openingStyle},home:'pass',connectionStudy,install:'pass',protocol:'pass',privacy:'pass',terms:'pass',clipboard:'pass',keyboardSkip:'pass',overflow:'none',contract:'exact bytes',externalRequests:external,consoleErrors:errors});
     await context.close();
   }
@@ -189,7 +189,7 @@ try {
   const text=await llms.text();assert.equal(text,await readFile(resolve(import.meta.dirname,'../public/llms.txt'),'utf8'));
   for(const href of ['https://cypher.contact/','https://cypher.contact/install/v1.json',archive,'https://cypher.contact/protocol/','https://cypher.contact/privacy/','https://cypher.contact/terms/'])assert(text.includes(href),href);
   assert(!forbidden.test(text));assert(!productDownloadFraming.test(text));assert(/personal messaging protocol and manager/i.test(text));discovery.llms='200 text/plain; canonical links and immutable package verified';
-  const contract=await fallbackPage.request.get(base+contractPath);assert.equal(contract.status(),200);assert.equal(await contract.text(),await readFile(resolve(import.meta.dirname,'../../../transport/install-v1.json'),'utf8'));discovery.contract='200 exact bytes';
+  const contract=await fallbackPage.request.get(base+contractPath);assert.equal(contract.status(),200);assert.equal(createHash('sha256').update(await contract.body()).digest('hex'),release.contractDigest);discovery.contract='200 exact bytes';
   const manifestResp=await fallbackPage.request.get(base+distributionPath);assert.equal(manifestResp.status(),200);const manifest=await manifestResp.json();assert.equal(manifest.release,release.version);assert.equal(manifest.sha256,release.digest);assert.equal(manifest.source_revision,release.revision);assert.equal(manifest.installation_contract_sha256,release.contractDigest);assert.equal(manifest.verification.independent_cross_server_messaging,'pending');
   const tar=await fallbackPage.request.get(base+archive);assert.equal(tar.status(),200);const tarBytes=await tar.body();assert.equal(tarBytes.length,release.bytes);assert.equal(createHash('sha256').update(tarBytes).digest('hex'),release.digest);
   assert.equal(manifest.offline_admin.archive, offlineArchive);

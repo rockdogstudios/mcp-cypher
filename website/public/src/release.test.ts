@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { test, expect } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -7,9 +8,11 @@ const root = resolve(import.meta.dirname, '../../..');
 
 test('public release is pinned to the published version and protocol', () => {
   expect(createHash('sha256').update(readFileSync(resolve(root, release.archive))).digest('hex')).toBe(release.digest);
-  const contract = JSON.parse(readFileSync(resolve(root,'transport/install-v1.json'),'utf8'));
+  const member = (name: string) => execFileSync('tar', ['-xOzf', resolve(root,release.archive), name]);
+  const bytes = member('protocol/v1/install.json');
+  const contract = JSON.parse(bytes.toString());
   expect(contract.release).toBe(release.version);
-  expect(readFileSync(resolve(root,'deployment/VERSION'),'utf8').trim()).toBe(release.version);
+  expect(member('VERSION').toString().trim()).toBe(release.version);
   expect(release.tag).toBe('v'+release.version);
   const manifest=JSON.parse(readFileSync(resolve(root,release.archive,'../release.json'),'utf8'));
   expect(manifest.release).toBe(release.version);
@@ -27,7 +30,7 @@ test('public release is pinned to the published version and protocol', () => {
   expect(contract.version).toBe(1);
   expect(archive).toBe('/releases/'+release.archive.split('/').at(-1));
   expect(readFileSync(resolve(root,release.archive)).length).toBe(release.bytes);
-  expect(createHash('sha256').update(readFileSync(resolve(root,'transport/install-v1.json'))).digest('hex')).toBe(release.contractDigest);
+  expect(createHash('sha256').update(bytes).digest('hex')).toBe(release.contractDigest);
   expect(contract.mcp.agent_introductions.lifetime_seconds).toBe(3600);
   expect(source('protocol/v1/README.md')).toContain(release.revision);
   expect(contractPath).toBe('/install/v1.json');

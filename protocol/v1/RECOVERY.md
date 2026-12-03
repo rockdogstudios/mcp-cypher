@@ -2,7 +2,7 @@
 
 A checkpoint preserves one owner's identity, relationships, notes, message history, outbox and outstanding rotation notices. It contains public identity metadata and the client certificate, a Fernet-encrypted SQLite snapshot and the signing key in password-encrypted PKCS#8. The service TLS key and OAuth client secret stay with the host credential manager. This implementation holds the snapshot in memory; budget for multiple copies of the database and verify available RAM before a large backup.
 
-For the commands below, verify the matching `offline_admin` archive against the trusted release checksum and extract it into a separate empty private directory. Run the commands there using CPython 3.11/3.12 with SQLite serialization, cryptography, jsonschema, PyJWT and the private SQLCipher driver pinned in `storage-requirements.txt`. A fresh gateway installation only needs the native archive.
+Run these commands from the native installation directory under the service UID.
 
 ## Optional recovery custody
 
@@ -17,11 +17,11 @@ Provision a random Fernet key (32 random bytes encoded as URL-safe base64) and a
 ## Create a checkpoint
 
 1. Drain incoming operations and stop the native gateway (or the older gateway/backend pair). Fence all other writers to the database. Record the installed version, stable owner ID and recovery time.
-2. Run the command below as the service UID with a private umask and the backup credential directory. The output directory must exist, be owner-only, and have room for the complete archive. Supply the current `owner-storage-key` via the same private credential facility and the installation-private Python driver via PYTHONPATH. The destination filename must be new.
+2. Run the command below as the service UID with a private umask and the backup credential directory. The output directory must exist, be owner-only, and have room for the complete archive. Supply the current `owner-storage-key` via the same private credential facility. The destination filename must be new.
 3. Store the printed SHA-256 **and its generation/time** in the owner's independent trusted record. Transfer the archive to protected backup storage. Pair it with the correct TLS, issuer, endpoint and configuration recovery records. Restart service after verifying the backup.
 
 ```sh
-python3 runtime/checkpoint.py backup --database /var/lib/cypher/owner.sqlite \
+bin/cypher-gateway -storage-admin backup --database /var/lib/cypher/owner.sqlite \
   --owner=OWNER_ID --output /private/backup/cypher-001.zip
 ```
 
@@ -33,7 +33,7 @@ python3 runtime/checkpoint.py backup --database /var/lib/cypher/owner.sqlite \
 4. With all writers stopped, point the gateway (or legacy backend) at the recovered database and provision credentials for its actual key version. Restore service TLS and introspection settings. Start the native gateway, or the older backend then gateway when performing rollback. Verify the owner identity and MCP discovery, confirm a known peer's pin and private note, retry pending rotation notices in order, and deliver an existing queued message. Verify its receipt before resuming normal traffic.
 
 ```sh
-python3 runtime/checkpoint.py restore --checkpoint /private/backup/cypher-001.zip \
+bin/cypher-gateway -storage-admin restore --checkpoint /private/backup/cypher-001.zip \
   --trusted-sha256 TRUSTED_DIGEST --owner=OWNER_ID --into /private/restore
 ```
 
@@ -46,7 +46,7 @@ Retain the previous binary bundle, matching settings and a verified pre-upgrade 
 First review or block outstanding pending registrations. Stage matching private `identity-N.key` and `identity-N.der` credentials for the next version alongside the active pair. Update the gateway (or legacy backend) unit's encrypted credential entries and restart it so the next version will be available. Take a verified checkpoint, then run the following local command with both pairs available. It validates the replacement leaf and atomically commits the version and dual-signed notices in SQLite. A retry without another staged version fails closed.
 
 ```sh
-python3 runtime/checkpoint.py rotate --database /var/lib/cypher/owner.sqlite --owner=OWNER_ID
+bin/cypher-gateway -storage-admin rotate --database /var/lib/cypher/owner.sqlite --owner=OWNER_ID
 ```
 
 Deliver the saved notice for each active contact using `cypher_deliver_rotation` with the relationship ID and the printed version. Retry missed versions in order. Verify a delivery with the new key and create a fresh backup before retiring the old credential.

@@ -2,7 +2,7 @@
   "contract": "cypher.install",
   "version": 1,
   "protocol": "cypher-correspondence/1",
-  "release": "0.1.0-beta.2",
+  "release": "0.1.0-beta.3-dev",
   "repository": "https://github.com/rockdogstudios/mcp-cypher",
   "repository_path": "transport/install-v1.json",
   "endpoint_path_relative_to_mcp_base": "install/v1",
@@ -106,11 +106,10 @@
   "storage": {
     "engine": "Embedded SQLCipher Community 4.20.0; native Go process",
     "credential": "owner-storage-key (exactly 32 random bytes, distinct from signing and owner authorization keys)",
-    "requirements": "The native package contains no Python. For offline administration, verify the matching offline_admin archive in the release manifest and extract it separately; paths below are relative to that directory.",
-    "offline_admin": "cypher-0.1.0-beta.2-offline-admin.tar.gz",
+    "requirements": "All offline storage operations use the native gateway and private host credentials.",
     "plaintext_fallback": false,
-    "migration": "runtime/migrate_storage.py; closed source, new destination, preserve original",
-    "owner_optional_checkpoint": "runtime/checkpoint.py; restore legacy and new encrypted checkpoints, if owner chooses recovery custody"
+    "migration": "bin/cypher-gateway -storage-admin migrate; fenced source, new encrypted destination, preserve original",
+    "owner_optional_checkpoint": "bin/cypher-gateway -storage-admin backup or restore; retain an independent trusted digest and recovery credentials"
   },
   "agent_setup": {
     "owner_actions": "One deployment confirmation; genuine device-backed owner verification and explicit scope grant consent when required; accept/reject invitations",

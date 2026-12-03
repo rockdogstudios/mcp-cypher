@@ -110,36 +110,6 @@ def offer_reference(issuer, key, der, now):
     return packet
 
 
-def redeem_reference(issuer, token, key, der, now):
-    """One-time fetch, not a relationship claim. Reconstruct the exact offer."""
-    if len(unb64(token,43)) != 32:
-        raise ValueError("invitation unavailable")
-    certificate_key(der, issuer.identity, now)
-    if key_id(key.public_key()) != issuer.identity["public_key"]:
-        raise ValueError("incorrect issuer key")
-    with issuer.db:
-        issuer.db.execute("BEGIN IMMEDIATE")
-        issuer._check_local_key()
-        row = issuer.db.execute("""SELECT i.id,i.created_at,i.expires_at,r.offer_digest
-            FROM invitations i JOIN invitation_references r ON r.invitation_id=i.id
-            WHERE i.token_digest=? AND i.issuer_id=? AND i.state='issued'
-            AND i.created_at<=? AND i.expires_at>? AND r.redeemed_at IS NULL""",
-            (hashlib.sha256(token.encode()).digest(),issuer.id,now,now)).fetchone()
-        if row is None:
-            raise ValueError("invitation unavailable")
-        invite = dict(version=1,type="invitation",id=row["id"],issuer=issuer.identity,
-                      token=token,created_at=row["created_at"],expires_at=row["expires_at"])
-        packet = _signed_offer(issuer,key,der,invite)
-        # Never return a different offer if the identity/certificate changed.
-        if not hmac.compare_digest(hashlib.sha256(encode(packet)).digest(),row["offer_digest"]):
-            raise ValueError("invitation unavailable")
-        changed = issuer.db.execute("UPDATE invitation_references SET redeemed_at=? WHERE invitation_id=? AND redeemed_at IS NULL",
-                                    (now,row["id"]))
-        if changed.rowcount != 1:
-            raise ValueError("invitation unavailable")
-    return packet
-
-
 def verify_offer(packet, now):
     """Check a signed offer locally, without contacting its issuer or writing state."""
     validate(packet,"enrollment_offer")

@@ -4,6 +4,6 @@ Personal messaging protocol and manager. One independently owned identity, encry
 
 **Public beta · 0.1.0-beta.2.** Independent cross-server messaging verification is pending.
 
-[Get started](protocol/v1/standalone.md) · [Beta release and checksum](release/cypher-0.1.0-beta.2/README.md) · [Installation contract](transport/install-v1.json) · [Protocol](protocol/v1/README.md) · [Recovery](protocol/v1/RECOVERY.md)
+[Get started](https://cypher.contact/install/) · [Beta release and checksum](release/cypher-0.1.0-beta.2/README.md) · [Installation contract](https://cypher.contact/install/v1.json) · [Protocol](protocol/v1/README.md) · [Recovery](https://cypher.contact/install/RECOVERY.md)
 
 Installation and contact enrollment require owner consent. Dependency notices are included in the archive. No project-wide open-source license has been declared for this release.

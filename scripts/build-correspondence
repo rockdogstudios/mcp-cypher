@@ -1,123 +1,48 @@
-#!/usr/bin/env python3
-"""Build a standalone Linux correspondence archive for the build machine's architecture."""
-import argparse
-import hashlib
-import shutil
-import gzip
-import os
-import subprocess
-import tarfile
-import tempfile
-from pathlib import Path
-
-ROOT = Path(__file__).resolve().parents[1]
-OFFLINE_MODULES = ("reference", "key_lifecycle", "recovery", "checkpoint", "storage", "migrate_storage", "endpoint", "storage_admin")
-CONTRACT = ("schema/endpoint-migration-v1.sql", "protocol/v1/endpoint-migration-v1.schema.json","schema/reference-v1.sql", "schema/key-lifecycle-v1.sql", "schema/inbox-v1.sql", "schema/black-book-v1.sql", "schema/invitation-ref-v1.sql", "schema/invitation-lifetime-v1.sql", "protocol/v1/wire.schema.json", "protocol/v1/references-v1.schema.json", "protocol/v1/invitation-reference-v1.schema.json", "protocol/v1/black-book.md")
-
-
-def build(destination):
-    if destination.exists():
-        raise FileExistsError(destination)
-    with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
-        work = Path(tmp)
-        binary = work / "cypher-gateway"
-        # Reproducible native SQLCipher build from the independently pinned upstream
-        # source distribution, never the host's unencrypted SQLite library.
-        source = Path(os.environ["CYPHER_SQLCIPHER_SOURCE"]).resolve()
-        if hashlib.sha256(source.read_bytes()).hexdigest() != "368a77f1bc8f6a5b88a7b0774bcf681dc8127511948727a359223629efd9d634":
-            raise ValueError("SQLCipher source digest mismatch")
-        # A fixed-content private build directory prevents path/build-ID drift.
-        vendor = work / "sqlcipher"
-        vendor.mkdir()
-        with tarfile.open(source) as archive:
-            for name in ("sqlite3.c", "sqlite3.h"):
-                (vendor/name).write_bytes(archive.extractfile("sqlcipher3-0.6.5/vendor/"+name).read())
-        subprocess.run(["gcc", "-O2", "-fPIC", "-DSQLITE_HAS_CODEC=1", "-DSQLITE_TEMP_STORE=2",
-                        "-DSQLITE_EXTRA_INIT=sqlcipher_extra_init", "-DSQLITE_EXTRA_SHUTDOWN=sqlcipher_extra_shutdown",
-                        "-DSQLITE_THREADSAFE=1", "-DSQLITE_ENABLE_FTS5", "-DSQLITE_OMIT_LOAD_EXTENSION",
-                        "-DSQLITE_DEFAULT_MEMSTATUS=0", "-ffile-prefix-map="+str(vendor)+"=sqlcipher",
-                        "-c", "sqlite3.c", "-o", "sqlite3.o"], cwd=vendor, check=True)
-        subprocess.run(["ar", "rcsD", "libsqlite3.a", "sqlite3.o"], cwd=vendor, check=True)
-        env = dict(os.environ, GOOS="linux", CGO_ENABLED="1", GOWORK="off", GOPROXY="off",
-                   CGO_CFLAGS="-I"+str(vendor), CGO_LDFLAGS="-L"+str(vendor)+" -lcrypto -ldl -lm")
-        module = work/"transport"
-        shutil.copytree(ROOT/"transport",module,ignore=shutil.ignore_patterns("vendor",".git"))
-        goroot = Path(subprocess.check_output(["go","env","GOROOT"], cwd=module, env=env, text=True).strip())
-        go = goroot/"bin/go"
-        env["GOTOOLCHAIN"] = "local"
-        tags = "libsqlite3 sqlite_omit_load_extension"
-        subprocess.run([go,"mod","vendor"],cwd=module,env=env,check=True)
-        subprocess.run(["python3",ROOT/"scripts/sqlcipher-driver-overlay.py",module],check=True)
-        subprocess.run([go, "build", "-mod=vendor", "-tags", tags, "-trimpath", "-buildvcs=false", "-ldflags=-s -w -buildid=", "-o", binary, "./cmd/cypher-gateway"],
-                       cwd=module, env=env, check=True)
-        files = {"bin/cypher-gateway": binary, "README.md": ROOT/"protocol/v1/standalone.md"}
-        deps = subprocess.check_output([go, "list", "-buildvcs=false", "-mod=vendor", "-tags", tags, "-deps", "-f",
-            "{{with .Module}}{{.Path}} {{.Version}} {{.Dir}}{{end}}", "./cmd/cypher-gateway"],
-            cwd=module, env=env, text=True)
-        notices = [("Go standard library", (goroot/"LICENSE").read_text())]
-        for record in sorted(set(deps.splitlines())):
-            fields = record.split(maxsplit=2)
-            if len(fields)<2 or fields[0]=="cypher.contact/transport":
-                continue
-            name, version = fields[:2]
-            location = module/"vendor"/name if (module/"vendor").exists() else Path(fields[2])
-            license_files = sorted({*location.glob("LICENSE*"), *location.glob("NOTICE*")})
-            if not license_files:
-                raise ValueError("Missing third-party license for "+name)
-            notices.append((name+" "+version, "\n".join(f.read_text() for f in license_files if f.is_file())))
-        legal = work/"THIRD-PARTY.txt"
-        # SQLCipher's BSD notices are present in the upstream amalgamation.
-        native = (vendor/"sqlite3.c").read_text()
-        start = native.index("** Redistribution and use in source and binary forms")
-        license_start = native.rfind("/*", 0, start)
-        license_end = native.index("*/", start)+2
-        notices.append(("SQLCipher Community 4.20.0 (Zetetic), upstream amalgamation",native[license_start:license_end]))
-        notices.append(("OpenSSL libcrypto (host dynamic library)", "See the host OpenSSL license at https://www.openssl.org/source/license.html."))
-        legal.write_text("\n\n".join(name+"\n"+body for name,body in notices)+"\n")
-        files["THIRD-PARTY.txt"] = legal
-        files["protocol/v1/install.json"] = module/"install-v1.json"
-        for name in ("card.svg","card.png","welcome.svg","welcome.png"):
-            files["presentation/"+name]=ROOT/"transport/presentation/art"/name
-        files["presentation/style.example.json"]=ROOT/"transport/presentation/style.example.json"
-        files["VERSION"] = ROOT/"deployment/VERSION"
-        files["setup.example.json"] = ROOT/"deployment/setup.example.json"
-        for service in ("cypher-gateway.service",):
-            files["systemd/"+service] = ROOT/"deployment/systemd"/service
-        files["RECOVERY.md"] = ROOT/"protocol/v1/RECOVERY.md"
-        files.update({name: ROOT/name for name in CONTRACT})
-        write_archive(destination, files)
-
-
-def build_offline_admin(destination):
-    files = {f"runtime/{name}.py": ROOT/"conformance"/(name+".py") for name in OFFLINE_MODULES}
-    files.update({name: ROOT/name for name in CONTRACT if name.endswith((".sql", ".json"))})
-    files["VERSION"] = ROOT/"deployment/VERSION"
-    files["storage-requirements.txt"] = ROOT/"deployment/storage-requirements.txt"
-    files["RECOVERY.md"] = ROOT/"protocol/v1/RECOVERY.md"
-    write_archive(destination, files)
-
-
-def write_archive(destination, files):
-    with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
-        archive = Path(tmp) / "distribution.tar.gz"
-        with archive.open("wb") as output, gzip.GzipFile(filename="", fileobj=output, mode="wb", mtime=0) as gz:
-            with tarfile.open(fileobj=gz, mode="w|") as tar:
-                for name, source in sorted(files.items()):
-                    entry = tarfile.TarInfo(name)
-                    entry.size = source.stat().st_size
-                    entry.mode = 0o755 if name == "bin/cypher-gateway" else 0o644
-                    with source.open("rb") as data:
-                        tar.addfile(entry, data)
-        os.link(archive, destination)
-
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--offline-admin", action="store_true", help="build the separate offline recovery and migration tools")
-    parser.add_argument("destination", type=Path, help="new .tar.gz file")
-    args = parser.parse_args()
-    try:
-        builder = build_offline_admin if args.offline_admin else build
-        builder(args.destination.absolute())
-    except FileExistsError:
-        parser.exit(1, "Output already exists. Choose a new file.\n")
+#!/bin/bash
+# Build the host-architecture Linux package from the pinned SQLCipher amalgamation.
+set -euo pipefail
+export LC_ALL=C GOWORK=off GOPROXY=off CGO_ENABLED=1 GOOS=linux
+root=$(cd "$(dirname "$0")/.." && pwd)
+dest=$(realpath -m "${1:?usage: build-correspondence NEW.tar.gz}")
+if [[ $# != 1 || -e "$dest" ]]; then echo "Expected one new archive path" >&2; exit 2; fi
+source_tar=$(realpath "${CYPHER_SQLCIPHER_SOURCE:?pinned SQLCipher source archive required}")
+printf '%s  %s\n' 368a77f1bc8f6a5b88a7b0774bcf681dc8127511948727a359223629efd9d634 "$source_tar" | sha256sum -c - >&2
+work=$(mktemp -d "$(dirname "$dest")/.cypher-build.XXXXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+mkdir "$work/vendor" "$work/package"
+tar -xf "$source_tar" -C "$work/vendor" --strip-components=2 sqlcipher3-0.6.5/vendor/{sqlite3.c,sqlite3.h}
+cd "$work/vendor"
+gcc -O2 -fPIC -DSQLITE_HAS_CODEC=1 -DSQLITE_TEMP_STORE=2 -DSQLITE_EXTRA_INIT=sqlcipher_extra_init -DSQLITE_EXTRA_SHUTDOWN=sqlcipher_extra_shutdown -DSQLITE_THREADSAFE=1 -DSQLITE_ENABLE_FTS5 -DSQLITE_OMIT_LOAD_EXTENSION -DSQLITE_DEFAULT_MEMSTATUS=0 "-ffile-prefix-map=$PWD=sqlcipher" -c sqlite3.c -o sqlite3.o
+ar rcsD libsqlite3.a sqlite3.o
+export CGO_CFLAGS="-I$PWD" CGO_LDFLAGS="-L$PWD -lcrypto -ldl -lm"
+cp -R "$root/transport" "$work/transport"
+cd "$work/transport"
+go mod vendor
+patch -s -p1 < "$root/scripts/sqlcipher-driver.patch"
+pkg=$work/package
+tags="libsqlite3 sqlite_omit_load_extension sqlite_serialize"
+mkdir -p "$pkg"/{bin,protocol/v1,systemd,presentation}
+go build -mod=vendor -tags "$tags" -trimpath -buildvcs=false -ldflags='-s -w -buildid=' -o "$pkg/bin/cypher-gateway" ./cmd/cypher-gateway
+legal=$pkg/THIRD-PARTY.txt
+{ echo 'Go standard library'; cat "$(go env GOROOT)/LICENSE"; } > "$legal"
+go list -buildvcs=false -mod=vendor -tags "$tags" -deps -f '{{with .Module}}{{if .Version}}{{.Path}} {{.Version}}{{end}}{{end}}' ./cmd/cypher-gateway | sort -u | sed '/^$/d' > "$work/modules"
+while read -r module version; do
+    printf '\n%s %s\n' "$module" "$version" >> "$legal"
+    mapfile -t notices < <(find "vendor/$module" -maxdepth 1 -type f \( -iname 'license*' -o -iname 'notice*' \) | sort)
+    if (( ${#notices[@]} == 0 )); then echo "Missing notices for $module" >&2; exit 1; fi
+    cat "${notices[@]}" >> "$legal"
+done < "$work/modules"
+awk '/^\/\*/{block=""} {block=block $0 "\n"} /\*\// {if (block ~ /Redistribution and use in source and binary forms/) {printf "%s",block; found=1; exit}; block=""} END {if (!found) exit 1}' "$work/vendor/sqlite3.c" >> "$legal"
+printf '\nOpenSSL libcrypto (host library): https://www.openssl.org/source/license.html\n' >> "$legal"
+cd "$root"
+cp protocol/v1/standalone.md "$pkg/README.md"
+cp protocol/v1/RECOVERY.md deployment/{VERSION,setup.example.json} "$pkg"
+cp protocol/v1/{wire.schema.json,endpoint-migration-v1.schema.json,invitation-reference-v1.schema.json,references-v1.schema.json,black-book.md} "$pkg/protocol/v1/"
+cp transport/install-v1.json "$pkg/protocol/v1/install.json"
+mkdir "$pkg/schema"
+cp schema/{reference,key-lifecycle,inbox,black-book,invitation-ref,endpoint-migration,invitation-lifetime}-v1.sql "$pkg/schema/"
+cp deployment/systemd/cypher-gateway.service "$pkg/systemd/"
+cp transport/presentation/art/{card,welcome}.{svg,png} transport/presentation/style.example.json "$pkg/presentation/"
+cd "$pkg"
+find . -type f -printf '%P\0' | sort -z | tar --null -T - --format=ustar --mtime=@0 --owner=0 --group=0 --numeric-owner --mode='u=rwX,go=rX' -cf - | gzip -n > "$work/archive.gz"
+ln "$work/archive.gz" "$dest"
