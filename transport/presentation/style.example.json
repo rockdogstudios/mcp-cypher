@@ -1,0 +1,9 @@
+{
+  "invite_artwork": "card.png",
+  "welcome_artwork": "welcome.png",
+  "qr_palette": {
+    "paper": "#F3E8D7",
+    "ink": "#1B211A",
+    "accent": "#3C3028"
+  }
+}

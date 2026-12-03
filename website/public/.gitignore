@@ -1,0 +1,7 @@
+node_modules/
+dist/
+public/install/v1.json
+.prerender/
+public/install/README.md
+public/install/RECOVERY.md
+public/releases/

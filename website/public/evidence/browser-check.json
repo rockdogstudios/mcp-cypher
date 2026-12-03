@@ -1,0 +1,97 @@
+{
+  "checks": [
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "deviceScaleFactor": 2,
+      "recordRoom": {
+        "src": "/media/record-room-1536.webp",
+        "ratio": 1.6,
+        "naturalRatio": 1.5005213764337852,
+        "objectFit": "cover",
+        "width": 1440,
+        "height": 900,
+        "fullyInViewport": true,
+        "transform": "none",
+        "objectPosition": "50% 50%",
+        "atSceneEdge": true,
+        "border": "0px",
+        "bytes": 215218,
+        "sha256": "570876fa7f53ee259129511a7d018c17eac2a5c97cd67c3bf0a412e54084a82c",
+        "ctaInViewport": true,
+        "originalServed": false,
+        "navigationBackground": "rgba(0, 0, 0, 0)",
+        "navigationPosition": "absolute",
+        "invitationBackground": "rgba(0, 0, 0, 0)",
+        "framedPhoto": false
+      },
+      "home": "pass",
+      "connectionStudy": {
+        "illustrativeScreens": 2,
+        "qrWidth": 185,
+        "static": "pass",
+        "mutualConsent": "pass",
+        "sampleCorrespondence": "pass"
+      },
+      "install": "pass",
+      "protocol": "pass",
+      "privacy": "pass",
+      "terms": "pass",
+      "clipboard": "pass",
+      "keyboardSkip": "pass",
+      "overflow": "none",
+      "contract": "exact bytes",
+      "externalRequests": [],
+      "consoleErrors": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "deviceScaleFactor": 2,
+      "recordRoom": {
+        "src": "/media/record-room-900.webp",
+        "ratio": 1.5,
+        "naturalRatio": 1.5,
+        "objectFit": "contain",
+        "width": 390,
+        "height": 260,
+        "fullyInViewport": true,
+        "transform": "none",
+        "objectPosition": "50% 50%",
+        "atSceneEdge": true,
+        "border": "0px",
+        "bytes": 86026,
+        "sha256": "6d6ed890a451bfb229d0e846f40008cfab2c6ac7865dd521b95ba9006607f847",
+        "ctaInViewport": true,
+        "originalServed": false,
+        "navigationBackground": "rgba(0, 0, 0, 0)",
+        "navigationPosition": "absolute",
+        "invitationBackground": "rgba(0, 0, 0, 0)",
+        "framedPhoto": false
+      },
+      "home": "pass",
+      "connectionStudy": {
+        "illustrativeScreens": 2,
+        "qrWidth": 185,
+        "static": "pass",
+        "mutualConsent": "pass",
+        "sampleCorrespondence": "pass"
+      },
+      "install": "pass",
+      "protocol": "pass",
+      "privacy": "pass",
+      "terms": "pass",
+      "clipboard": "pass",
+      "keyboardSkip": "pass",
+      "overflow": "none",
+      "contract": "exact bytes",
+      "externalRequests": [],
+      "consoleErrors": []
+    }
+  ],
+  "narrow320": "all five routes no horizontal overflow"
+}

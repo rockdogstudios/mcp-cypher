@@ -14,8 +14,11 @@ from cryptography.hazmat.primitives import serialization
 from cryptography import x509
 
 from key_lifecycle import backup_key, key_id, rotate_owner
-from local_backend import credential, identity_credentials, open_installation, require_private_directory
+from storage_admin import credential, identity_credentials, open_installation, require_private_directory
 from recovery import restore_checkpoint, seal_checkpoint
+import storage
+import endpoint
+from reference import Installation
 
 
 def file_digest(path):
@@ -25,7 +28,7 @@ def file_digest(path):
 
 def backup(database, owner, directory, destination):
     require_private_directory(destination.parent)
-    store = open_installation(database, owner)
+    store = open_installation(database, owner, directory)
     try:
         pem, der = identity_credentials(store, directory)
         key = serialization.load_pem_private_key(pem, password=None)
@@ -64,7 +67,8 @@ def restore(path, expected_digest, owner, directory, parent):
     try:
         key = restore_checkpoint(sealed, hashlib.sha256(sealed).hexdigest(),
                                  credential(directory, "recovery-vault-key"), identity, wrapped,
-                                 credential(directory, "recovery-passphrase"), restored/"owner.sqlite")
+                                 credential(directory, "recovery-passphrase"), restored/"owner.sqlite",
+                                 storage_key=credential(directory, storage.KEY_NAME))
         credentials = restored/"credentials"
         credentials.mkdir(mode=0o700)
         prefix = "identity-"+str(identity["key_version"])
@@ -78,7 +82,7 @@ def restore(path, expected_digest, owner, directory, parent):
 
 
 def rotate(database, owner, directory):
-    store = open_installation(database, owner)
+    store = open_installation(database, owner, directory)
     try:
         pem, _ = identity_credentials(store, directory)
         old = serialization.load_pem_private_key(pem, password=None)
@@ -89,6 +93,45 @@ def rotate(database, owner, directory):
         return {"owner":owner, "key_version":version}
     finally:
         store.db.close()
+
+
+def relocate(source, destination, owner, directory, new_endpoint):
+    """Fence the old installation; atomically stage a new encrypted clone, never overwrite."""
+    for parent in (source.parent, destination.parent):
+        require_private_directory(parent)
+    storage.private_file(source)
+    if destination.exists() or source == destination:
+        raise FileExistsError("relocation requires a new path")
+    if any(Path(str(source)+suffix).exists() for suffix in ("-journal","-wal","-shm")):
+        raise ValueError("stop all writers and resolve SQLite sidecars first")
+    original = file_digest(source)
+    key = credential(directory, storage.KEY_NAME)
+    with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
+        staging = Path(tmp)/"moved.sqlite"
+        staging.touch(mode=0o600)
+        old = storage.connect(source,key,readonly=True)
+        try:
+            storage.verify(old)
+            new = storage.connect(staging,key,create=True)
+            try:
+                old.backup(new)
+            finally:
+                new.close()
+        finally:
+            old.close()
+        store = open_installation(staging,owner,directory)
+        try:
+            pem, der = identity_credentials(store,directory)
+            signing = serialization.load_pem_private_key(pem,password=None)
+            result = endpoint.move(store,new_endpoint,signing,der,int(time.time()))
+            storage.verify(store.db)
+        finally:
+            store.db.close()
+        if file_digest(source)!=original or any(Path(str(source)+suffix).exists()
+                 for suffix in ("-journal","-wal","-shm")):
+            raise ValueError("source changed; relocation not published")
+        os.link(staging,destination)
+    return result
 
 
 if __name__ == "__main__":
@@ -103,12 +146,18 @@ if __name__ == "__main__":
     load.add_argument("--into",type=Path,required=True)
     change = commands.add_parser("rotate")
     change.add_argument("--database",type=Path,required=True)
-    for command in (save,load,change):
+    move = commands.add_parser("move-endpoint")
+    move.add_argument("--source",type=Path,required=True)
+    move.add_argument("--database",type=Path,required=True)
+    move.add_argument("--endpoint",required=True)
+    for command in (save,load,change,move):
         command.add_argument("--owner",required=True)
     args=parser.parse_args()
     os.umask(0o077)
     directory=os.environ["CREDENTIALS_DIRECTORY"]
-    if args.command=="rotate":
+    if args.command=="move-endpoint":
+        print(json.dumps(relocate(args.source,args.database,args.owner,directory,args.endpoint)))
+    elif args.command=="rotate":
         print(json.dumps(rotate(args.database,args.owner,directory)))
     elif args.command=="backup":
         print(backup(args.database,args.owner,directory,args.output))

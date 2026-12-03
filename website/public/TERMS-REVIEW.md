@@ -1,0 +1,17 @@
+# Terms and licensing — owner review only
+
+This record is not served. The HTML at `/terms/` is a proposed public-facing text, not approved legal terms. No publication, software license selection, consent mechanism, or assent is authorized by the draft. This is not legal advice; the owner should review the text and, if needed, seek qualified counsel before publication.
+
+## Evidence before drafting (2 December 2026)
+
+- [Published release source](https://github.com/rockdogstudios/mcp-cypher/tree/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df) (`v0.1.0-rc.2`, main at review) and [prior PR head](https://github.com/rockdogstudios/mcp-cypher/tree/653e78e4fd0a3045f7c51a9576179b23223aeeb4) were inspected via their complete Git trees, root README, package metadata and source/notice searches. No project-wide LICENSE/COPYING/COPYRIGHT file, explicit copyright-holder notice, SPDX declaration or project license statement was found. The repository belongs to the Rock Dog Studios GitHub organization, but repository ownership/commit authorship alone does not establish copyright title. The footer credit `© 2026 Rock Dog Studios` is the owner-directed site attribution; it does not claim ownership of third-party contributions or dependencies.
+- The exact [release archive](https://github.com/rockdogstudios/mcp-cypher/raw/9fc9f2d01cb2fa2c7fd46b1448a2e1a050de08df/release/cypher-0.1.0-rc.2/cypher-0.1.0-rc.2-linux-amd64.tar.gz), SHA-256 `c75a3ab75218669cd2217b67909c1a0be47427e6d8a1da6cd2f9db50d39fb168`, contains `THIRD-PARTY.txt` with bundled dependencies' original notices and licenses. Packaging collects those notices from dependency source, not from a Cypher project license. They are not a license for Cypher itself and the exact archive/contract remain unchanged.
+- [GitHub licensing guidance](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository) and [Open Source Definition](https://opensource.org/osd) distinguish publicly available source from an actual open-source licensing grant. There is no verified project license file to link. The draft links the actual repository and immutable release source rather than a nonexistent or invented license; the archive link leads to the included third-party notices.
+
+## Decision needed before public publication
+
+Confirm the site copyright credit and appropriate legal rights holder; review the terms (scope, responsibility, consent, limits of service commitments, applicable rights, separate branding/media and third-party attribution). If the studio intends to license original Cypher code as open source, explicitly select the license, confirm rights and scope, and authorize a separate licensing change and release treatment. Do not imply any grant through these website terms, silently retrofit the immutable published archive, apply a dependency license to Cypher, or represent the site as approved legal terms before owner review. Keep the visual acceptance and publication gates in force.
+
+## Public beta update (3 December 2026)
+
+Verified native.6 source `058f948ae9947c18b61d1b2603fcd3064bf07764` and archive lack a project-wide license; bundled third-party notices retained. Ryan specifically authorized public beta with accurate terms/copyright and no unauthorized licensing choice. The concise terms remain informational, do not represent an open-source grant, do not demand assent or waive statutory rights, and are not legal advice. Public beta does not claim independent cross-server messaging verification.

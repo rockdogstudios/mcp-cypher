@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Build a standalone Linux correspondence archive for the build machine's architecture."""
 import argparse
+import hashlib
+import shutil
 import gzip
 import os
 import subprocess
@@ -9,8 +11,8 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-RUNTIME = ("initialize", "local_backend", "reference", "outgoing", "key_lifecycle", "recovery", "checkpoint")
-CONTRACT = ("schema/reference-v1.sql", "schema/key-lifecycle-v1.sql", "schema/inbox-v1.sql", "protocol/v1/wire.schema.json")
+RUNTIME = ("reference", "key_lifecycle", "recovery", "checkpoint", "storage", "migrate_storage", "endpoint", "storage_admin")
+CONTRACT = ("schema/endpoint-migration-v1.sql", "protocol/v1/endpoint-migration-v1.schema.json","schema/reference-v1.sql", "schema/key-lifecycle-v1.sql", "schema/inbox-v1.sql", "schema/black-book-v1.sql", "schema/invitation-ref-v1.sql", "schema/invitation-lifetime-v1.sql", "protocol/v1/wire.schema.json", "protocol/v1/references-v1.schema.json", "protocol/v1/invitation-reference-v1.schema.json", "protocol/v1/black-book.md")
 
 
 def build(destination):
@@ -19,15 +21,37 @@ def build(destination):
     with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
         work = Path(tmp)
         binary = work / "cypher-gateway"
-        env = dict(os.environ, GOOS="linux", CGO_ENABLED="0", GOWORK="off", GOPROXY="off")
-        module = ROOT/"transport"
+        # Reproducible native SQLCipher build from the independently pinned upstream
+        # source distribution, never the host's unencrypted SQLite library.
+        source = Path(os.environ["CYPHER_SQLCIPHER_SOURCE"]).resolve()
+        if hashlib.sha256(source.read_bytes()).hexdigest() != "368a77f1bc8f6a5b88a7b0774bcf681dc8127511948727a359223629efd9d634":
+            raise ValueError("SQLCipher source digest mismatch")
+        # A fixed-content private build directory prevents path/build-ID drift.
+        vendor = work / "sqlcipher"
+        vendor.mkdir()
+        with tarfile.open(source) as archive:
+            for name in ("sqlite3.c", "sqlite3.h"):
+                (vendor/name).write_bytes(archive.extractfile("sqlcipher3-0.6.5/vendor/"+name).read())
+        subprocess.run(["gcc", "-O2", "-fPIC", "-DSQLITE_HAS_CODEC=1", "-DSQLITE_TEMP_STORE=2",
+                        "-DSQLITE_EXTRA_INIT=sqlcipher_extra_init", "-DSQLITE_EXTRA_SHUTDOWN=sqlcipher_extra_shutdown",
+                        "-DSQLITE_THREADSAFE=1", "-DSQLITE_ENABLE_FTS5", "-DSQLITE_OMIT_LOAD_EXTENSION",
+                        "-DSQLITE_DEFAULT_MEMSTATUS=0", "-ffile-prefix-map="+str(vendor)+"=sqlcipher",
+                        "-c", "sqlite3.c", "-o", "sqlite3.o"], cwd=vendor, check=True)
+        subprocess.run(["ar", "rcsD", "libsqlite3.a", "sqlite3.o"], cwd=vendor, check=True)
+        env = dict(os.environ, GOOS="linux", CGO_ENABLED="1", GOWORK="off", GOPROXY="off",
+                   CGO_CFLAGS="-I"+str(vendor), CGO_LDFLAGS="-L"+str(vendor)+" -lcrypto -ldl -lm")
+        module = work/"transport"
+        shutil.copytree(ROOT/"transport",module,ignore=shutil.ignore_patterns("vendor",".git"))
         goroot = Path(subprocess.check_output(["go","env","GOROOT"], cwd=module, env=env, text=True).strip())
         go = goroot/"bin/go"
         env["GOTOOLCHAIN"] = "local"
-        subprocess.run([go, "build", "-trimpath", "-buildvcs=false", "-o", binary, "./cmd/cypher-gateway"],
-                       cwd=ROOT/"transport", env=env, check=True)
+        tags = "libsqlite3 sqlite_omit_load_extension"
+        subprocess.run([go,"mod","vendor"],cwd=module,env=env,check=True)
+        subprocess.run(["python3",ROOT/"scripts/sqlcipher-driver-overlay.py",module],check=True)
+        subprocess.run([go, "build", "-mod=vendor", "-tags", tags, "-trimpath", "-buildvcs=false", "-ldflags=-s -w -buildid=", "-o", binary, "./cmd/cypher-gateway"],
+                       cwd=module, env=env, check=True)
         files = {"bin/cypher-gateway": binary, "README.md": ROOT/"protocol/v1/standalone.md"}
-        deps = subprocess.check_output([go, "list", "-deps", "-f",
+        deps = subprocess.check_output([go, "list", "-buildvcs=false", "-mod=vendor", "-tags", tags, "-deps", "-f",
             "{{with .Module}}{{.Path}} {{.Version}} {{.Dir}}{{end}}", "./cmd/cypher-gateway"],
             cwd=module, env=env, text=True)
         notices = [("Go standard library", (goroot/"LICENSE").read_text())]
@@ -42,11 +66,23 @@ def build(destination):
                 raise ValueError("Missing third-party license for "+name)
             notices.append((name+" "+version, "\n".join(f.read_text() for f in license_files if f.is_file())))
         legal = work/"THIRD-PARTY.txt"
+        # SQLCipher's BSD notices are present in the reviewed upstream amalgamation.
+        native = (vendor/"sqlite3.c").read_text()
+        start = native.index("** Redistribution and use in source and binary forms")
+        license_start = native.rfind("/*", 0, start)
+        license_end = native.index("*/", start)+2
+        notices.append(("SQLCipher Community 4.20.0 (Zetetic), upstream amalgamation",native[license_start:license_end]))
+        notices.append(("OpenSSL libcrypto (host dynamic library)", "See the host OpenSSL license at https://www.openssl.org/source/license.html."))
         legal.write_text("\n\n".join(name+"\n"+body for name,body in notices)+"\n")
         files["THIRD-PARTY.txt"] = legal
         files["protocol/v1/install.json"] = module/"install-v1.json"
+        for name in ("card.svg","card.png","welcome.svg","welcome.png"):
+            files["presentation/"+name]=ROOT/"transport/presentation/art"/name
+        files["presentation/style.example.json"]=ROOT/"transport/presentation/style.example.json"
         files["VERSION"] = ROOT/"deployment/VERSION"
-        for service in ("cypher-backend.service","cypher-gateway.service"):
+        files["storage-requirements.txt"] = ROOT/"deployment/storage-requirements.txt"
+        files["setup.example.json"] = ROOT/"deployment/setup.example.json"
+        for service in ("cypher-gateway.service",):
             files["systemd/"+service] = ROOT/"deployment/systemd"/service
         files["RECOVERY.md"] = ROOT/"protocol/v1/RECOVERY.md"
         files.update({f"runtime/{name}.py": ROOT/"conformance"/(name+".py") for name in RUNTIME})

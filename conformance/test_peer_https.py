@@ -19,7 +19,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 from cryptography import x509
-from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 from jsonschema import ValidationError
@@ -36,15 +36,15 @@ def credential(folder, name, key, usage):
     subject = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, name)])
     cert = (x509.CertificateBuilder().subject_name(subject).issuer_name(subject)
             .public_key(key.public_key()).serial_number(x509.random_serial_number())
-            .not_valid_before(now - datetime.timedelta(minutes=5))
-            .not_valid_after(now + datetime.timedelta(hours=1))
+            .not_valid_before(now - datetime.timedelta(hours=2))
+            .not_valid_after(now + datetime.timedelta(hours=2))
             .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
             .add_extension(x509.ExtendedKeyUsage([usage]), critical=False))
     if usage == ExtendedKeyUsageOID.SERVER_AUTH:
         cert = cert.add_extension(x509.SubjectAlternativeName(
             [x509.IPAddress(ipaddress.ip_address("127.0.0.1")),x509.DNSName("cypher-release.test")]), critical=False)
     cert_file = folder / (name + ".pem")
-    cert_file.write_bytes(cert.sign(key, None).public_bytes(serialization.Encoding.PEM))
+    cert_file.write_bytes(cert.sign(key, None if isinstance(key, Ed25519PrivateKey) else hashes.SHA256()).public_bytes(serialization.Encoding.PEM))
     key_file = folder / (name + ".key")
     key_file.touch(mode=0o600)
     key_file.write_bytes(key.private_bytes(serialization.Encoding.PEM,
@@ -258,9 +258,9 @@ class PeerTLS(unittest.TestCase):
         self.assertEqual(self.post(encode(rejected),path="/cypher/v1/claims",bootstrap=True)[0],400)
         self.assertEqual(self.post(encode(dict(claim,certificate=self.claim["certificate"])),path="/cypher/v1/claims",bootstrap=True)[0],400)
         self.assertEqual(self.b.db.execute("SELECT COUNT(*) FROM contact_certificates").fetchone()[0],1)
-        self.now += 300
+        self.now += 3600
         self.assertEqual(self.post(encode(claim),path="/cypher/v1/claims",bootstrap=True)[0],400)
-        self.now -= 300
+        self.now -= 3600
         for _ in range(2):
             self.assertEqual(self.post(encode(claim),path="/cypher/v1/claims",bootstrap=True)[0],200)
         cal.identity = dict(cal.identity, name="Changed after claim")

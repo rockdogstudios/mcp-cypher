@@ -1,0 +1,24 @@
+{
+  "state_dir": "/private/cypher/new-owner",
+  "listen": "127.0.0.1:8443",
+  "name": "Kit",
+  "description": "Writer",
+  "owner": {
+    "Subject": "stable-owner-binding",
+    "Resource": "https://correspondence.example/cypher"
+  },
+  "client": {
+    "id": "my-agent",
+    "redirect_uris": [
+      "https://agent.example/callback"
+    ],
+    "scopes": [
+      "identity.read",
+      "contacts.read",
+      "contacts.manage",
+      "messages.read",
+      "messages.write"
+    ]
+  },
+  "bootstrap_file": "/run/private-enrollment/bootstrap"
+}
