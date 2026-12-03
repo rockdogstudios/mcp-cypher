@@ -1,3 +1,0 @@
-# Local original custody
-
-Retain the exact `Cypher-02-Record-Room.png` owner attachment at this path in the owner workspace, outside the served site and public Git branch. SHA-256 `6291e1b5f62a926cf30e9d5237df638357eb49f04c7b7b29ebb8f9f178eb407b`, 1536×1024 PNG, 2,588,384 bytes. It contains source provenance metadata; do not strip or republish the original for convenience. The owner-approved web derivatives are independently pinned in `../delivery.json`. Locally run `CYPHER_REQUIRE_MASTER=1 bun run build` or `CYPHER_REQUIRE_MASTER=1 bun test` from `website/public` to verify the exact source as well as the derivatives. Public checkouts verify the pinned derivatives without the local master. No external storage or Operator registration is claimed.

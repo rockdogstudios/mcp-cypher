@@ -1,4 +1,4 @@
--- Cypher v1: draft reference relational schema. Not the interchange format.
+-- Cypher v1: reference relational schema. Not the interchange format.
 PRAGMA foreign_keys = ON;
 CREATE TABLE identity (
   id TEXT PRIMARY KEY, name TEXT NOT NULL CHECK(length(trim(name))>0),

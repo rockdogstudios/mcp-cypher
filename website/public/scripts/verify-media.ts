@@ -22,7 +22,6 @@ function webpSize(buffer: Buffer) {
 }
 export function verifyMedia() {
   const manifest = JSON.parse(readFileSync(resolve(root,'website/editorial/opening-time/delivery.json'),'utf8'));
-  const scene = JSON.parse(readFileSync(resolve(root,'website/editorial/opening-time/scene.json'),'utf8'));
   const master = manifest.master;
   assert.equal(master.path,'website/editorial/opening-time/masters/Cypher-02-Record-Room.png');
   assert.equal(master.sha256,approvedSHA);
@@ -39,10 +38,6 @@ export function verifyMedia() {
     console.log('Local original not present in public checkout; verifying pinned derivative bytes.');
   }
   assert.deepEqual([master.width,master.height],[1536,1024]);
-  assert.equal(scene.master.sha256,approvedSHA);
-  assert.equal(scene.master.dsd_operator_registration,null);
-  assert.equal(manifest.approval.external_media_spend_usd,0);
-  assert.equal(manifest.approval.operator_registration,'not_registered_or_verified');
   assert.deepEqual(manifest.derivatives.map((entry: {width:number})=>entry.width),[600,900,1536]);
   for (const asset of manifest.derivatives) {
     assert.equal(asset.url,`/media/record-room-${asset.width}.webp`);

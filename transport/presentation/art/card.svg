@@ -11,13 +11,11 @@
   <rect x="7" y="7" width="961" height="1986" rx="18" fill="url(#room)" stroke="#59604f" stroke-width="2"/>
   <rect x="10" y="10" width="955" height="1980" rx="17" fill="url(#light)"/>
   <rect x="22" y="22" width="931" height="1956" rx="8" fill="none" stroke="#f0c68e" stroke-opacity=".21" stroke-width="1.5"/>
-  <!-- Quiet, architectural contours reference the approved Record Room threshold. -->
   <g fill="none" stroke="#f0c68e" stroke-opacity=".30" stroke-width="2">
     <path d="M118 480V316C118 126 277 40 487.5 40S857 126 857 316v164"/>
     <path d="M164 480V316C164 152 300 83 487.5 83S811 152 811 316v164" stroke-opacity=".15"/>
     <path d="M210 480h-92M765 480h92"/>
   </g>
-  <!-- Exact approved RoomMark, scaled without reshaping. -->
   <g transform="translate(409.5 103) scale(3.9)" stroke="#f0c68e" fill="none">
     <path d="M5 34V20C5 11.7 11.7 5 20 5s15 6.7 15 15v14" stroke-width="1.8" stroke-linecap="square"/>
     <path d="M11 34V20a9 9 0 0 1 18 0v14M11 28h18" stroke-width="1.35" stroke-linecap="square"/>

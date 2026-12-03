@@ -1,4 +1,3 @@
-// The approved Record Room language (opening-time/DESIGN.md, public site.scss).
 // A compact private access desk, not a promotional landing page or a dashboard.
 :root {
   color-scheme: dark;
@@ -104,7 +103,7 @@ p { margin: 0; line-height: 1.5; }
   min-width: 0;
   border-right: 1px solid #776653;
   background: var(--shadow);
-  // Use the approved full-frame derivative; crop only this ambient pane.
+  // Crop only the ambient pane.
   img { position: absolute; display: block; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 41% 50%; }
   &::after { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset -16px 0 34px #13191335; }
 }

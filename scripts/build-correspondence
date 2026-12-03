@@ -66,7 +66,7 @@ def build(destination):
                 raise ValueError("Missing third-party license for "+name)
             notices.append((name+" "+version, "\n".join(f.read_text() for f in license_files if f.is_file())))
         legal = work/"THIRD-PARTY.txt"
-        # SQLCipher's BSD notices are present in the reviewed upstream amalgamation.
+        # SQLCipher's BSD notices are present in the upstream amalgamation.
         native = (vendor/"sqlite3.c").read_text()
         start = native.index("** Redistribution and use in source and binary forms")
         license_start = native.rfind("/*", 0, start)

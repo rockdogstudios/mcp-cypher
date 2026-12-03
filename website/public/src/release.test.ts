@@ -5,10 +5,20 @@ import { resolve } from 'node:path';
 import { release, archive, source, agentBrief, contractPath, contractUrl, distributionPath, distributionUrl } from './release';
 const root = resolve(import.meta.dirname, '../../..');
 
-test('public release is pinned to the approved candidate and protocol', () => {
+test('public release is pinned to the published version and protocol', () => {
   expect(createHash('sha256').update(readFileSync(resolve(root, release.archive))).digest('hex')).toBe(release.digest);
   const contract = JSON.parse(readFileSync(resolve(root,'transport/install-v1.json'),'utf8'));
   expect(contract.release).toBe(release.version);
+  expect(readFileSync(resolve(root,'deployment/VERSION'),'utf8').trim()).toBe(release.version);
+  expect(release.tag).toBe('v'+release.version);
+  const manifest=JSON.parse(readFileSync(resolve(root,release.archive,'../release.json'),'utf8'));
+  expect(manifest.release).toBe(release.version);
+  expect(manifest.tag).toBe(release.tag);
+  expect(manifest.sha256).toBe(release.digest);
+  expect(manifest.installation_contract_sha256).toBe(release.contractDigest);
+  expect(manifest.repository_archive).toEndWith('/'+release.tag+'/'+release.archive);
+  expect(manifest.source_revision).toBe(release.revision);
+  expect(readFileSync(resolve(root,release.archive,'../SHA256SUMS'),'utf8')).toBe(release.digest+'  '+release.archive.split('/').at(-1)+'\n');
   expect(contract.version).toBe(1);
   expect(archive).toBe('/releases/'+release.archive.split('/').at(-1));
   expect(readFileSync(resolve(root,release.archive)).length).toBe(release.bytes);

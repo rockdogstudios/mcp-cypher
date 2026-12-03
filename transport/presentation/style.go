@@ -101,7 +101,7 @@ func luminance(c color.RGBA) float64 {
 
 // Load reads a single installation-local JSON file. The reserved QR square and
 // quiet zone are always repainted. External URLs, fonts and rendering APIs do
-// not participate. Invalid style cannot replace the accepted safe default.
+// not participate. Invalid style cannot replace the safe default.
 func Load(path string) (*Style, error) {
 	if path == "" {
 		return Default(), nil

@@ -19,11 +19,12 @@ await mkdir(resolve(output,'install'),{recursive:true}); await mkdir(resolve(out
 await copyFile(contract,resolve(output,'.'+contractPath));
 await copyFile(artifact,resolve(output,'.'+archive));
 await writeFile(resolve(output,'.'+checksum),`${release.digest}  ${archive.split('/').at(-1)}\n`);
-// The source and bundled technical guide remain exact. The web copy omits only the build/review section.
 const guide=await readFile(resolve(root,'protocol/v1/standalone.md'),'utf8');
-const cleanGuide=guide.replace(/\n## Build\/review boundary\n[\s\S]*?(?=\n## Server prerequisite\n)/,'\n');
-if (cleanGuide===guide || !cleanGuide.includes('## Server prerequisite')) throw new Error('Guide cleanup did not match exact section');
-await writeFile(resolve(output,'install/README.md'),cleanGuide);
+if (guide.includes('## Build/review boundary') || !guide.includes('## Server prerequisite')) throw new Error('Invalid public guide');
+await writeFile(resolve(output,'install/README.md'),guide);
 await copyFile(resolve(root,'protocol/v1/RECOVERY.md'),resolve(output,'install/RECOVERY.md'));
-const manifest={release:release.version,status:'beta',source_revision:release.revision,archive,sha256:release.digest,bytes:release.bytes,checksum,installation_contract:contractPath,installation_contract_sha256:release.contractDigest,guide:'/install/README.md',recovery:'/install/RECOVERY.md',verification:{isolated_native_and_synthetic_owner_authorization:'passed',independent_cross_server_messaging:'pending'}};
-await writeFile(resolve(output,'.'+distributionPath),JSON.stringify(manifest,null,2)+'\n');
+const raw=`https://raw.githubusercontent.com/rockdogstudios/mcp-cypher/refs/tags/${release.tag}`;
+const manifest={release:release.version,status:'beta',source_revision:release.revision,tag:release.tag,archive,sha256:release.digest,bytes:release.bytes,checksum,installation_contract:contractPath,installation_contract_sha256:release.contractDigest,repository_archive:`${raw}/${release.archive}`,repository_checksum:`${raw}/${release.archive.slice(0,release.archive.lastIndexOf('/'))}/SHA256SUMS`,repository_installation_contract:`${raw}/transport/install-v1.json`,guide:'/install/README.md',recovery:'/install/RECOVERY.md',verification:{isolated_native_and_synthetic_owner_authorization:'passed',independent_cross_server_messaging:'pending'}};
+const publishedManifest = await readFile(resolve(artifact,'../release.json'),'utf8');
+if (publishedManifest!==JSON.stringify(manifest,null,2)+'\n') throw new Error('Release manifest mismatch');
+await writeFile(resolve(output,'.'+distributionPath),publishedManifest);
