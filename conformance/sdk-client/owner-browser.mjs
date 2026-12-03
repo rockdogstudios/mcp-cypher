@@ -23,7 +23,10 @@ async function reviewScreen(name, mobile=true) {
     const valid=await page.evaluate(()=>{
       const image=document.querySelector(".room img");
       const controls=[...document.querySelectorAll("button,input:not([type=hidden])")].filter(el=>el.getClientRects().length);
-      return image.naturalWidth===900 && image.naturalHeight===600 &&
+      const bootstrap=document.getElementById("bootstrap");
+      const hiddenBootstrap=bootstrap.type==="hidden" && bootstrap.hidden && bootstrap.getClientRects().length===0 && !bootstrap.labels?.length && !document.querySelector('label[for="bootstrap"]');
+      const visibleEnrollmentFields=[...document.querySelectorAll("#enroll input:not([type=hidden]),#enroll textarea,#enroll [contenteditable=true]")].filter(el=>el.getClientRects().length);
+      return hiddenBootstrap && visibleEnrollmentFields.length===0 && image.naturalWidth===900 && image.naturalHeight===600 &&
         getComputedStyle(document.documentElement).backgroundColor==="rgb(27, 33, 26)" &&
         document.documentElement.scrollWidth<=innerWidth &&
         controls.every(el=>el.getBoundingClientRect().height>=44);
@@ -52,9 +55,15 @@ async function login() {
   await page.getByText("Owner verified.",{exact:true}).waitFor();
 }
 async function register(code, first=false) {
-  await page.locator("#bootstrap").fill(code);
+  // Private synthetic agent automation: set only the hidden DOM value; no
+  // visible field, URL, keystrokes, trace or credential output.
+  await page.locator("#bootstrap").evaluate((element,value)=>{
+    if(element.type!=="hidden" || !element.hidden || element.getClientRects().length) throw Error("bootstrap must remain hidden");
+    element.value=value;
+  },code);
   await page.getByRole("button",{name:"Create passkey"}).click();
   await page.getByRole("button",{name:"Sign in with passkey"}).waitFor();
+  if(await page.locator("#bootstrap").inputValue()!=="") throw Error("bootstrap not cleared after private handoff");
   if(first) await reviewScreen("02-passkey-sign-in");
   await login();
 }
@@ -93,8 +102,9 @@ async function execute(command) {
       await page.goto(command.url || issuer+"/oauth/owner");
       await page.getByRole("button",{name:"Create passkey"}).waitFor();
       await reviewScreen("01-passkey-enrollment");
-      // Exercise normal keyboard navigation and visible focus, without capturing a code.
-      await page.locator("#bootstrap").focus();
+      // Keyboard navigation must skip the hidden agent value entirely.
+      await page.getByText("Confirm your device to continue.",{exact:true}).waitFor();
+      if(await page.locator("#bootstrap").isVisible()) throw Error("owner-facing bootstrap must not be visible");
       await page.keyboard.press("Tab");
       const focusVisible=await page.locator("#register").evaluate(button=>document.activeElement===button && getComputedStyle(button).outlineStyle!=="none");
       if(!focusVisible) throw Error("enrollment keyboard focus check failed");

@@ -31,8 +31,7 @@
         <p id="message" class="status" role="status" data-tone="neutral">Checking owner enrollment…</p>
       </div>
       <section id="enroll" class="auth-action" aria-label="First passkey enrollment" hidden>
-        <label for="bootstrap">Agent-prepared enrollment</label>
-        <input id="bootstrap" type="password" autocomplete="off" spellcheck="false" aria-describedby="message">
+        <input id="bootstrap" type="hidden" hidden>
         <button id="register" class="button primary" type="button">Create passkey <svg class="threshold" viewBox="0 0 28 28" aria-hidden="true" fill="none"><path d="M4 21V9a6 6 0 0 1 12 0v2M9 16h15m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter"/></svg></button>
       </section>
       <button id="login" class="button primary sign-in" type="button" hidden>Sign in with passkey <svg class="threshold" viewBox="0 0 28 28" aria-hidden="true" fill="none"><path d="M4 21V9a6 6 0 0 1 12 0v2M9 16h15m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter"/></svg></button>

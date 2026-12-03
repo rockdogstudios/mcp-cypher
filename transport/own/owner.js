@@ -12,8 +12,10 @@ async function request(path, body, form = true) {
 }
 async function ceremony(kind, bootstrap = "") {
   try {
-    const options = await request("begin", {kind, bootstrap});
+    // The agent prepares the hidden value privately. Clear it before sending
+    // the existing same-origin request, even if the request is refused.
     el("bootstrap").value = "";
+    const options = await request("begin", {kind, bootstrap});
     // Native WebAuthn; the browser/OS—not Cypher—handles biometric/PIN verification.
     const publicKey = kind === "register"
       ? PublicKeyCredential.parseCreationOptionsFromJSON(options.publicKey)
@@ -90,7 +92,7 @@ async function status() {
     consent: "Approve agent access?",
     manage: "Access & permissions."
   }[view];
-  message(s.verified ? "Owner verified." : s.enrolled ? "Use your registered passkey." : "Your agent prepares enrollment privately. Create your passkey when ready.", s.verified ? "verified" : "neutral");
+  message(s.verified ? "Owner verified." : s.enrolled ? "Use your registered passkey." : "Confirm your device to continue.", s.verified ? "verified" : "neutral");
   if (s.authorize) {
     el("client").textContent = s.client;
     el("resource").textContent = s.resource;

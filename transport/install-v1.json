@@ -2,7 +2,7 @@
   "contract": "cypher.install",
   "version": 1,
   "protocol": "cypher-correspondence/1",
-  "release": "0.1.0-rc.4.native.5",
+  "release": "0.1.0-rc.4.native.6",
   "repository": "https://github.com/rockdogstudios/mcp-cypher",
   "repository_path": "transport/install-v1.json",
   "endpoint_path_relative_to_mcp_base": "install/v1",
@@ -55,7 +55,7 @@
     "Discover the owner-authorized server and compatible MCP client. Present one minimal deployment decision with exact identity and scopes; verify immutable artifact digest.",
     "Provision a distinct service-private identity, storage key, trusted TLS and built-in owner authority key. Preserve existing identity/data; migrate only explicitly.",
     "Use bin/cypher-gateway -setup approved-install.json for a new owner on a compatible existing host; it creates encrypted state, config and approved client registration. Agent provisions host-protected credentials before setup; no human-typed code. Existing identities use explicit migration only.",
-    "Agent prepares protected browser enrollment within the exact client authorization session; owner performs real device-backed proof and approves or rejects scopes. Store renewable grant privately; stop if proof or protected storage is unavailable.",
+    "Agent privately supplies the hidden enrollment value in the exact client authorization session; no owner-facing editable field or typed code. Owner performs real device-backed proof and approves or rejects scopes. Store renewable grant privately; stop if proof or protected storage is unavailable.",
     "Verify scoped identity, explicit mutual invite approval, issuer-first reciprocal registration, two-way delivery and decline without claim. Welcome image optional. Cold checkpoint optional on fresh install; verified custody before irreversible migration."
   ],
   "peer_routes_relative_to_mcp_base": [

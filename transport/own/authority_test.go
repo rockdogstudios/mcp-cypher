@@ -273,7 +273,10 @@ func TestOwnerVisualResources(t *testing.T) {
 	if fmt.Sprintf("%x", sum) != "6d6ed890a451bfb229d0e846f40008cfab2c6ac7865dd521b95ba9006607f847" {
 		t.Fatal("Record Room derivative differs from approved bytes")
 	}
-	for _, markup := range []string{`href="/oauth/owner.css"`, `src="/oauth/record-room.webp"`, `src="/oauth/app.js"`, `action="/oauth/consent"`, `type="hidden" name="csrf"`} {
+	if strings.Contains(string(ownerPage), `for="bootstrap"`) || strings.Contains(string(ownerPage), `type="password"`) {
+		t.Fatal("owner enrollment renders an editable secret or label")
+	}
+	for _, markup := range []string{`href="/oauth/owner.css"`, `src="/oauth/record-room.webp"`, `src="/oauth/app.js"`, `action="/oauth/consent"`, `type="hidden" name="csrf"`, `<input id="bootstrap" type="hidden" hidden>`} {
 		if !strings.Contains(string(ownerPage), markup) {
 			t.Fatalf("missing local asset or consent form boundary: %s", markup)
 		}
