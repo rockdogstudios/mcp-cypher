@@ -30,7 +30,7 @@ from cryptography.x509.oid import ExtendedKeyUsageOID as Usage
 
 from key_lifecycle import offer as issue_offer, offer_reference as issue_reference
 from reference import Installation, ROOT, encode, validate
-from local_backend import open_installation
+from storage_admin import open_installation
 import storage
 import sqlite3
 from test_peer_https import credential
@@ -94,6 +94,23 @@ class Installations(unittest.TestCase):
             package.extractall(cls.installed, filter="data")
         cls.gateway = cls.installed / "bin/cypher-gateway"
         cls.version = (cls.installed/"VERSION").read_text().strip()
+        cls.admin = cls.installed
+        contract_path = cls.installed / "protocol/v1/install.json"
+        cls.separate_admin = contract_path.exists() and "offline_admin" in json.loads(contract_path.read_bytes()).get("storage", {})
+        if cls.separate_admin:
+            if reviewed:
+                companion_path = os.environ.get("CYPHER_OFFLINE_ADMIN_ARCHIVE")
+                if not companion_path:
+                    raise ValueError("Set CYPHER_OFFLINE_ADMIN_ARCHIVE to test the matching offline tools")
+                companion = Path(companion_path)
+            else:
+                companion = root / "offline-admin.tar.gz"
+                subprocess.run([ROOT/"scripts/build-correspondence", "--offline-admin", companion], check=True)
+            cls.admin = root / "offline-admin"
+            with tarfile.open(companion) as package:
+                package.extractall(cls.admin, filter="data")
+            if (cls.admin / "VERSION").read_text().strip() != cls.version:
+                raise ValueError("Offline administration tools must match the gateway version")
         cls.native = not (cls.installed/"systemd/cypher-backend.service").is_file()
         cls.strict_private_peer_policy = cls.native and (".native." not in cls.version or int(cls.version.rsplit(".",1)[-1]) >= 3)
         cls.setup_supported = (cls.installed/"setup.example.json").is_file()
@@ -717,7 +734,7 @@ class Installations(unittest.TestCase):
         old_identity=self.identity.copy()
         old_address=self.address; new_address=old_address+"-moved"
         new_db=self.dir/"moved.sqlite"
-        cli=["python3",self.installed/"runtime/checkpoint.py","move-endpoint","--source",old_db,
+        cli=["python3",self.admin/"runtime/checkpoint.py","move-endpoint","--source",old_db,
              "--database",new_db,"--owner",self.identity["id"],"--endpoint",new_address]
         moved=subprocess.run(cli,env=self.key_env,capture_output=True,check=True)
         result=json.loads(moved.stdout)
@@ -797,6 +814,8 @@ class Installations(unittest.TestCase):
             expected.difference_update({"runtime/initialize.py","runtime/blackbook.py","runtime/local_backend.py","runtime/outgoing.py","systemd/cypher-backend.service"})
             expected.update({"schema/invitation-lifetime-v1.sql","runtime/storage_admin.py","presentation/card.svg","presentation/card.png","presentation/welcome.svg","presentation/welcome.png","presentation/style.example.json"})
         if self.setup_supported:expected.add("setup.example.json")
+        if self.separate_admin:
+            expected = {name for name in expected if not name.startswith("runtime/") and name != "storage-requirements.txt"}
         self.assertCountEqual(self.members, [(name, True) for name in expected])
 
     @unittest.skipUnless(os.environ.get("CYPHER_OWNER_BROWSER"), "optional isolated native WebAuthn browser fixture")
@@ -986,7 +1005,7 @@ class Installations(unittest.TestCase):
         self.store.db.close()
         private_write(self.keys_dir/"recovery-vault-key",Fernet.generate_key())
         private_write(self.keys_dir/"recovery-passphrase",os.urandom(32))
-        checkpoint_cli=["python3",self.installed/"runtime/checkpoint.py"]
+        checkpoint_cli=["python3",self.admin/"runtime/checkpoint.py"]
         checkpoint=self.dir/"owner-auth-recovery.zip"
         saved=subprocess.run(checkpoint_cli+["backup","--database",self.database,"--owner="+self.identity["id"],
                          "--output",checkpoint],env=self.key_env,check=True,capture_output=True)
@@ -1149,7 +1168,7 @@ class Installations(unittest.TestCase):
         old=self.clients[1]
         replacement=Ed25519PrivateKey.generate()
         self.make_identity_files(2,replacement)
-        cli=["python3", self.installed/"runtime/checkpoint.py"]
+        cli=["python3", self.admin/"runtime/checkpoint.py"]
         if self.native:stop(self.gateway_process)
         changed=subprocess.run(cli+["rotate","--database",self.database,"--owner="+self.identity["id"]],
                                env=self.key_env,check=True,capture_output=True)
@@ -1172,7 +1191,7 @@ class Installations(unittest.TestCase):
         credential_dir=self.keys_dir
         private_write(credential_dir/"recovery-vault-key",Fernet.generate_key())
         private_write(credential_dir/"recovery-passphrase",os.urandom(32))
-        cli=["python3", self.installed/"runtime/checkpoint.py"]
+        cli=["python3", self.admin/"runtime/checkpoint.py"]
         archive=self.dir/"backup.zip"
         save=subprocess.run(cli+["backup","--database",self.database,"--owner="+self.identity["id"],
                                   "--output",archive],env=self.key_env,capture_output=True,check=True)

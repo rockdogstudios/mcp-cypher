@@ -11,7 +11,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-RUNTIME = ("reference", "key_lifecycle", "recovery", "checkpoint", "storage", "migrate_storage", "endpoint", "storage_admin")
+OFFLINE_MODULES = ("reference", "key_lifecycle", "recovery", "checkpoint", "storage", "migrate_storage", "endpoint", "storage_admin")
 CONTRACT = ("schema/endpoint-migration-v1.sql", "protocol/v1/endpoint-migration-v1.schema.json","schema/reference-v1.sql", "schema/key-lifecycle-v1.sql", "schema/inbox-v1.sql", "schema/black-book-v1.sql", "schema/invitation-ref-v1.sql", "schema/invitation-lifetime-v1.sql", "protocol/v1/wire.schema.json", "protocol/v1/references-v1.schema.json", "protocol/v1/invitation-reference-v1.schema.json", "protocol/v1/black-book.md")
 
 
@@ -80,20 +80,32 @@ def build(destination):
             files["presentation/"+name]=ROOT/"transport/presentation/art"/name
         files["presentation/style.example.json"]=ROOT/"transport/presentation/style.example.json"
         files["VERSION"] = ROOT/"deployment/VERSION"
-        files["storage-requirements.txt"] = ROOT/"deployment/storage-requirements.txt"
         files["setup.example.json"] = ROOT/"deployment/setup.example.json"
         for service in ("cypher-gateway.service",):
             files["systemd/"+service] = ROOT/"deployment/systemd"/service
         files["RECOVERY.md"] = ROOT/"protocol/v1/RECOVERY.md"
-        files.update({f"runtime/{name}.py": ROOT/"conformance"/(name+".py") for name in RUNTIME})
         files.update({name: ROOT/name for name in CONTRACT})
-        archive = work / "correspondence.tar.gz"
+        write_archive(destination, files)
+
+
+def build_offline_admin(destination):
+    files = {f"runtime/{name}.py": ROOT/"conformance"/(name+".py") for name in OFFLINE_MODULES}
+    files.update({name: ROOT/name for name in CONTRACT if name.endswith((".sql", ".json"))})
+    files["VERSION"] = ROOT/"deployment/VERSION"
+    files["storage-requirements.txt"] = ROOT/"deployment/storage-requirements.txt"
+    files["RECOVERY.md"] = ROOT/"protocol/v1/RECOVERY.md"
+    write_archive(destination, files)
+
+
+def write_archive(destination, files):
+    with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
+        archive = Path(tmp) / "distribution.tar.gz"
         with archive.open("wb") as output, gzip.GzipFile(filename="", fileobj=output, mode="wb", mtime=0) as gz:
             with tarfile.open(fileobj=gz, mode="w|") as tar:
                 for name, source in sorted(files.items()):
                     entry = tarfile.TarInfo(name)
                     entry.size = source.stat().st_size
-                    entry.mode = 0o755 if source == binary else 0o644
+                    entry.mode = 0o755 if name == "bin/cypher-gateway" else 0o644
                     with source.open("rb") as data:
                         tar.addfile(entry, data)
         os.link(archive, destination)
@@ -101,9 +113,11 @@ def build(destination):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--offline-admin", action="store_true", help="build the separate offline recovery and migration tools")
     parser.add_argument("destination", type=Path, help="new .tar.gz file")
     args = parser.parse_args()
     try:
-        build(args.destination.absolute())
+        builder = build_offline_admin if args.offline_admin else build
+        builder(args.destination.absolute())
     except FileExistsError:
         parser.exit(1, "Output already exists. Choose a new file.\n")

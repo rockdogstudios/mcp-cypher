@@ -2,7 +2,7 @@ import { test, expect } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
-import { release, archive, source, agentBrief, contractPath, contractUrl, distributionPath, distributionUrl } from './release';
+import { release, archive, offlineAdmin, offlineArchive, source, agentBrief, contractPath, contractUrl, distributionPath, distributionUrl } from './release';
 const root = resolve(import.meta.dirname, '../../..');
 
 test('public release is pinned to the published version and protocol', () => {
@@ -18,7 +18,12 @@ test('public release is pinned to the published version and protocol', () => {
   expect(manifest.installation_contract_sha256).toBe(release.contractDigest);
   expect(manifest.repository_archive).toEndWith('/'+release.tag+'/'+release.archive);
   expect(manifest.source_revision).toBe(release.revision);
-  expect(readFileSync(resolve(root,release.archive,'../SHA256SUMS'),'utf8')).toBe(release.digest+'  '+release.archive.split('/').at(-1)+'\n');
+  expect(readFileSync(resolve(root,release.archive,'../SHA256SUMS'),'utf8')).toBe(release.digest+'  '+release.archive.split('/').at(-1)+'\n'+offlineAdmin.digest+'  '+offlineAdmin.name+'\n');
+  expect(contract.storage.offline_admin).toBe(offlineAdmin.name);
+  expect(manifest.offline_admin.archive).toBe(offlineArchive);
+  const companion = readFileSync(resolve(root, release.archive, '..', offlineAdmin.name));
+  expect(companion.length).toBe(manifest.offline_admin.bytes);
+  expect(createHash('sha256').update(companion).digest('hex')).toBe(manifest.offline_admin.sha256);
   expect(contract.version).toBe(1);
   expect(archive).toBe('/releases/'+release.archive.split('/').at(-1));
   expect(readFileSync(resolve(root,release.archive)).length).toBe(release.bytes);

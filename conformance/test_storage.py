@@ -12,7 +12,7 @@ from cryptography.fernet import Fernet
 from cryptography.hazmat.primitives import serialization
 from cryptography.x509.oid import ExtendedKeyUsageOID
 from key_lifecycle import backup_key
-from local_backend import open_installation
+from storage_admin import open_installation
 from migrate_storage import migrate
 from recovery import restore_checkpoint, seal_checkpoint
 from reference import Installation, new_identity

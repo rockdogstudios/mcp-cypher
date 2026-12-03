@@ -24,6 +24,10 @@ if [ -n "${CYPHER_QR_CAPTURE_DIR:-}" ]; then
     test -d "$captures"
     set -- "$@" --bind "$captures" /review-qr --setenv CYPHER_QR_CAPTURE_DIR /review-qr
 fi
+if [ -n "${CYPHER_OFFLINE_ADMIN_ARCHIVE:-}" ]; then
+    admin=$(realpath -e -- "$CYPHER_OFFLINE_ADMIN_ARCHIVE")
+    set -- "$@" --ro-bind "$admin" /review/offline-admin.tar.gz --setenv CYPHER_OFFLINE_ADMIN_ARCHIVE /review/offline-admin.tar.gz
+fi
 # Explicit, previously verified installation-private driver; do not mount host home.
 if [ -n "${CYPHER_SQLCIPHER_MODULE:-}" ]; then
     driver=$(realpath -e -- "$CYPHER_SQLCIPHER_MODULE")

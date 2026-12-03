@@ -5,9 +5,7 @@ import json
 import os
 import socket
 import ssl
-from urllib.parse import urlsplit, urlunsplit
-import posixpath
-import re
+from urllib.parse import urlsplit
 
 from cryptography import x509
 from cryptography.hazmat.primitives import serialization
@@ -89,30 +87,3 @@ def post_peer(endpoint, route, packet, identity_credentials=None):
         raise ConnectionError("peer exchange interrupted") from error
     finally:
         conn.close()
-
-
-def resolve_invitation_reference(reference, own_endpoint):
-    """Resolve only the explicit v1 invitation form through existing peer HTTPS.
-
-    The fragment is local to the agent. The request body contains the single
-    invitation capability and no identity certificate or owner authorization.
-    """
-    if not isinstance(reference,str) or not 1 <= len(reference) <= 384 or any(ord(c)<33 or ord(c)>126 for c in reference):
-        raise ValueError("invalid invitation reference")
-    url=urlsplit(reference)
-    suffix="/v1/invite"
-    if (url.scheme!="https" or not url.hostname or url.username is not None or url.password is not None
-            or url.query or "?" in reference or "%" in url.path or "\\" in reference
-            or not url.path.endswith(suffix) or not re.fullmatch(r"[A-Za-z0-9_-]{43}",url.fragment)):
-        raise ValueError("invalid invitation reference")
-    # Match the canonical base URI rules used by the installation gateway.
-    base=url.path[:-len(suffix)]
-    if base and (not base.startswith("/") or base.endswith("/") or posixpath.normpath(base)!=base or "//" in base):
-        raise ValueError("invalid invitation reference")
-    if url.port is not None and not 1 <= url.port <= 65535:
-        raise ValueError("invalid invitation reference")
-    endpoint=urlunsplit(("https",url.netloc,base,"",""))
-    if endpoint==own_endpoint.rstrip("/"):
-        raise ValueError("use a recipient installation to review an invitation")
-    packet=post_peer(endpoint,"invite",{"token":url.fragment})
-    return endpoint, url.fragment, packet

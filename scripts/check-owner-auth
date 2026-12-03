@@ -29,6 +29,10 @@ if [ -n "$sdk" ]; then
     set -- "$@" --ro-bind "$sdk" /review/agent/node_modules --setenv CYPHER_OWNER_SDK_MODULE /review/agent/node_modules/@modelcontextprotocol/sdk
 fi
 # No home, existing system state, real credentials, or external network.
+if [ -n "${CYPHER_OFFLINE_ADMIN_ARCHIVE:-}" ]; then
+    admin=$(realpath -e -- "$CYPHER_OFFLINE_ADMIN_ARCHIVE")
+    set -- "$@" --ro-bind "$admin" /review/offline-admin.tar.gz --setenv CYPHER_OFFLINE_ADMIN_ARCHIVE /review/offline-admin.tar.gz
+fi
 # Explicit, previously verified installation-private driver; do not mount host home.
 if [ -n "${CYPHER_SQLCIPHER_MODULE:-}" ]; then
     driver=$(realpath -e -- "$CYPHER_SQLCIPHER_MODULE")
