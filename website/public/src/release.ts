@@ -1,16 +1,16 @@
 // Public, immutable distribution pin. Separate from any owner installation.
 export const release = {
-  version: '0.1.0-beta.3',
-  tag: 'v0.1.0-beta.3',
-  revision: '1fec6aedb5a53d9d75bf359eb41afc929eb63df3',
-  digest: 'ce11c5e2f62d03667ceeef132d6448a12b485307ef3f8fc05d90d3ad091e02f1',
-  bytes: 10174105,
-  archive: 'release/cypher-0.1.0-beta.3/cypher-0.1.0-beta.3-linux-amd64.tar.gz',
-  contractDigest: '7fbab8ff577e46bd7625fc712831d60b00ebfd48dd62996df4283df00aa15b1c',
+  version: '0.1.0-beta.4',
+  tag: 'v0.1.0-beta.4',
+  revision: 'f5888fd3fb64cb08289db027df71fa8dbba4baf4',
+  digest: '05bd01dcb386ae67185f68b0c344ee6e8d0a955acd92e4cfbb87f8cc75855eb3',
+  bytes: 10190026,
+  archive: 'release/cypher-0.1.0-beta.4/cypher-0.1.0-beta.4-linux-amd64.tar.gz',
+  contractDigest: 'eaae1f5dbe85558b20448b589b3b13427f0012109845c8e1f0ddc245203d040d',
   repo: 'https://github.com/rockdogstudios/mcp-cypher',
 } as const;
 export const source = (path: string) => `${release.repo}/blob/${release.revision}/${path}`;
-export const archive = '/releases/cypher-0.1.0-beta.3-linux-amd64.tar.gz';
+export const archive = '/releases/cypher-0.1.0-beta.4-linux-amd64.tar.gz';
 export const checksum = '/releases/SHA256SUMS.txt';
 export const distributionPath = '/releases/release.json';
 export const contractPath = '/install/v1.json';

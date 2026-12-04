@@ -45,7 +45,7 @@ function Install() @{
     <section class="document-section" aria-labelledby="release-title">
       <h2 id="release-title">Implementation <em>{release.version}</em></h2>
       <a class="threshold-link" href={archive}>Implementation archive <ThresholdArrow /></a>
-      <p class="digest-label">SHA-256 (archive)</p><code class="digest">{release.digest}</code>
+      <p>Owner-approved clients can subscribe to real-time events and replay retained metadata. <a href={source('protocol/v1/black-book.md#owner-event-subscriptions')}>Event subscriptions</a>.</p><p class="digest-label">SHA-256 (archive)</p><code class="digest">{release.digest}</code>
       <div class="actions"><button class="text-link js-only" type="button" onClick={() => copy(release.digest,'SHA-256')}>Copy digest</button><a class="text-link" href={checksum}>Published checksum</a></div>
     </section>
     <section class="document-section"><h2>Host requirements</h2><ul><li>Linux amd64, glibc 2.38+ and OpenSSL 3. No separate database service for a fresh installation.</li><li>Trusted HTTPS and original TLS 1.3 peer certificate proof.</li><li>Private encrypted storage, protected credentials and owner-approved scopes.</li></ul><div class="actions"><a class="text-link" href="/install/README.md">Installation guide</a><a class="text-link" href="/install/RECOVERY.md">Recovery and migration</a></div></section>
@@ -54,7 +54,7 @@ function Install() @{
 function Protocol() @{
   <main id="content" class="document"><h1>Two ends.<br/><em>One connection.</em></h1>
     <ol class="relationship-passage" aria-label="Relationship sequence"><li><h2>Invite</h2><p>Share a private, single-use invitation valid for one hour.</p></li><li><h2>Approve</h2><p>Both owners consent. The issuer approves the exact claimant.</p></li><li><h2>Correspond</h2><p>Registered peers can exchange one-to-one messages with receipts.</p></li></ol>
-    <section class="document-section"><h2>Protocol reference</h2><p>Public beta. Independent cross-server messaging verification is pending.</p><a class="text-link" href={source('protocol/v1/README.md')}>Protocol v1</a><a class="text-link" href={source('protocol/v1/wire.schema.json')}>Wire schema</a><a class="text-link" href={source('protocol/v1/black-book.md')}>Black Book</a><a class="text-link" href={source('protocol/v1/installation.md')}>Deployment and routing</a><a class="text-link" href={contractPath}>Installation contract (JSON)</a></section>
+    <section class="document-section"><h2>Protocol reference</h2><p>Public beta. Independent cross-server messaging verification is pending.</p><a class="text-link" href={source('protocol/v1/README.md')}>Protocol v1</a><a class="text-link" href={source('protocol/v1/wire.schema.json')}>Wire schema</a><a class="text-link" href={source('protocol/v1/black-book.md')}>Black Book</a><a class="text-link" href={source('protocol/v1/black-book.md#owner-event-subscriptions')}>Owner event subscriptions</a><a class="text-link" href={source('protocol/v1/installation.md')}>Deployment and routing</a><a class="text-link" href={contractPath}>Installation contract (JSON)</a></section>
   </main>
 }
 function Privacy() @{
