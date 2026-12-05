@@ -132,8 +132,8 @@ func prepareSetup(path, root string, credential book.Credential) (map[string]any
 	if m.Owner.Mode == "" {
 		m.Owner.Mode = "embedded-oauth"
 	}
-	if m.Owner.ClientID != "" || m.Owner.Introspection != "" || (m.Owner.Mode != "embedded-oauth" && m.Owner.Mode != "local-bearer") {
-		return nil, errors.New("Cypher supports only self-contained owner authorization")
+	if m.Owner.Mode != transport.BrickHouseMode && (m.Owner.ClientID != "" || m.Owner.Introspection != "" || (m.Owner.Mode != "embedded-oauth" && m.Owner.Mode != "local-bearer")) {
+		return nil, errors.New("unsupported Cypher owner authorization mode")
 	}
 	embedded := m.Owner.Mode == "embedded-oauth"
 	if embedded && m.Owner.Issuer == "" {
@@ -156,9 +156,13 @@ func prepareSetup(path, root string, credential book.Credential) (map[string]any
 		clear(k)
 	} else {
 		if m.Client != nil || m.BootstrapFile != "" {
-			return nil, errors.New("bootstrap is only for embedded auth")
+			return nil, errors.New("local client registration and bootstrap are only for embedded auth")
 		}
-		k, e := credential("owner-token-grant")
+		grantName := "owner-token-grant"
+		if m.Owner.Mode == transport.BrickHouseMode {
+			grantName = transport.BrickHouseCredential
+		}
+		k, e := credential(grantName)
 		if e != nil {
 			return nil, e
 		}
@@ -220,5 +224,5 @@ func prepareSetup(path, root string, credential book.Credential) (map[string]any
 		return nil, e
 	}
 	published = true
-	return map[string]any{"identity": identity, "config": filepath.Join(m.StateDir, "gateway.json"), "state": "prepared", "owner_consent_required": embedded}, nil
+	return map[string]any{"identity": identity, "config": filepath.Join(m.StateDir, "gateway.json"), "state": "prepared", "owner_consent_required": embedded || m.Owner.Mode == transport.BrickHouseMode}, nil
 }

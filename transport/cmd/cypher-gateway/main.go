@@ -178,17 +178,22 @@ func run() error {
 	switch config.Owner.Mode {
 	case "embedded-oauth":
 		grantName = "owner-oauth-key"
+	case transport.BrickHouseMode:
+		grantName = transport.BrickHouseCredential
 	case "local-bearer":
 		grantName = "owner-token-grant"
 	default:
-		return errors.New("explicit Cypher self-contained owner authorization mode required")
+		return errors.New("explicit Cypher owner authorization mode required")
 	}
-	if config.Owner.ClientID != "" || config.Owner.Introspection != "" {
+	if config.Owner.Mode != transport.BrickHouseMode && (config.Owner.ClientID != "" || config.Owner.Introspection != "") {
 		return errors.New("external owner authorization is unsupported")
 	}
 	secret, err := transport.Credential(directory, grantName)
 	if err != nil && config.Owner.Mode != "embedded-oauth" {
 		return err
+	}
+	if config.Owner.Mode == transport.BrickHouseMode && config.AuthDatabase != "" {
+		return errors.New("Brick House mode does not use an embedded auth database")
 	}
 	var handler *transport.Gateway
 	if config.Database == "" || config.OwnerID == "" || config.Socket != "" {
