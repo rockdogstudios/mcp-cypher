@@ -55,7 +55,7 @@ func NewGateway(policy OwnerPolicy, secret []byte, socket string) (*Gateway, err
 // NewEmbeddedGateway preserves the resource and peer gateway, replacing only
 // owner-token verification with the local issuer.
 func NewEmbeddedGateway(ctx context.Context, policy OwnerPolicy, key []byte, socket, database string) (*Gateway, error) {
-	if policy.Mode != "embedded-oauth" || policy.ClientID != "" || policy.Introspection != "" {
+	if policy.Mode != "embedded-oauth" || policy.ClientID != "" || policy.Introspection != "" || policy.ReaderID != "" || policy.RedirectURI != "" || len(policy.Scopes) != 0 {
 		return nil, errors.New("embedded OAuth requires only issuer, subject and resource")
 	}
 	settings := EmbeddedSettings(policy, database)
@@ -167,6 +167,9 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == g.metadata && r.Method == http.MethodGet {
 		w.Header().Set("Content-Type", "application/json")
 		metadata := map[string]any{"resource": g.owner.policy.Resource, "bearer_methods_supported": []string{"header"}, "scopes_supported": supportedScopes()}
+		if g.owner.brick != nil {
+			metadata["scopes_supported"] = g.owner.policy.Scopes
+		}
 		if g.owner.local == nil {
 			metadata["authorization_servers"] = []string{g.owner.policy.Issuer}
 		}

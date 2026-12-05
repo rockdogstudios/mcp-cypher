@@ -20,6 +20,8 @@ import (
 
 type OwnerPolicy struct {
 	Mode, Issuer, Subject, Resource, Introspection, ClientID string
+	ReaderID, RedirectURI                                    string
+	Scopes                                                   []string
 }
 
 type localGrant struct {
@@ -34,6 +36,7 @@ type localGrant struct {
 type verifier struct {
 	local    *localGrant
 	embedded *own.Authority
+	brick    *brickHouseVerifier
 	policy   OwnerPolicy
 }
 
@@ -46,7 +49,17 @@ func httpsAddress(raw string) (*url.URL, error) {
 }
 
 func newVerifier(policy OwnerPolicy, secret []byte) (*verifier, error) {
+	if policy.Mode == BrickHouseMode {
+		b, err := newBrickHouseVerifier(policy, secret)
+		if err != nil {
+			return nil, err
+		}
+		return &verifier{policy: b.policy, brick: b}, nil
+	}
 	if policy.Mode == "local-bearer" {
+		if policy.ReaderID != "" || policy.RedirectURI != "" || len(policy.Scopes) != 0 {
+			return nil, errors.New("Brick House registration fields require Brick House mode")
+		}
 		if _, err := httpsAddress(policy.Resource); err != nil {
 			return nil, err
 		}
@@ -71,7 +84,7 @@ func newVerifier(policy OwnerPolicy, secret []byte) (*verifier, error) {
 		}
 		return &verifier{policy: policy, local: &grant}, nil
 	}
-	return nil, errors.New("external or unspecified owner authorization is unsupported; use explicit local authorization")
+	return nil, errors.New("unsupported or unspecified owner authorization mode")
 }
 
 // Reject duplicate or case-ambiguous field names in the protected local grant.
@@ -105,6 +118,9 @@ func (v *verifier) grant(ctx context.Context, headers []string) ([]string, int) 
 	method, token, _ := strings.Cut(headers[0], " ")
 	if !strings.EqualFold(method, "Bearer") || token == "" || strings.ContainsAny(token, " \t\r\n,") {
 		return nil, http.StatusUnauthorized
+	}
+	if v.policy.Mode == BrickHouseMode {
+		return v.brick.grant(ctx, token)
 	}
 	if v.policy.Mode == "embedded-oauth" {
 		if v.embedded == nil {
