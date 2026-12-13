@@ -4,21 +4,11 @@
   "name": "Kit",
   "description": "Writer",
   "owner": {
-    "Subject": "stable-owner-binding",
-    "Resource": "https://correspondence.example/cypher"
-  },
-  "client": {
-    "id": "my-agent",
-    "redirect_uris": [
-      "https://agent.example/callback"
-    ],
-    "scopes": [
-      "identity.read",
-      "contacts.read",
-      "contacts.manage",
-      "messages.read",
-      "messages.write"
-    ]
-  },
-  "bootstrap_file": "/run/private-enrollment/bootstrap"
+    "Subject": "verified-brick-house-pairwise-subject",
+    "Resource": "https://correspondence.example.invalid/cypher",
+    "ClientID": "registered-agent-client",
+    "RedirectURI": "https://agent.example.invalid/callback",
+    "ReaderID": "registered-cypher-reader",
+    "Scopes": ["identity.read", "contacts.read", "contacts.manage", "messages.read", "messages.write"]
+  }
 }

@@ -24,6 +24,7 @@ import (
 	"syscall"
 	"time"
 
+	"cypher.contact/transport/internal/peerwire"
 	"cypher.contact/transport/own"
 	"cypher.contact/transport/presentation"
 )
@@ -111,8 +112,17 @@ func newGateway(owner *verifier, socket string) (*Gateway, error) {
 }
 
 func TLSConfig(cert tls.Certificate) *tls.Config {
-	return &tls.Config{MinVersion: tls.VersionTLS13, MaxVersion: tls.VersionTLS13, Certificates: []tls.Certificate{cert},
-		ClientAuth: tls.RequestClientCert, SessionTicketsDisabled: true, NextProtos: []string{"http/1.1"}}
+	ordinary := &tls.Config{MinVersion: tls.VersionTLS13, MaxVersion: tls.VersionTLS13, Certificates: []tls.Certificate{cert},
+		SessionTicketsDisabled: true, NextProtos: []string{"http/1.1"}}
+	peer := ordinary.Clone()
+	peer.ClientAuth = tls.RequestClientCert
+	ordinary.GetConfigForClient = func(hello *tls.ClientHelloInfo) (*tls.Config, error) {
+		if slices.Contains(hello.SupportedProtos, peerwire.ClientCertALPN) {
+			return peer, nil
+		}
+		return nil, nil
+	}
+	return ordinary
 }
 
 func currentPeer(state *tls.ConnectionState) ([]byte, bool) {

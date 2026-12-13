@@ -71,6 +71,7 @@ def post_peer(endpoint, route, packet, identity_credentials=None):
         with os.fdopen(fd, "wb") as memory:
             memory.write(cert + key)
             memory.flush()
+            tls.set_alpn_protocols(["cypher-peer/1", "http/1.1"])
             tls.load_cert_chain(f"/proc/self/fd/{fd}")
     conn = PeerConnection(endpoint, url, tls)
     try:

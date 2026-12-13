@@ -18,7 +18,7 @@ import (
 // pairwise subject to its own independent correspondence installation.
 const BrickHouseMode = "brick-house-oauth"
 const BrickHouseIssuer = "https://auth.brickhouse.network"
-const BrickHouseIntrospection = BrickHouseIssuer + "/token/introspection"
+const BrickHouseIntrospection = BrickHouseIssuer + "/introspect"
 const BrickHouseCredential = "brick-house-reader-secret"
 
 type brickHouseVerifier struct {
@@ -31,7 +31,7 @@ func newBrickHouseVerifier(p OwnerPolicy, secret []byte) (*brickHouseVerifier, e
 	if p.Mode != BrickHouseMode || p.Issuer != BrickHouseIssuer || p.Introspection != BrickHouseIntrospection ||
 		p.Subject == "" || len(p.Subject) > 256 || p.ClientID == "" || len(p.ClientID) > 128 ||
 		p.ReaderID == "" || len(p.ReaderID) > 128 || p.ReaderID == p.ClientID || len(secret) < 32 || len(secret) > 4096 ||
-		len(p.Scopes) == 0 || strings.ContainsAny(string(secret), "\r\n") {
+		len(p.Scopes) == 0 || strings.ContainsAny(string(secret), "\r\n") || strings.ContainsAny(p.ReaderID, ":\r\n") {
 		return nil, errors.New("complete approved Brick House owner, client and reader binding required")
 	}
 	for _, raw := range []string{p.Resource, p.RedirectURI} {
@@ -61,7 +61,7 @@ func (b *brickHouseVerifier) grant(ctx context.Context, token string) ([]string,
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "application/json")
-	req.SetBasicAuth(url.QueryEscape(b.policy.ReaderID), url.QueryEscape(b.secret))
+	req.SetBasicAuth(b.policy.ReaderID, b.secret)
 	res, err := b.client.Do(req)
 	if err != nil {
 		return nil, http.StatusServiceUnavailable
@@ -83,7 +83,6 @@ func (b *brickHouseVerifier) grant(ctx context.Context, token string) ([]string,
 		ClientID  string `json:"client_id"`
 		JTI       string `json:"jti"`
 		IAT       int64  `json:"iat"`
-		NBF       int64  `json:"nbf"`
 		Exp       int64  `json:"exp"`
 		Scope     string `json:"scope"`
 	}
@@ -94,16 +93,30 @@ func (b *brickHouseVerifier) grant(ctx context.Context, token string) ([]string,
 	now := time.Now().Unix()
 	// The authenticated issuer read validates RS256/at+jwt and current grant
 	// state. No cache and no local authorization fallback, including for SSE.
-	if !claims.Active || claims.TokenType != "Bearer" || claims.Issuer != b.policy.Issuer || claims.Subject != b.policy.Subject ||
+	if !claims.Active || claims.TokenType != "at+jwt" || claims.Issuer != b.policy.Issuer || claims.Subject != b.policy.Subject ||
 		claims.Audience != b.policy.Resource || claims.ClientID != b.policy.ClientID || claims.JTI == "" ||
-		claims.IAT <= 0 || claims.IAT > now || claims.NBF != claims.IAT || claims.Exp <= now || claims.Exp-claims.IAT > 300 {
+		claims.IAT <= 0 || claims.IAT > now || claims.Exp <= now || claims.Exp-claims.IAT > 300 {
 		return nil, http.StatusUnauthorized
 	}
 	scopes := strings.Split(claims.Scope, " ")
+	if !slices.Contains(scopes, "openid") {
+		return nil, http.StatusUnauthorized
+	}
+	var granted []string
 	for i, scope := range scopes {
-		if !slices.Contains(b.policy.Scopes, scope) || slices.Contains(scopes[:i], scope) {
+		if slices.Contains(scopes[:i], scope) {
 			return nil, http.StatusUnauthorized
 		}
+		if scope == "openid" {
+			continue
+		}
+		if !slices.Contains(b.policy.Scopes, scope) {
+			return nil, http.StatusUnauthorized
+		}
+		granted = append(granted, scope)
 	}
-	return scopes, http.StatusOK
+	if len(granted) == 0 {
+		return nil, http.StatusUnauthorized
+	}
+	return granted, http.StatusOK
 }

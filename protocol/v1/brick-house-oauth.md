@@ -1,33 +1,35 @@
-# Brick House OAuth integration candidate
+# Cypher owner authentication with Brick House
 
-The opt-in `brick-house-oauth` mode makes Brick House the **sole owner authorization authority for that installation**. It does not run a local authorization server or accept local bearer grants. Existing configurations and the published beta.4 distribution are unchanged until an approved cutover. The Cypher identity, encrypted book, contact handling, one-hour invitations, peer TLS and event transport remain installation-local.
+New Cypher installations default to `brick-house-oauth`. Cypher verifies each scoped access token with Brick House and binds the registered pairwise subject to one independent installation. The encrypted book, peer identity, contact handling, one-hour invitations and event transport remain local to Cypher.
 
-## Contract and operator registration
+## Register the client and resource
 
-Canonical frozen [connection schema](https://github.com/rockdogstudios/brick-house-network-public/blob/54e17b81fbe94401c1d89a55c00a058c6217599a/sui-identity/connection-schema.v1.json), verified against `main`: commit `54e17b81fbe94401c1d89a55c00a058c6217599a`; SHA-256 `f51943481f195b8c06163b30bf6e685c9dfa38d7830c9b6834edab49792793d9`.
+Use the frozen [Brick House V1 connection schema](https://github.com/rockdogstudios/brick-house-network-public/blob/54e17b81fbe94401c1d89a55c00a058c6217599a/sui-identity/connection-schema.v1.json). Its SHA-256 is `f51943481f195b8c06163b30bf6e685c9dfa38d7830c9b6834edab49792793d9`.
 
-The issuer operator registers each installation's exact HTTPS audience and approved client callback, scope labels, separate reader ID and approved Cypher display name, logo and appearance. Reuse the already approved Cypher client presentation and logo in the existing Brick House registration, including its existing asset digests; no new artwork or duplicate asset bundle in Cypher. The canonical issuer resolves presentation and logo by the registered interaction client ID. The registration is operator-reviewed, not an arbitrary client-supplied theme. The client performs code authorization with S256 PKCE, state and (for OIDC) nonce, authenticates according to its registered client type, and stores the five-minute access token privately. No dynamic registration, refresh tokens, exchanged holder personal data or vault access. Cypher is the resource server, not the client callback handler. The registered MCP client owns the callback.
+The issuer operator registers the client with its exact HTTPS callback and resource audience, the approved Cypher scopes, and a separate introspection reader. Reuse the approved Cypher Record Room presentation and logo from the issuer asset bundle. The registered client owns the callback and starts the authorization-code flow with S256 PKCE, state, nonce and its registered client authentication method. It asks for `openid` and the approved Cypher scopes, then holds the scoped access token privately. The owner uses their Brick House passkey and approves the grant. Use the issuer-verified pairwise `sub` to bind the existing owner identity in Cypher.
 
-Use the operator-confirmed pairwise subject as the authority binding for the existing local owner. Never derive this binding from an unverified token or overwrite the correspondence identity. The following is synthetic configuration, not a live registration:
+## Set up or switch the gateway
+
+This example uses a synthetic binding. The fields belong in `Owner` in `gateway.json`, or `owner` in a new setup manifest.
 
 ```json
 {
   "Mode": "brick-house-oauth",
   "Issuer": "https://auth.brickhouse.network",
-  "Introspection": "https://auth.brickhouse.network/token/introspection",
-  "Subject": "synthetic-pairwise-owner",
+  "Introspection": "https://auth.brickhouse.network/introspect",
+  "Subject": "verified-pairwise-subject",
   "Resource": "https://cypher.example.invalid/mcp",
-  "ClientID": "cypher-fixture",
-  "RedirectURI": "https://cypher.example.invalid/callback",
-  "ReaderID": "cypher-inspector-fixture",
-  "Scopes": ["events.read"]
+  "ClientID": "registered-agent-client",
+  "RedirectURI": "https://client.example.invalid/callback",
+  "ReaderID": "registered-introspection-reader",
+  "Scopes": ["identity.read", "events.read"]
 }
 ```
 
-This is the `Owner` object of the gateway configuration (or `owner` in a new setup manifest). Provision `brick-house-reader-secret` through the installation's protected credential directory, independently of the client credential and storage/signing keys. Configure the unit credential for that mode rather than the embedded OAuth key, and omit `AuthDatabase`, `client` and `bootstrap_file` for a new Brick House installation. Do not delete existing auth state during migration.
+`-setup` fills in the mode, issuer and introspection endpoint when omitted. Supply the issued introspection credential in the protected credential directory as `brick-house-reader-secret`. The packaged service reads it from `/etc/credstore.encrypted/cypher-brick-house-reader-secret`. Keep the client’s credential with the OAuth client. For a migration, retain the existing `Database`, `OwnerID`, `Listen`, TLS and signing credentials. Remove `AuthDatabase` from the candidate config and keep the prior configuration and auth state available for rollback.
 
-Cypher checks the authenticated introspection response for active Bearer grant, exact issuer, audience, client, pairwise subject, lifetime and local scope ceiling on each protected request, including repeated event reads. Brick House verifies signature, token type and revocation at introspection. Issuer unavailability denies owner access without disabling independently authenticated peer routes. All metadata is scoped to the approved resource; no local authority fallback.
+Cypher sends `POST /introspect` with the reader's `client_secret_basic` credentials. The issuer returns an active `at+jwt` access grant with its exact issuer, audience, subject, client ID, token ID, times and scopes. `openid` establishes identity, while Cypher operations require their own granted scopes. Cypher validates the five-minute lifetime and local scope ceiling at each protected read, including event stream replay. Issuer unavailability returns HTTP 503 for owner requests. Peer requests use their original certificate and signed-operation checks.
 
-## Activation gate
+## Verify before cutover
 
-Before changing any live configuration, verify the issuer's HTTPS health/discovery, exact operator-approved registration and callback metadata, the existing Cypher client-specific presentation and logo during ordinary login and consent, genuine owner consent and subject binding, protected per-installation reader credential, and compatible agent support. Run an approved end-to-end check with synthetic records; keep the prior known-good configuration, artifact and auth state for rollback. Do not switch traffic or issue a new distribution until these checks pass. Existing standalone instructions remain applicable to the published pre-cutover release.
+Confirm issuer discovery, the approved HTTPS callback and audience, a scoped access grant, the real owner's pairwise subject and the existing Record Room presentation on login and consent. Verify scoped MCP discovery and an authorized read, then revoke the grant and confirm the next protected read fails. A registration limited to `openid` cannot grant access to Cypher operations. Upgrade peer clients that need to present a certificate to the new gateway so they send the `cypher-peer/1` ALPN marker. Preserve the pre-cutover artifact and config for rollback.

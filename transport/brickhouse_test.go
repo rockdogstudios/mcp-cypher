@@ -7,7 +7,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -18,26 +17,27 @@ func TestBrickHouseOwnerLifecycle(t *testing.T) {
 	p := OwnerPolicy{Mode: BrickHouseMode, Issuer: BrickHouseIssuer, Introspection: BrickHouseIntrospection,
 		Subject: "synthetic-pairwise-owner", Resource: "https://cypher.example.invalid/mcp", ClientID: "cypher-fixture",
 		ReaderID: "cypher-inspector-fixture", RedirectURI: "https://cypher.example.invalid/callback", Scopes: []string{"events.read"}}
-	secret := strings.Repeat("synthetic-reader-", 3)
+	secret := strings.Repeat("synthetic+reader/", 3)
 	g, err := NewGateway(p, []byte(secret), filepath.Join(t.TempDir(), "socket"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer g.Close()
 	active := true
+	scope := "openid events.read"
 	available := true
 	reads := 0
 	g.owner.brick.client.Transport = localPeerBackend(func(r *http.Request) (*http.Response, error) {
 		reads++
 		id, key, ok := r.BasicAuth()
-		if !ok || id != url.QueryEscape(p.ReaderID) || key != url.QueryEscape(secret) || r.URL.String() != BrickHouseIntrospection || r.Method != "POST" || r.ParseForm() != nil || r.PostForm.Get("token") != "synthetic-access-token" {
+		if !ok || id != p.ReaderID || key != secret || r.URL.String() != BrickHouseIntrospection || r.Method != "POST" || r.ParseForm() != nil || r.PostForm.Get("token") != "synthetic-access-token" {
 			t.Fatal("unexpected reader request")
 		}
 		if !available {
 			return &http.Response{StatusCode: 503, Body: io.NopCloser(strings.NewReader(""))}, nil
 		}
 		now := time.Now().Unix()
-		raw, _ := json.Marshal(map[string]any{"active": active, "token_type": "Bearer", "iss": p.Issuer, "sub": p.Subject, "aud": p.Resource, "client_id": p.ClientID, "jti": "synthetic-id", "iat": now, "nbf": now, "exp": now + 300, "scope": "events.read"})
+		raw, _ := json.Marshal(map[string]any{"active": active, "token_type": "at+jwt", "iss": p.Issuer, "sub": p.Subject, "aud": p.Resource, "client_id": p.ClientID, "jti": "synthetic-id", "iat": now, "exp": now + 300, "scope": scope})
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(string(raw)))}, nil
 	})
 	g.AttachNativeBook(func(_ context.Context, route string, _, _ []byte) (int, []byte) { return 200, []byte(`{"items":[]}`) })
@@ -78,6 +78,11 @@ func TestBrickHouseOwnerLifecycle(t *testing.T) {
 	if mcpResponse.Code != 200 || !strings.Contains(mcpResponse.Body.String(), `"cypher_events"`) || strings.Contains(mcpResponse.Body.String(), `"cypher_identity"`) {
 		t.Fatalf("unexpected scoped MCP discovery: %d", mcpResponse.Code)
 	}
+	scope = "openid"
+	if w := request("POST", "/mcp/v1/owner/events", "synthetic-access-token"); w.Code != 401 {
+		t.Fatalf("identity-only grant returned %d", w.Code)
+	}
+	scope = "openid events.read"
 	active = false
 	if w := request("POST", "/mcp/v1/owner/events", "synthetic-access-token"); w.Code != 401 {
 		t.Fatalf("revoked event grant returned %d", w.Code)
@@ -86,7 +91,7 @@ func TestBrickHouseOwnerLifecycle(t *testing.T) {
 	if w := request("POST", "/mcp/v1/owner/events", "synthetic-access-token"); w.Code != 503 {
 		t.Fatalf("unavailable issuer returned %d", w.Code)
 	}
-	if reads != 5 {
+	if reads != 6 {
 		t.Fatalf("expected fresh reads, got %d", reads)
 	}
 	if w := request("POST", "/mcp/v1/owner/events", ""); w.Code != 401 {
