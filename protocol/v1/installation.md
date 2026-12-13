@@ -1,10 +1,10 @@
 # Cypher installation and owner access
 
-Cypher v1 is an independent peer correspondence protocol. The reference installation runs its own native gateway, encrypted Black Book and built-in owner authorization on an authorized server. No central identity or correspondence server is required. Independently implemented peers use the documented signed wire exchange, regardless of their own local owner-auth implementation.
+Cypher v1 is an independent peer correspondence protocol. The reference installation runs its own native gateway, encrypted Black Book on an authorized server and uses Brick House for standard owner authentication. Correspondence stays on the installation. Independently implemented peers use the documented signed wire exchange, regardless of their own local owner-auth implementation.
 
 ## One installation, one owner
 
-Use the [agent-driven standalone guide](standalone.md), the immutable release digest, and an owner-approved server with a trusted HTTPS origin. The agent prepares private credentials and a new layout, chooses the authorized client and exact scopes, and asks for one deployment decision. Built-in passkey verification and explicit authorization must actually occur; host administration alone is not proof of owner identity. The client must have protected storage for its renewable access grant. A previously independently authorized local bearer grant may be explicitly retained, never used to avoid verification. The reference installation provides its own owner authority.
+Use the [agent-driven standalone guide](standalone.md), the immutable release digest, and an owner-approved server with a trusted HTTPS origin. The agent prepares private credentials and a new layout, chooses the authorized client and exact scopes, and asks for one deployment decision. The registered client initiates Brick House passkey verification and requests the exact Cypher scopes. The owner explicitly approves access, and the client stores the short-lived token privately. See the [Brick House registration and cutover guide](brick-house-oauth.md).
 
 | Route | Authorization |
 |---|---|

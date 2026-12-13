@@ -336,6 +336,7 @@ func (p *peer) post(route string, m obj, clientIdentity bool) (obj, error) {
 		if e != nil {
 			return nil, e
 		}
+		cfg.NextProtos = []string{"cypher-peer/1", "http/1.1"}
 		cfg.Certificates = []tls.Certificate{pair}
 	}
 	tr := &http.Transport{TLSClientConfig: cfg}

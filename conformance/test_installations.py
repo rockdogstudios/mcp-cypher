@@ -278,6 +278,7 @@ class Installations(unittest.TestCase):
         context=ssl.create_default_context(cafile=str(trust))
         context.minimum_version=ssl.TLSVersion.TLSv1_3
         if client:
+            context.set_alpn_protocols(["cypher-peer/1", "http/1.1"])
             context.load_cert_chain(*client)
         conn=http.client.HTTPSConnection(dest.hostname,dest.port,context=context,timeout=4)
         request_headers={"Content-Type":"application/json"}
@@ -510,8 +511,8 @@ class Installations(unittest.TestCase):
 
     def test_agent_setup_fresh(self):
         if not self.setup_supported:self.skipTest("automated native setup")
-        # No real service changes; two fresh isolated owner preparations.
-        for mode in ("local-bearer","embedded-oauth"):
+        # Fresh isolated preparations for the standard and explicit legacy modes.
+        for mode in ("local-bearer","embedded-oauth","brick-house-oauth"):
             folder=self.dir/("setup-"+mode);folder.mkdir(mode=0o700)
             keys=folder/"credentials";keys.mkdir(mode=0o700)
             for name in ("tls.crt","tls.key"):private_write(keys/name,(self.edge_dir/name).read_bytes())
@@ -526,10 +527,15 @@ class Installations(unittest.TestCase):
             token=secrets.token_urlsafe(32)
             if mode=="local-bearer":
                 private_write(keys/"owner-token-grant",encode({"resource":address,"subject":owner["Subject"],"sha256":hashlib.sha256(token.encode()).hexdigest(),"expires_at":int(time.time())+900,"scopes":["identity.read"]}))
-            else:
-                private_write(keys/"owner-oauth-key",os.urandom(32));owner.pop("Mode")
+            elif mode=="embedded-oauth":
+                private_write(keys/"owner-oauth-key",os.urandom(32))
                 m["client"]={"id":"synthetic-agent","redirect_uris":["http://127.0.0.1:17897/callback"],"scopes":["identity.read"]}
                 m["bootstrap_file"]=str(folder/"bootstrap")
+            else:
+                owner.pop("Mode")  # Verify the standard default without live issuer traffic.
+                owner.update(ClientID="synthetic-app",ReaderID="synthetic-reader",
+                             RedirectURI="https://client.example.invalid/callback",Scopes=["identity.read"])
+                private_write(keys/"brick-house-reader-secret",secrets.token_urlsafe(32).encode())
             manifest=folder/"approved.json";private_write(manifest,encode(m))
             env={**os.environ,"CREDENTIALS_DIRECTORY":str(keys)}
             # A fresh implicit mode must never silently use a pre-authorized fixture grant.
@@ -545,7 +551,7 @@ class Installations(unittest.TestCase):
             began=time.monotonic()
             proc=subprocess.run([self.gateway,"-setup",manifest],env=env,capture_output=True,check=True)
             result=json.loads(proc.stdout);self.assertEqual(result["state"],"prepared")
-            self.assertEqual(result["owner_consent_required"],mode=="embedded-oauth")
+            self.assertEqual(result["owner_consent_required"],mode!="local-bearer")
             self.assertFalse((state/"owner.sqlite").read_bytes().startswith(storage.SQLITE_HEADER))
             if mode=="embedded-oauth":
                 config=json.loads(Path(result["config"]).read_bytes())
@@ -555,6 +561,12 @@ class Installations(unittest.TestCase):
                 self.assertNotIn(secret,proc.stdout);self.assertNotIn(secret,(state/"auth/owner-auth.sqlite").read_bytes())
                 self.assertEqual((folder/"bootstrap").stat().st_mode&0o777,0o600)
                 (folder/"bootstrap").unlink() # synthetic test cleanup, secret never logged
+            if mode=="brick-house-oauth":
+                config=json.loads(Path(result["config"]).read_bytes())
+                self.assertEqual(config["Owner"]["Mode"],mode)
+                self.assertEqual(config["Owner"]["Issuer"],"https://auth.brickhouse.network")
+                self.assertEqual(config["Owner"]["Introspection"],"https://auth.brickhouse.network/introspect")
+                self.assertNotIn("AuthDatabase",config)
             old=(state/"owner.sqlite").read_bytes()
             self.assertNotEqual(subprocess.run([self.gateway,"-setup",manifest],env=env,capture_output=True).returncode,0)
             self.assertEqual((state/"owner.sqlite").read_bytes(),old)
@@ -568,8 +580,8 @@ class Installations(unittest.TestCase):
                 self.await_ready(gw,lambda:self.http(address,"owner/identity",{},headers={"Authorization":"Bearer "+token})[0]==200)
                 self.assertEqual(self.peer_call(address,token,"identity"),result["identity"])
             else:
-                # Device passkey and exact owner consent are separate from automated preparation.
-                self.await_ready(gw,lambda:self.http(address,"owner/identity",{},headers={"Authorization":"Bearer "+token})[0]==401)
+                # Missing authorization is challenged without reaching a live issuer.
+                self.await_ready(gw,lambda:self.http(address,"owner/identity",{})[0]==401)
             self.assertEqual(self.call("identity"),self.identity) # unrelated existing owner intact
             print(f"Fresh {mode} automated preparation and service smoke: {time.monotonic()-began:.3f}s (synthetic, no human time)",flush=True)
 
@@ -950,8 +962,11 @@ class Installations(unittest.TestCase):
             expected.difference_update({"runtime/initialize.py","runtime/blackbook.py","runtime/local_backend.py","runtime/outgoing.py","systemd/cypher-backend.service"})
             expected.update({"schema/invitation-lifetime-v1.sql","runtime/storage_admin.py","presentation/card.svg","presentation/card.png","presentation/welcome.svg","presentation/welcome.png","presentation/style.example.json"})
         if self.setup_supported:expected.add("setup.example.json")
-        if "owner_events" in json.loads((self.installed/"protocol/v1/install.json").read_bytes())["mcp"]:
+        contract = json.loads((self.installed/"protocol/v1/install.json").read_bytes())
+        if "owner_events" in contract["mcp"]:
             expected.add("schema/events-v1.sql")
+        if "protocol/v1/brick-house-oauth.md" in contract.get("source_guides", []):
+            expected.add("protocol/v1/brick-house-oauth.md")
         if self.separate_admin or self.native_admin:
             expected = {name for name in expected if not name.startswith("runtime/") and name != "storage-requirements.txt"}
         self.assertCountEqual(self.members, [(name, True) for name in expected])

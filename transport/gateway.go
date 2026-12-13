@@ -24,6 +24,7 @@ import (
 	"syscall"
 	"time"
 
+	"cypher.contact/transport/internal/peerwire"
 	"cypher.contact/transport/own"
 	"cypher.contact/transport/presentation"
 )
@@ -55,7 +56,7 @@ func NewGateway(policy OwnerPolicy, secret []byte, socket string) (*Gateway, err
 // NewEmbeddedGateway preserves the resource and peer gateway, replacing only
 // owner-token verification with the local issuer.
 func NewEmbeddedGateway(ctx context.Context, policy OwnerPolicy, key []byte, socket, database string) (*Gateway, error) {
-	if policy.Mode != "embedded-oauth" || policy.ClientID != "" || policy.Introspection != "" {
+	if policy.Mode != "embedded-oauth" || policy.ClientID != "" || policy.Introspection != "" || policy.ReaderID != "" || policy.RedirectURI != "" || len(policy.Scopes) != 0 {
 		return nil, errors.New("embedded OAuth requires only issuer, subject and resource")
 	}
 	settings := EmbeddedSettings(policy, database)
@@ -111,8 +112,17 @@ func newGateway(owner *verifier, socket string) (*Gateway, error) {
 }
 
 func TLSConfig(cert tls.Certificate) *tls.Config {
-	return &tls.Config{MinVersion: tls.VersionTLS13, MaxVersion: tls.VersionTLS13, Certificates: []tls.Certificate{cert},
-		ClientAuth: tls.RequestClientCert, SessionTicketsDisabled: true, NextProtos: []string{"http/1.1"}}
+	ordinary := &tls.Config{MinVersion: tls.VersionTLS13, MaxVersion: tls.VersionTLS13, Certificates: []tls.Certificate{cert},
+		SessionTicketsDisabled: true, NextProtos: []string{"http/1.1"}}
+	peer := ordinary.Clone()
+	peer.ClientAuth = tls.RequestClientCert
+	ordinary.GetConfigForClient = func(hello *tls.ClientHelloInfo) (*tls.Config, error) {
+		if slices.Contains(hello.SupportedProtos, peerwire.ClientCertALPN) {
+			return peer, nil
+		}
+		return nil, nil
+	}
+	return ordinary
 }
 
 func currentPeer(state *tls.ConnectionState) ([]byte, bool) {
@@ -168,6 +178,9 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == g.metadata && r.Method == http.MethodGet {
 		w.Header().Set("Content-Type", "application/json")
 		metadata := map[string]any{"resource": g.owner.policy.Resource, "bearer_methods_supported": []string{"header"}, "scopes_supported": supportedScopes()}
+		if g.owner.brick != nil {
+			metadata["scopes_supported"] = g.owner.policy.Scopes
+		}
 		if g.owner.local == nil {
 			metadata["authorization_servers"] = []string{g.owner.policy.Issuer}
 		}

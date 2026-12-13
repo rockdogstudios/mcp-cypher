@@ -37,7 +37,7 @@ printf '\nOpenSSL libcrypto (host library): https://www.openssl.org/source/licen
 cd "$root"
 cp protocol/v1/standalone.md "$pkg/README.md"
 cp protocol/v1/RECOVERY.md deployment/{VERSION,setup.example.json} "$pkg"
-cp protocol/v1/{wire.schema.json,endpoint-migration-v1.schema.json,invitation-reference-v1.schema.json,references-v1.schema.json,black-book.md} "$pkg/protocol/v1/"
+cp protocol/v1/{wire.schema.json,endpoint-migration-v1.schema.json,invitation-reference-v1.schema.json,references-v1.schema.json,black-book.md,brick-house-oauth.md} "$pkg/protocol/v1/"
 cp transport/install-v1.json "$pkg/protocol/v1/install.json"
 mkdir "$pkg/schema"
 cp schema/{reference,key-lifecycle,inbox,black-book,invitation-ref,endpoint-migration,invitation-lifetime,events}-v1.sql "$pkg/schema/"

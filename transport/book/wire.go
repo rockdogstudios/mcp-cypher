@@ -20,6 +20,8 @@ import (
 	"strings"
 	"time"
 
+	"cypher.contact/transport/internal/peerwire"
+
 	"github.com/golang-jwt/jwt/v5"
 )
 
@@ -181,6 +183,7 @@ func (b *Book) post(ctx context.Context, endpoint, route string, p object, withK
 	if withKey {
 		i := b.identity(b.db)
 		key, der := b.currentKey(i)
+		tlsConf.NextProtos = []string{peerwire.ClientCertALPN, "http/1.1"}
 		tlsConf.Certificates = []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: key}}
 		defer clear(key)
 	}
