@@ -432,7 +432,7 @@ class Installations(unittest.TestCase):
             for width,label in [(768,"desktop"),(780,"desktop-aligned"),(390,"mobile")]:
                 variants[f"02-consumed-card-{label}-{width}.png"]=resize_card(card,width)
         elif os.environ.get("CYPHER_QR_CAPTURE_DIR"):
-            self.fail("rsvg-convert required for explicit visual acceptance")
+            self.fail("rsvg-convert required for SVG image check")
 
         # Redeem the representative card once at phone width; preview does not
         # create a relationship. The JSON and previous CY1 format remain local.
@@ -878,7 +878,7 @@ class Installations(unittest.TestCase):
         self.assertNotEqual(missing.returncode,0);self.assertEqual(old_db.read_bytes(),old_bytes)
         self.assertFalse(self.uds.exists())
 
-        # Owner-authorized new clone: old path byte-identical, same identity key and contacts.
+        # Cloned database: old path byte-identical, same identity key and contacts.
         old_identity=self.identity.copy()
         old_address=self.address; new_address=old_address+"-moved"
         new_db=self.dir/"moved.sqlite"

@@ -10,7 +10,7 @@ Cypher's native correspondence core requires SQLCipher 4.20.0 Community and refu
 | Python conformance SQLCipher module (`CYPHER_SQLCIPHER_MODULE`) | `sqlcipher3==0.6.5` CPython 3.11/3.12 manylinux x86-64 wheel | Pinned in [`conformance/storage-requirements.txt`](../conformance/storage-requirements.txt) |
 | Host build toolchain | Go 1.27 (`transport/go.mod`), `gcc`, `ar`, OpenSSL 3 (`libcrypto.so.3`), `bwrap`, Python 3.11/3.12 (`cryptography`, `jsonschema`) | — |
 
-## 1. Prepare disposable SQLCipher prerequisites
+## 1. Prepare temporary SQLCipher prerequisites
 
 ```sh
 prereqs=$(mktemp -d)
@@ -33,7 +33,7 @@ python3 -m pip install --require-hashes --no-deps --only-binary :all: \
 
 ```sh
 CYPHER_SQLCIPHER_SOURCE="$prereqs/src/sqlcipher3-0.6.5.tar.gz" \
-  ./scripts/build-correspondence "$prereqs/cypher-candidate.tar.gz"
+  ./scripts/build-correspondence "$prereqs/cypher-linux-amd64.tar.gz"
 ```
 
 `scripts/build-correspondence` verifies the sdist SHA-256, compiles `libsqlite3.a` with `-DSQLITE_HAS_CODEC=1 -DSQLITE_TEMP_STORE=2 -DSQLITE_OMIT_LOAD_EXTENSION`, applies `scripts/sqlcipher-driver.patch` to a temporary vendored copy of `github.com/mattn/go-sqlite3`, builds `cypher-gateway` with `-tags "libsqlite3 sqlite_omit_load_extension sqlite_serialize" -trimpath -buildvcs=false`, and writes a deterministic archive.
@@ -43,7 +43,7 @@ CYPHER_SQLCIPHER_SOURCE="$prereqs/src/sqlcipher3-0.6.5.tar.gz" \
 ```sh
 CYPHER_NATIVE_LIBDIR="$prereqs/native-sqlcipher" \
 CYPHER_SQLCIPHER_MODULE="$prereqs/py-sqlcipher" \
-  ./scripts/check-readiness "$prereqs/cypher-candidate.tar.gz"
+  ./scripts/check-readiness "$prereqs/cypher-linux-amd64.tar.gz"
 ```
 
 `scripts/check-readiness` runs inside `bwrap --unshare-all` with no host home, credentials, or external network:
@@ -52,10 +52,10 @@ CYPHER_SQLCIPHER_MODULE="$prereqs/py-sqlcipher" \
 - Runs all Python conformance suites (`test_reference`, `test_peer_https`, `test_storage`, `test_installations`) against the supplied archive.
 - Plain `go -C transport test ./...` without SQLCipher build tags compiles cleanly and passes all non-SQLCipher unit tests while failing closed on any SQLCipher database open (`SQLCipher native build required`).
 
-## 4. Run disposable embedded passkey browser checks (optional)
+## 4. Run embedded passkey browser checks (optional)
 
 ```sh
 CYPHER_SQLCIPHER_MODULE="$prereqs/py-sqlcipher" \
-  ./scripts/check-owner-auth "$prereqs/cypher-candidate.tar.gz" \
+  ./scripts/check-owner-auth "$prereqs/cypher-linux-amd64.tar.gz" \
   "$(command -v bun)" /path/to/playwright/node_modules /path/to/chromium
 ```

@@ -4,7 +4,7 @@ Cypher v1 is an independent peer correspondence protocol. The reference installa
 
 ## One installation, one owner
 
-Use the [agent-driven standalone guide](standalone.md), the immutable release digest, and an owner-approved server with a trusted HTTPS origin. The agent prepares private credentials and a new layout, chooses the authorized client and exact scopes, and asks for one deployment decision. The registered client initiates Brick House passkey verification and requests the exact Cypher scopes. The owner explicitly approves access, and the client stores the short-lived token privately. See the [Brick House registration and cutover guide](brick-house-oauth.md).
+Use the [standalone guide](standalone.md), the immutable release digest, and a compatible server with a trusted HTTPS origin. The agent prepares private credentials and a new layout, chooses the authorized client and exact scopes, and asks for one deployment decision. The registered client initiates Brick House passkey verification and requests the exact Cypher scopes. The owner explicitly approves access, and the client stores the short-lived token privately. See the [Brick House authentication guide](brick-house-oauth.md).
 
 | Route | Authorization |
 |---|---|

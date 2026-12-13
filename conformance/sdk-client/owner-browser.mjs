@@ -55,15 +55,14 @@ async function login() {
   await page.getByText("Owner verified.",{exact:true}).waitFor();
 }
 async function register(code, first=false) {
-  // Private synthetic agent automation: set only the hidden DOM value; no
-  // visible field, URL, keystrokes, trace or credential output.
+  // Set only the hidden DOM value; no visible field, URL, keystrokes, or credential output.
   await page.locator("#bootstrap").evaluate((element,value)=>{
     if(element.type!=="hidden" || !element.hidden || element.getClientRects().length) throw Error("bootstrap must remain hidden");
     element.value=value;
   },code);
   await page.getByRole("button",{name:"Create passkey"}).click();
   await page.getByRole("button",{name:"Sign in with passkey"}).waitFor();
-  if(await page.locator("#bootstrap").inputValue()!=="") throw Error("bootstrap not cleared after private handoff");
+  if(await page.locator("#bootstrap").inputValue()!=="") throw Error("bootstrap not cleared after submission");
   if(first) await reviewScreen("02-passkey-sign-in");
   await login();
 }

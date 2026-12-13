@@ -1,4 +1,3 @@
-// One optical language: the room arch, two seats, a purposeful threshold.
 export function RoomMark() @{
   <svg class="mark" viewBox="0 0 40 40" aria-hidden="true" fill="none">
     <path d="M5 34V20C5 11.7 11.7 5 20 5s15 6.7 15 15v14" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/>

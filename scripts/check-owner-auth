@@ -1,5 +1,5 @@
 #!/bin/sh
-# Native passkey acceptance in a disposable offline namespace, using an
+# Native passkey check in an isolated offline namespace, using an
 # explicit locally installed Bun, Playwright module, and Chromium executable.
 set -eu
 if [ "$#" -lt 4 ] || [ "$#" -gt 6 ]; then

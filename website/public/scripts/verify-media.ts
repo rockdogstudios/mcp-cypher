@@ -34,8 +34,8 @@ export function verifyMedia() {
     assert.deepEqual(pngSize(original),[1536,1024]);
     assert.equal(original.length,master.bytes);
   } else {
-    assert(!process.env.CYPHER_REQUIRE_MASTER,'Exact local master required for this review');
-    console.log('Local original not present in public checkout; verifying pinned derivative bytes.');
+    assert(!process.env.CYPHER_REQUIRE_MASTER,'Local source image required when CYPHER_REQUIRE_MASTER is set');
+    console.log('Verifying pinned derivative bytes.');
   }
   assert.deepEqual([master.width,master.height],[1536,1024]);
   assert.deepEqual(manifest.derivatives.map((entry: {width:number})=>entry.width),[600,900,1536]);

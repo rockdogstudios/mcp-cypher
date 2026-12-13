@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Optional local review: independently decode the QR from actual browser screenshots.
+"""Optional local check: independently decode the QR from browser screenshots.
 
-Requires existing ffmpeg and libzbar on the review host; not a build or runtime dependency.
+Requires ffmpeg and libzbar locally; not a build or runtime dependency.
 No network, real invitation, key, or token is used.
 """
 import ctypes as C
