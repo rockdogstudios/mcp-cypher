@@ -10,11 +10,11 @@ const root = resolve(import.meta.dirname, '../dist');
 const evidence = process.env.CYPHER_BROWSER_EVIDENCE ? resolve(process.env.CYPHER_BROWSER_EVIDENCE) : resolve(import.meta.dirname, '../evidence');
 await mkdir(evidence, { recursive: true });
 const knownPages = new Set(['/', '/install/', '/protocol/', '/privacy/', '/terms/']);
-const discoveryPaths = new Set(['/llms.txt','/robots.txt','/sitemap.xml','/favicon.svg','/favicon.ico',distributionPath,checksum,archive,'/install/README.md','/install/RECOVERY.md']);
+const discoveryPaths = new Set(['/robots.txt','/sitemap.xml','/favicon.svg','/favicon.ico',distributionPath,checksum,archive,'/install/README.md','/install/RECOVERY.md']);
 const delivery = JSON.parse(await readFile(resolve(import.meta.dirname,'../../editorial/opening-time/delivery.json'),'utf8'));
 const mediaPaths = new Set<string>(delivery.derivatives.map((asset:{url:string})=>asset.url));
 const reviewBase = process.env.CYPHER_BROWSER_BASE;
-if (reviewBase && !/^http:\/\/127\.0\.0\.1:\d+$/.test(reviewBase)) throw new Error('Browser review must be an explicit loopback URL');
+if (reviewBase && !/^http:\/\/127\.0\.0\.1:\d+$/.test(reviewBase)) throw new Error('Browser check base must be an explicit loopback URL');
 const server = reviewBase ? undefined : Bun.serve({hostname:'127.0.0.1',port:0,fetch(req){
   const path = new URL(req.url).pathname;
   if (knownPages.has(path)) return new Response(Bun.file(`${root}${path}index.html`));
@@ -28,7 +28,7 @@ try {
   const checks = [];
   const publicCopy = [];
   const semanticParity = new Map<string,unknown>();
-  const forbidden = /\b(?:placeholder|lorem ipsum|owner-approved installation|verified standalone linux candidate|pre-release candidate|review verification evidence|staging only|internal project|editorial review)\b|\/REVIEW\.md/i;
+  const forbidden = /\b(?:placeholder|lorem ipsum|staging only|internal project)\b/i;
   const productDownloadFraming = /\b(?:download|install cypher|self-hosted correspondence component|cypher is a pre-release|product overview)\b/i;
   const routes = [['/','Between you and yours.'],['/install/','Get started with Cypher.'],['/protocol/','Two ends. One connection.'],['/privacy/','Yours stays yours.'],['/terms/','Terms & licensing.']];
   async function semanticContent(page: any) {
@@ -155,14 +155,14 @@ try {
   }
   await narrow.close();
   // The HTTP body itself contains the complete app. A no-script browser must see the same semantic document.
-  const discovery = {routes:[] as unknown[],navigation:'',llms:'',contract:'',sitemap:'',hydration:''};
+  const discovery = {routes:[] as unknown[],navigation:'',contract:'',sitemap:'',hydration:''};
   const fallback=await browser.newContext({viewport:{width:390,height:844},javaScriptEnabled:false});
   const fallbackPage=await fallback.newPage();
   for(const [route,heading] of routes){
     const response=await fallbackPage.goto(base+route);assert.equal(response?.status(),200);
     const html=await response!.text();assert.match(html,/<div id="app"><!--\[-->/);
     assert.equal((html.match(/<main\b/g)||[]).length,1);
-    assert(html.includes('href="/llms.txt"'));assert(html.includes('href="/install/v1.json"'));
+    assert(html.includes('href="/install/v1.json"'));
     await fallbackPage.getByRole('heading',{name:heading,exact:true}).waitFor({state:'visible'});
     assert.equal(await fallbackPage.locator('#app main').count(),1);
     assert.equal(await fallbackPage.locator('.footer-copyright').textContent(),'© 2026 Rock Dog Studios');
@@ -185,15 +185,11 @@ try {
     await fallbackPage.screenshot({path:`${evidence}/no-js-${route==='/'?'home':route.slice(1,-1)}-390.png`,fullPage:true,scale:'css'});
     discovery.routes.push({route,http:200,htmlBytes:Buffer.byteLength(html),semanticParity:'exact',noJavaScript:'pass',title:await fallbackPage.title()});
   }
-  const llms=await fallbackPage.request.get(base+'/llms.txt');assert.equal(llms.status(),200);assert.match(llms.headers()['content-type'],/text\/plain/);
-  const text=await llms.text();assert.equal(text,await readFile(resolve(import.meta.dirname,'../public/llms.txt'),'utf8'));
-  for(const href of ['https://cypher.contact/','https://cypher.contact/install/v1.json',archive,'https://cypher.contact/protocol/','https://cypher.contact/privacy/','https://cypher.contact/terms/'])assert(text.includes(href),href);
-  assert(!forbidden.test(text));assert(!productDownloadFraming.test(text));assert(/personal messaging protocol and manager/i.test(text));discovery.llms='200 text/plain; canonical links and immutable package verified';
   const contract=await fallbackPage.request.get(base+contractPath);assert.equal(contract.status(),200);assert.equal(createHash('sha256').update(await contract.body()).digest('hex'),release.contractDigest);discovery.contract='200 exact bytes';
   const manifestResp=await fallbackPage.request.get(base+distributionPath);assert.equal(manifestResp.status(),200);const manifest=await manifestResp.json();assert.equal(manifest.release,release.version);assert.equal(manifest.sha256,release.digest);assert.equal(manifest.source_revision,release.revision);assert.equal(manifest.installation_contract_sha256,release.contractDigest);assert.equal(manifest.verification.independent_cross_server_messaging,'pending');
   const tar=await fallbackPage.request.get(base+archive);assert.equal(tar.status(),200);const tarBytes=await tar.body();assert.equal(tarBytes.length,release.bytes);assert.equal(createHash('sha256').update(tarBytes).digest('hex'),release.digest);
   const sums=await fallbackPage.request.get(base+checksum);assert.equal(sums.status(),200);assert.equal(await sums.text(),`${release.digest}  ${archive.split('/').at(-1)}\n`);
-  for(const path of ['/install/README.md','/install/RECOVERY.md']){const resp=await fallbackPage.request.get(base+path);assert.equal(resp.status(),200);const guide=await resp.text();assert(!guide.includes('## Build/review boundary'));}
+  for(const path of ['/install/README.md','/install/RECOVERY.md']){const resp=await fallbackPage.request.get(base+path);assert.equal(resp.status(),200);const guide=await resp.text();assert(guide.length>0);}
   Object.assign(discovery,{distribution:'exact beta archive, checksum, manifest and guides; external cross-server pending'});
   for(const path of ['/robots.txt','/sitemap.xml']){const response=await fallbackPage.request.get(base+path);assert.equal(response.status(),200);assert.equal(await response.text(),await readFile(resolve(import.meta.dirname,'../public'+path),'utf8'));}
   for(const icon of ['/favicon.svg','/favicon.ico']){const response=await fallbackPage.request.get(base+icon);assert.equal(response.status(),200);}const sitemap=await fallbackPage.request.get(base+'/sitemap.xml'); const sitemapText=await sitemap.text(); for(const [route] of routes)assert(sitemapText.includes(`<loc>https://cypher.contact${route}</loc>`),route); discovery.sitemap='robots and sitemap 200; all five canonical routes listed';

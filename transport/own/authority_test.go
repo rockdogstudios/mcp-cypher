@@ -48,8 +48,7 @@ func formRequest(a *Authority, path string, form url.Values) *httptest.ResponseR
 }
 func issue(t *testing.T, a *Authority, client string) tokens {
 	t.Helper()
-	// Storage/provider integration test. The distinct browser acceptance test
-	// exercises real owner authentication and consent instead of this fixture.
+	// Storage and provider integration test.
 	verifier := base64.RawURLEncoding.EncodeToString(randomBytes(t))
 	challenge := sha256.Sum256([]byte(verifier))
 	form := url.Values{"client_id": {client}, "redirect_uri": {"https://agent.example.invalid/callback"}, "response_type": {"code"}, "code_challenge": {base64.RawURLEncoding.EncodeToString(challenge[:])}, "code_challenge_method": {"S256"}, "scope": {"identity.read"}, "state": {randomID()}, "resource": {a.settings.Resource}}
@@ -242,7 +241,7 @@ func TestBindingAndLocalAdministration(t *testing.T) {
 	}
 }
 
-// Visual resources are static, same-origin and use the approved asset bytes.
+// Visual resources are static and same-origin.
 func TestOwnerVisualResources(t *testing.T) {
 	a := new(Authority)
 	tests := []struct {

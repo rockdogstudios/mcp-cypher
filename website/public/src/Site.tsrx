@@ -45,10 +45,10 @@ function Install() @{
     <section class="document-section" aria-labelledby="release-title">
       <h2 id="release-title">Implementation <em>{release.version}</em></h2>
       <a class="threshold-link" href={archive}>Implementation archive <ThresholdArrow /></a>
-      <p>Owner-approved clients can subscribe to real-time events and replay retained metadata.</p><p class="digest-label">SHA-256 (archive)</p><code class="digest">{release.digest}</code>
+      <p>Authorized clients can subscribe to real-time events and replay retained metadata.</p><p class="digest-label">SHA-256 (archive)</p><code class="digest">{release.digest}</code>
       <div class="actions"><button class="text-link js-only" type="button" onClick={() => copy(release.digest,'SHA-256')}>Copy digest</button><a class="text-link" href={checksum}>Published checksum</a><a class="text-link" href={source('protocol/v1/black-book.md#owner-event-subscriptions')}>Event subscriptions</a></div>
     </section>
-    <section class="document-section"><h2>Host requirements</h2><ul><li>Linux amd64, glibc 2.38+ and OpenSSL 3. No separate database service for a fresh installation.</li><li>Trusted HTTPS and original TLS 1.3 peer certificate proof.</li><li>Private encrypted storage, protected credentials and owner-approved scopes.</li></ul><div class="actions"><a class="text-link" href="/install/README.md">Installation guide</a><a class="text-link" href="/install/RECOVERY.md">Recovery and migration</a></div></section>
+    <section class="document-section"><h2>Host requirements</h2><ul><li>Linux amd64, glibc 2.38+ and OpenSSL 3. No separate database service for a fresh installation.</li><li>Trusted HTTPS and original TLS 1.3 peer certificate proof.</li><li>Private encrypted storage, protected credentials and authorized scopes.</li></ul><div class="actions"><a class="text-link" href="/install/README.md">Installation guide</a><a class="text-link" href="/install/RECOVERY.md">Recovery and migration</a></div></section>
   </main>
 }
 function Protocol() @{

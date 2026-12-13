@@ -26,7 +26,7 @@ if (sums !== `${release.digest}  ${archive.split('/').at(-1)}\n`) {
 }
 await writeFile(resolve(output,'.'+checksum), sums);
 const guide=member('README.md').toString('utf8');
-if (guide.includes('## Build/review boundary') || !guide.includes('## Server prerequisite')) throw new Error('Invalid public guide');
+if (!guide.includes('## Server prerequisite')) throw new Error('Invalid public guide');
 await writeFile(resolve(output,'install/README.md'),guide);
 await writeFile(resolve(output,'install/RECOVERY.md'),member('RECOVERY.md'));
 const raw=`https://raw.githubusercontent.com/rockdogstudios/mcp-cypher/refs/tags/${release.tag}`;

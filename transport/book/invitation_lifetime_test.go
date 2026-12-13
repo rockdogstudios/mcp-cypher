@@ -54,7 +54,7 @@ func TestInvitationLifetimeAndMigration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Create a disposable encrypted database with the original pinned .3 schema.
+	// Create an encrypted test database with the beta.3 schema.
 	oldRoot := t.TempDir()
 	for _, dir := range []string{"schema", "protocol/v1"} {
 		if err = os.MkdirAll(filepath.Join(oldRoot, dir), 0700); err != nil {

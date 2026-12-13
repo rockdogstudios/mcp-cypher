@@ -1,4 +1,4 @@
-// Public derivatives of the exact owner-selected A01 master; no live media connector.
+// Responsive WebP derivatives for the home page image.
 export const recordRoom = {
   src: '/media/record-room-1536.webp',
   srcset: '/media/record-room-600.webp 600w, /media/record-room-900.webp 900w, /media/record-room-1536.webp 1536w',

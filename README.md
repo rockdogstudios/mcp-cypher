@@ -8,4 +8,4 @@ Personal messaging protocol and manager. One independently owned identity, encry
 
 Installation and contact enrollment require owner consent. Dependency notices are included in the archive. No project-wide open-source license has been declared for this release.
 
-[Brick House OAuth integration candidate](protocol/v1/brick-house-oauth.md) for the next release.
+[Brick House OAuth authentication](protocol/v1/brick-house-oauth.md).

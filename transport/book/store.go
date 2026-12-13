@@ -1,4 +1,4 @@
-// Package book is the native, independently rebuilt Cypher correspondence engine.
+// Package book implements the Cypher correspondence engine.
 // It owns no authorization server, network directory or external storage.
 package book
 

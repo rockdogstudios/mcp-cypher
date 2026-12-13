@@ -10,7 +10,7 @@ The issuer operator registers the client with its exact HTTPS callback and resou
 
 ## Set up or switch the gateway
 
-This example uses a synthetic binding. The fields belong in `Owner` in `gateway.json`, or `owner` in a new setup manifest.
+Example `Owner` fields for `gateway.json`, or `owner` in a new setup manifest:
 
 ```json
 {
@@ -26,10 +26,10 @@ This example uses a synthetic binding. The fields belong in `Owner` in `gateway.
 }
 ```
 
-`-setup` fills in the mode, issuer and introspection endpoint when omitted. Supply the issued introspection credential in the protected credential directory as `brick-house-reader-secret`. The packaged service reads it from `/etc/credstore.encrypted/cypher-brick-house-reader-secret`. Keep the client’s credential with the OAuth client. For a migration, retain the existing `Database`, `OwnerID`, `Listen`, TLS and signing credentials. Remove `AuthDatabase` from the candidate config and keep the prior configuration and auth state available for rollback.
+`-setup` fills in the mode, issuer and introspection endpoint when omitted. Supply the issued introspection credential in the protected credential directory as `brick-house-reader-secret`. The packaged service reads it from `/etc/credstore.encrypted/cypher-brick-house-reader-secret`. Keep the client’s credential with the OAuth client. For a migration, retain the existing `Database`, `OwnerID`, `Listen`, TLS and signing credentials. Remove `AuthDatabase` from the updated config and keep the prior configuration and auth state available for rollback.
 
 Cypher sends `POST /introspect` with the reader's `client_secret_basic` credentials. The issuer returns an active `at+jwt` access grant with its exact issuer, audience, subject, client ID, token ID, times and scopes. `openid` establishes identity, while Cypher operations require their own granted scopes. Cypher validates the five-minute lifetime and local scope ceiling at each protected read, including event stream replay. Issuer unavailability returns HTTP 503 for owner requests. Peer requests use their original certificate and signed-operation checks.
 
-## Verify before cutover
+## Verification
 
-Confirm issuer discovery, the approved HTTPS callback and audience, a scoped access grant, the real owner's pairwise subject and the existing Record Room presentation on login and consent. Verify scoped MCP discovery and an authorized read, then revoke the grant and confirm the next protected read fails. A registration limited to `openid` cannot grant access to Cypher operations. Upgrade peer clients that need to present a certificate to the new gateway so they send the `cypher-peer/1` ALPN marker. Preserve the pre-cutover artifact and config for rollback.
+Confirm issuer discovery, the approved HTTPS callback and audience, a scoped access grant, the owner's pairwise subject and the Record Room presentation on login and consent. Verify scoped MCP discovery and an authorized read, then revoke the grant and confirm the next protected read fails. A registration limited to `openid` cannot grant access to Cypher operations. Upgrade peer clients that need to present a certificate to the new gateway so they send the `cypher-peer/1` ALPN marker. Preserve the previous binary and config for rollback.

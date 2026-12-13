@@ -46,7 +46,7 @@ var ownerTools = map[string]ownerTool{
 	"approve":           {"contacts.manage", "Approve the exact claimant after the owner's review.", []string{"relationship_id", "claimant"}, nil},
 	"register":          {"contacts.manage", "Deliver or retry a reciprocal registration.", []string{"relationship_id"}, nil},
 	"block":             {"contacts.manage", "Block this relationship and cancel queued deliveries.", []string{"relationship_id"}, nil},
-	"deliver-endpoint":  {"contacts.manage", "Deliver an owner-authorized signed endpoint migration notice to an existing contact.", []string{"relationship_id", "endpoint_epoch"}, nil},
+	"deliver-endpoint":  {"contacts.manage", "Deliver a signed endpoint migration notice to an existing contact.", []string{"relationship_id", "endpoint_epoch"}, nil},
 	"deliver-rotation":  {"contacts.manage", "Deliver a committed local key rotation to one contact.", []string{"relationship_id", "key_version"}, nil},
 	"profile":           {"profiles.write", "Submit an attributed edit to one shared contact profile.", []string{"relationship_id", "id", "base_revision", "name", "description"}, nil},
 	"note":              {"notes.write", "Save an owner-private note about this contact.", []string{"relationship_id", "text"}, nil},

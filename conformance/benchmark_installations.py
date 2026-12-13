@@ -1,6 +1,6 @@
-"""Same-host, two synthetic installed owners. No production state or benchmark estimates.
+"""Same-host, two-owner transport benchmark.
 
-Run inside the offline namespace, with the exact candidate supplied by the supervisor.
+Run inside the offline namespace against the packaged archive.
 This measures a token/issuer-based transport workload, not physical passkey or human time.
 """
 import json

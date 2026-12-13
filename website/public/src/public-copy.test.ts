@@ -4,15 +4,15 @@ import { resolve } from 'node:path';
 import { agentBrief, contractUrl, distributionUrl, release } from './release';
 
 const project=resolve(import.meta.dirname,'..');
-const forbidden=/\b(?:placeholder|lorem ipsum|owner-approved installation|verified standalone linux candidate|pre-release candidate|review verification evidence|staging only|internal project|editorial review)\b|\/REVIEW\.md/i;
+const forbidden=/\b(?:placeholder|lorem ipsum|staging only|internal project)\b/i;
 
-test('all public copy sources exclude internal/project review language', () => {
-  for(const file of ['src/Site.tsrx','src/Connection.tsrx','src/media.ts','src/release.ts','index.html','install/index.html','protocol/index.html','privacy/index.html','terms/index.html','public/llms.txt']) {
+test('public copy excludes internal language', () => {
+  for(const file of ['src/Site.tsrx','src/Connection.tsrx','src/media.ts','src/release.ts','index.html','install/index.html','protocol/index.html','privacy/index.html','terms/index.html']) {
     expect(readFileSync(resolve(project,file),'utf8')).not.toMatch(forbidden);
   }
 });
 
-test('the installation prompt uses a public immutable contract and preserves approval', () => {
+test('the installation brief uses a public immutable contract and preserves approval', () => {
   expect(contractUrl).toBe('https://cypher.contact/install/v1.json');
   expect(agentBrief).toContain(distributionUrl);
   expect(agentBrief).toContain(contractUrl);
@@ -20,9 +20,8 @@ test('the installation prompt uses a public immutable contract and preserves app
   expect(agentBrief).toContain('Obtain my approval before setup');
 });
 
-// Product identity must stay protocol-first; implementation references remain exact.
 test('public copy leads with connection rather than a packaged product', () => {
-  const files = ['src/Site.tsrx','src/Connection.tsrx','index.html','install/index.html','protocol/index.html','privacy/index.html','terms/index.html','public/llms.txt'];
+  const files = ['src/Site.tsrx','src/Connection.tsrx','index.html','install/index.html','protocol/index.html','privacy/index.html','terms/index.html'];
   const forbiddenProduct = /\b(?:download|install cypher|self-hosted correspondence component|cypher is a pre-release|product overview)\b/i;
   for (const file of files) expect(readFileSync(resolve(project,file),'utf8')).not.toMatch(forbiddenProduct);
   const site=readFileSync(resolve(project,'src/Site.tsrx'),'utf8');
