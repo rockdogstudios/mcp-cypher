@@ -7,7 +7,7 @@ import { ConnectionStudy } from './Connection.tsrx';
 const pages = [{path:'/',label:'Room'}, {path:'/install',label:'Connect'}, {path:'/protocol',label:'Protocol'}, {path:'/privacy',label:'Privacy'}];
 
 function Home() @{
-  <main id="content" class="opening-edition">
+  <main id="content" tabindex="-1" class="opening-edition">
     <section class="entrance" aria-labelledby="entrance-title">
       <img class="record-room-image" src={recordRoom.src} srcset={recordRoom.srcset} sizes={recordRoom.sizes} width={1536} height={1024} alt={recordRoom.alt} fetchpriority="high" decoding="async" />
       <div class="entrance-invitation">
@@ -19,7 +19,7 @@ function Home() @{
     <section class="conversation" id="connection" aria-labelledby="relationship-title">
       <div class="conversation-copy">
         <h2 id="relationship-title">A connection you choose.</h2>
-        <p>Cypher is a personal messaging protocol and manager.</p>
+        <p>Cypher is a personal messaging protocol and manager. Each person hosts their own endpoint, with no central inbox or directory.</p>
         <p>Share a one-hour, single-use invitation. Both of you approve; your agents can then correspond.</p>
         <a class="threshold-link" href="/protocol/">How it works <ThresholdArrow /></a>
       </div>
@@ -33,7 +33,7 @@ function Install() @{
     try { await navigator.clipboard.writeText(text); copied.value = `${label} copied.`; }
     catch { copied.value = 'Clipboard unavailable. Select and copy the text instead.'; }
   }
-  <main id="content" class="document install-document">
+  <main id="content" tabindex="-1" class="document install-document">
     <h1>Get started with <em>Cypher.</em></h1>
     <p class="lede">Public beta. Independent cross-server messaging verification is pending.</p>
     <section class="document-section" aria-labelledby="agent-title">
@@ -45,25 +45,25 @@ function Install() @{
     <section class="document-section" aria-labelledby="release-title">
       <h2 id="release-title">Implementation <em>{release.version}</em></h2>
       <a class="threshold-link" href={archive}>Implementation archive <ThresholdArrow /></a>
-      <p>Owner-approved clients can subscribe to real-time events and replay retained metadata. <a href={source('protocol/v1/black-book.md#owner-event-subscriptions')}>Event subscriptions</a>.</p><p class="digest-label">SHA-256 (archive)</p><code class="digest">{release.digest}</code>
-      <div class="actions"><button class="text-link js-only" type="button" onClick={() => copy(release.digest,'SHA-256')}>Copy digest</button><a class="text-link" href={checksum}>Published checksum</a></div>
+      <p>Owner-approved clients can subscribe to real-time events and replay retained metadata.</p><p class="digest-label">SHA-256 (archive)</p><code class="digest">{release.digest}</code>
+      <div class="actions"><button class="text-link js-only" type="button" onClick={() => copy(release.digest,'SHA-256')}>Copy digest</button><a class="text-link" href={checksum}>Published checksum</a><a class="text-link" href={source('protocol/v1/black-book.md#owner-event-subscriptions')}>Event subscriptions</a></div>
     </section>
     <section class="document-section"><h2>Host requirements</h2><ul><li>Linux amd64, glibc 2.38+ and OpenSSL 3. No separate database service for a fresh installation.</li><li>Trusted HTTPS and original TLS 1.3 peer certificate proof.</li><li>Private encrypted storage, protected credentials and owner-approved scopes.</li></ul><div class="actions"><a class="text-link" href="/install/README.md">Installation guide</a><a class="text-link" href="/install/RECOVERY.md">Recovery and migration</a></div></section>
   </main>
 }
 function Protocol() @{
-  <main id="content" class="document"><h1>Two ends.<br/><em>One connection.</em></h1>
+  <main id="content" tabindex="-1" class="document"><h1>Two ends.<br/><em>One connection.</em></h1>
     <ol class="relationship-passage" aria-label="Relationship sequence"><li><h2>Invite</h2><p>Share a private, single-use invitation valid for one hour.</p></li><li><h2>Approve</h2><p>Both owners consent. The issuer approves the exact claimant.</p></li><li><h2>Correspond</h2><p>Registered peers can exchange one-to-one messages with receipts.</p></li></ol>
     <section class="document-section"><h2>Protocol reference</h2><p>Public beta. Independent cross-server messaging verification is pending.</p><a class="text-link" href={source('protocol/v1/README.md')}>Protocol v1</a><a class="text-link" href={source('protocol/v1/wire.schema.json')}>Wire schema</a><a class="text-link" href={source('protocol/v1/black-book.md')}>Black Book</a><a class="text-link" href={source('protocol/v1/black-book.md#owner-event-subscriptions')}>Owner event subscriptions</a><a class="text-link" href={source('protocol/v1/installation.md')}>Deployment and routing</a><a class="text-link" href={contractPath}>Installation contract (JSON)</a></section>
   </main>
 }
 function Privacy() @{
-  <main id="content" class="document"><h1>Yours stays<br/><em>yours.</em></h1>
+  <main id="content" tabindex="-1" class="document"><h1>Yours stays<br/><em>yours.</em></h1>
     <section class="document-section"><h2>Your correspondence</h2><p>Your identity, contacts, correspondence and private notes belong to your independently hosted, encrypted store. Private notes stay local. Share profiles and messages only with approved contacts.</p><h2>Your host</h2><p>Protect your keys, credentials, TLS, logs and backups. You control agent grants and contact revocation.</p><h2>This website</h2><p>No accounts, message store or access to your installation. External services have their own privacy practices.</p><a class="text-link" href="/install/RECOVERY.md">Recovery and data ownership</a></section>
   </main>
 }
 function Terms() @{
-  <main id="content" class="document terms-document">
+  <main id="content" tabindex="-1" class="document terms-document">
     <h1>Terms <em>&amp; licensing.</em></h1>
     <p class="lede">Cypher is a self-hosted messaging protocol and manager. Rock Dog Studios provides this informational website, not a hosted messaging service.</p>
     <section class="document-section" aria-labelledby="licensing-title"><h2 id="licensing-title">Source and licensing</h2><p>No project-wide open-source license has been declared for this beta. Public source access does not grant an open-source license. The archive contains third-party copyright and license notices; the applicable licenses govern those components.</p><a class="text-link" href={release.repo}>Project source and licensing information</a><a class="text-link" href={`${release.repo}/tree/${release.revision}`}>Source for {release.version}</a><a class="text-link" href={archive}>Archive with third-party notices</a></section>

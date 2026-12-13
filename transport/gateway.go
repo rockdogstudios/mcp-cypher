@@ -131,6 +131,7 @@ func currentPeer(state *tls.ConnectionState) ([]byte, bool) {
 
 func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
 	if r.TLS == nil || r.TLS.Version != tls.VersionTLS13 || r.TLS.DidResume || !strings.EqualFold(r.Host, g.host) ||
 		r.URL.EscapedPath() != r.URL.Path {
 		http.Error(w, "invalid endpoint", 400)

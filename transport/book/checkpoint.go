@@ -255,13 +255,15 @@ func (a admin) restore() (string, error) {
 		return "", e
 	}
 	defer clear(key)
-	b, e := a.open(filepath.Join(dir, "owner.sqlite"), key, true)
-	if e != nil {
-		return "", e
-	}
-	defer b.Close()
+	ownerPath := filepath.Join(dir, "owner.sqlite")
+	var b *Book
 	switch {
 	case bytes.HasPrefix(payload, []byte(snapshotPrefix)) && len(payload) > len(snapshotPrefix)+32:
+		b, e = a.open(ownerPath, key, true)
+		if e != nil {
+			return "", e
+		}
+		defer b.Close()
 		data := payload[len(snapshotPrefix):]
 		path := filepath.Join(dir, "snapshot")
 		if e = os.WriteFile(path, data[32:], 0600); e == nil {
@@ -271,7 +273,14 @@ func (a admin) restore() (string, error) {
 			e = os.Remove(path)
 		}
 	case bytes.HasPrefix(payload, []byte(sqliteHeader)):
-		e = importLegacyImage(filepath.Join(dir, "owner.sqlite"), key, payload)
+		// Populate the encrypted file before opening it under flock so no two
+		// SQLite connections hold the same path concurrently.
+		if e = importLegacyImage(ownerPath, key, payload); e == nil {
+			b, e = a.open(ownerPath, key, false)
+			if e == nil {
+				defer b.Close()
+			}
+		}
 	default:
 		return "", errors.New("invalid checkpoint envelope")
 	}
@@ -303,6 +312,11 @@ func (a admin) restore() (string, error) {
 	if e = b.db.Close(); e != nil {
 		return "", e
 	}
+	b.db = nil
+	if e = b.lock.Close(); e != nil {
+		return "", e
+	}
+	b.lock = nil
 	success = true
 	return dir, nil
 }

@@ -27,6 +27,7 @@ test('public copy leads with connection rather than a packaged product', () => {
   for (const file of files) expect(readFileSync(resolve(project,file),'utf8')).not.toMatch(forbiddenProduct);
   const site=readFileSync(resolve(project,'src/Site.tsrx'),'utf8');
   expect(site).toContain('personal messaging protocol and manager');
+  expect(site).toContain('no central inbox or directory');
   expect(site).toContain('Connect with Cypher');
   expect(site).toContain('Get started with');
   expect(site).toContain('Implementation archive');

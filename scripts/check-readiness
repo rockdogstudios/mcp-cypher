@@ -3,13 +3,21 @@
 # or credentials are mounted. Failure to establish isolation stops the check.
 set -eu
 project=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+if [ "$#" -gt 1 ]; then echo "Usage: check-readiness [candidate.tar.gz]" >&2; exit 2; fi
+if [ "${CYPHER_GO_ONLY:-}" != 1 ] && [ -z "${CYPHER_SQLCIPHER_MODULE:-}" ]; then
+    echo "Missing CYPHER_SQLCIPHER_MODULE: install pinned sqlcipher3==0.6.5 from conformance/storage-requirements.txt into an isolated directory and pass CYPHER_SQLCIPHER_MODULE=/path/to/dir (see scripts/README.md)." >&2
+    exit 2
+fi
+if [ "${CYPHER_PYTHON_ONLY:-}" != 1 ] && [ "${CYPHER_BENCHMARK_ONLY:-}" != 1 ] && [ -z "${CYPHER_NATIVE_LIBDIR:-}" ]; then
+    echo "Missing CYPHER_NATIVE_LIBDIR: compile pinned SQLCipher 4.20.0 (SHA-256 368a77f1bc8f6a5b88a7b0774bcf681dc8127511948727a359223629efd9d634) with scripts/build-sqlcipher-lib and pass CYPHER_NATIVE_LIBDIR=/path/to/dir (see scripts/README.md)." >&2
+    exit 2
+fi
 goroot=$(go -C "$project/transport" env GOROOT)
 inputs=$(mktemp -d)
 trap 'rm -rf -- "$inputs"' EXIT
 cp -R "$project/transport" "$inputs/transport"
 GOPROXY=off "$goroot/bin/go" -C "$inputs/transport" mod vendor
 # Optional review inputs must be explicit. Only those files enter the namespace.
-if [ "$#" -gt 1 ]; then echo "Usage: check-readiness [candidate.tar.gz]" >&2; exit 2; fi
 if [ "$#" -eq 1 ]; then
     candidate=$(realpath -e -- "$1")
     set -- --ro-bind "$candidate" /review/candidate.tar.gz --setenv CYPHER_REVIEW_CANDIDATE /review/candidate.tar.gz
@@ -35,6 +43,9 @@ fi
 if [ -n "${CYPHER_SQLCIPHER_MODULE:-}" ]; then
     driver=$(realpath -e -- "$CYPHER_SQLCIPHER_MODULE")
     set -- "$@" --ro-bind "$driver" /review/sqlcipher --setenv PYTHONPATH /review/sqlcipher
+elif [ "${CYPHER_GO_ONLY:-}" != 1 ]; then
+    echo "Missing CYPHER_SQLCIPHER_MODULE: install pinned sqlcipher3==0.6.5 from conformance/storage-requirements.txt into an isolated directory and pass CYPHER_SQLCIPHER_MODULE=/path/to/dir (see scripts/README.md)." >&2
+    exit 2
 fi
 if [ "${CYPHER_PYTHON_ONLY:-}" = 1 ]; then
     set -- "$@" --setenv CYPHER_PYTHON_ONLY 1
@@ -44,9 +55,16 @@ if [ "${CYPHER_BENCHMARK_ONLY:-}" = 1 ]; then
 fi
 if [ -n "${CYPHER_NATIVE_LIBDIR:-}" ]; then
     native=$(realpath -e -- "$CYPHER_NATIVE_LIBDIR")
+    if [ ! -f "$native/libsqlite3.a" ] || [ ! -f "$native/sqlite3.h" ]; then
+        echo "Invalid CYPHER_NATIVE_LIBDIR: expected libsqlite3.a and sqlite3.h built via scripts/build-sqlcipher-lib (see scripts/README.md)." >&2
+        exit 2
+    fi
     # Only the pinned, temporarily vendored driver source is patched.
     patch -s -d "$inputs/transport" -p1 < "$project/scripts/sqlcipher-driver.patch"
     set -- "$@" --ro-bind "$native" /review/native-sqlcipher --ro-bind /usr/include /usr/include --ro-bind /usr/libexec /usr/libexec --setenv CYPHER_NATIVE_GO 1
+elif [ "${CYPHER_PYTHON_ONLY:-}" != 1 ] && [ "${CYPHER_BENCHMARK_ONLY:-}" != 1 ]; then
+    echo "Missing CYPHER_NATIVE_LIBDIR: compile pinned SQLCipher 4.20.0 (SHA-256 368a77f1bc8f6a5b88a7b0774bcf681dc8127511948727a359223629efd9d634) with scripts/build-sqlcipher-lib and pass CYPHER_NATIVE_LIBDIR=/path/to/dir (see scripts/README.md)." >&2
+    exit 2
 fi
 if [ "${CYPHER_GO_ONLY:-}" = 1 ]; then
     set -- "$@" --setenv CYPHER_GO_ONLY 1

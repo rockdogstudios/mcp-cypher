@@ -1,6 +1,7 @@
 package book
 
 import (
+	"context"
 	"crypto/hmac"
 	"database/sql"
 	"encoding/base64"
@@ -227,7 +228,7 @@ func (b *Book) receiveMessage(m object, der []byte, now int64, kind string) obje
 		return ack
 	})
 }
-func (b *Book) deliver(id string) object {
+func (b *Book) deliver(ctx context.Context, id string) object {
 	r := required(b.db, "SELECT m.envelope,o.state FROM messages m JOIN outbox o ON o.message_id=m.id WHERE m.id=? AND m.direction='outbound'", id)
 	check(isOne(text(r, "state"), "queued", "acknowledged"))
 	if text(r, "state") == "queued" {
@@ -238,7 +239,7 @@ func (b *Book) deliver(id string) object {
 		if text(m, "type") == "reference_message" {
 			route = "reference-messages"
 		}
-		ack := b.post(text(c, "peer_endpoint"), route, m, true)
+		ack := b.post(ctx, text(c, "peer_endpoint"), route, m, true)
 		b.validate(ack, "ack")
 		check(text(ack, "message_id") == id && text(ack, "relationship_id") == rid && text(ack, "sender_id") == text(c, "peer_id") && text(ack, "recipient_id") == b.owner)
 		b.tx(func(q *sql.Tx) object {
@@ -287,7 +288,7 @@ func (b *Book) profile(p object, der []byte, now int64, owner bool) object {
 		return p
 	})
 }
-func (b *Book) ownerProfile(p object, now int64) object {
+func (b *Book) ownerProfile(ctx context.Context, p object, now int64) object {
 	rid := text(p, "relationship_id")
 	c := b.contact(b.db, rid, "active")
 	m := copyObject(p)
@@ -299,7 +300,7 @@ func (b *Book) ownerProfile(p object, now int64) object {
 	if issuer {
 		b.profile(m, nil, now, true)
 	}
-	result := b.post(text(c, "peer_endpoint"), "profiles", m, true)
+	result := b.post(ctx, text(c, "peer_endpoint"), "profiles", m, true)
 	check(same(result, m))
 	if !issuer {
 		der := blob(required(b.db, "SELECT certificate FROM contact_certificates WHERE contact_id=?", rid), "certificate")
@@ -357,14 +358,14 @@ func (b *Book) resources(p object) object {
 	}
 	return paged(r, l)
 }
-func (b *Book) share(p object, now int64) object {
+func (b *Book) share(ctx context.Context, p object, now int64) object {
 	fields(p, "relationship_id", "resource_id", "body")
 	rid := text(p, "relationship_id")
 	c := b.contact(b.db, rid, "active")
 	r := required(b.db, "SELECT * FROM resource_catalog WHERE id=?", p["resource_id"])
 	cap := packet("reference_capability")
 	cap["relationship_id"] = rid
-	reply := b.post(text(c, "peer_endpoint"), "reference-capability", cap, true)
+	reply := b.post(ctx, text(c, "peer_endpoint"), "reference-capability", cap, true)
 	check(same(reply, object{"profile": "cypher-references/1"}))
 	return b.send(rid, str(p, "body", 65536), now, r)
 }
@@ -385,7 +386,7 @@ func (b *Book) referenceContent(p object, der []byte, now int64) object {
 		return m
 	})
 }
-func (b *Book) openReference(id string) object {
+func (b *Book) openReference(ctx context.Context, id string) object {
 	r := required(b.db, "SELECT envelope FROM messages WHERE id=? AND direction='inbound'", id)
 	m := decode(blob(r, "envelope"))
 	b.validate(m, "reference_message")
@@ -393,7 +394,7 @@ func (b *Book) openReference(id string) object {
 	c := b.contact(b.db, rid, "active")
 	p := packet("reference_request")
 	p["relationship_id"], p["message_id"], p["reference_id"] = rid, id, nested(m, "reference")["id"]
-	resp := b.post(text(c, "peer_endpoint"), "reference-content", p, true)
+	resp := b.post(ctx, text(c, "peer_endpoint"), "reference-content", p, true)
 	b.validate(resp, "reference_content")
 	raw := unb64(text(resp, "content"), 699056)
 	ref := nested(m, "reference")

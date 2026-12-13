@@ -1,5 +1,6 @@
 "use strict";
 const el = id => document.getElementById(id);
+let csrf = "";
 function message(text, tone = "neutral") {
   el("message").textContent = text;
   el("message").dataset.tone = tone;
@@ -58,7 +59,7 @@ function item(list, label, action, id, {details = "", current = false} = {}) {
     button.setAttribute("aria-describedby", labelId);
     button.onclick = async () => {
       if (!confirm(button.textContent + " this " + action + "?")) return;
-      try { await request("retire", {kind: action, id}); if (action === "passkey") location.assign("/oauth/owner"); else await status(); }
+      try { await request("retire", {kind: action, id, csrf}); if (action === "passkey") location.assign("/oauth/owner"); else await status(); }
       catch (_) { message("Retirement not completed.", "error"); }
     };
     li.append(button);
@@ -93,12 +94,13 @@ async function status() {
     manage: "Access & permissions."
   }[view];
   message(s.verified ? "Owner verified." : s.enrolled ? "Use your registered passkey." : "Confirm your device to continue.", s.verified ? "verified" : "neutral");
+  csrf = s.csrf || "";
   if (s.authorize) {
     el("client").textContent = s.client;
     el("resource").textContent = s.resource;
     el("redirect").textContent = s.redirect;
     renderScopes(s.requested_scopes);
-    el("csrf").value = s.csrf || "";
+    el("csrf").value = csrf;
   }
   if (s.verified && !s.authorize) {
     el("grants").replaceChildren();
@@ -111,5 +113,5 @@ async function status() {
 el("register").onclick = () => ceremony("register", el("bootstrap").value);
 el("add").onclick = () => ceremony("register");
 el("login").onclick = () => ceremony("login");
-el("logout").onclick = async () => { await request("logout", {}); location.assign("/oauth/owner"); };
+el("logout").onclick = async () => { await request("logout", {csrf}); location.assign("/oauth/owner"); };
 status().catch(() => { message("Owner sign-in unavailable. Reopen this page.", "error"); });

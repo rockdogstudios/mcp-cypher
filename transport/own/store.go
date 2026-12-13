@@ -112,10 +112,13 @@ CREATE TABLE IF NOT EXISTS oauth_sessions (kind TEXT NOT NULL, signature TEXT NO
 CREATE INDEX IF NOT EXISTS oauth_family ON oauth_sessions(grant_id,kind);
 CREATE TABLE IF NOT EXISTS pkce_challenges (client_id TEXT NOT NULL, challenge TEXT NOT NULL, expires INTEGER NOT NULL, PRIMARY KEY(client_id,challenge));
 CREATE TABLE IF NOT EXISTS credentials (id TEXT PRIMARY KEY, data BLOB NOT NULL);
-CREATE TABLE IF NOT EXISTS browser (id TEXT PRIMARY KEY, expires INTEGER NOT NULL, data BLOB NOT NULL);
+CREATE TABLE IF NOT EXISTS browser (id TEXT PRIMARY KEY, expires INTEGER NOT NULL, data BLOB NOT NULL, verified INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS bootstrap (id INTEGER PRIMARY KEY CHECK(id=1), digest TEXT NOT NULL, expires INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS audit (at INTEGER NOT NULL, event TEXT NOT NULL, client_id TEXT NOT NULL DEFAULT '');
 `); err != nil {
+		return nil, err
+	}
+	if err = ensureBrowserSchema(ctx, db); err != nil {
 		return nil, err
 	}
 	var stored string
@@ -296,6 +299,40 @@ func (s *store) SetPKCEChallengeUsed(c context.Context, id, challenge string, ex
 func (s *store) prune(ctx context.Context) error {
 	for _, table := range []string{"browser", "oauth_sessions", "pkce_challenges", "bootstrap"} {
 		if _, err := s.q(ctx).ExecContext(ctx, fmt.Sprintf("DELETE FROM %s WHERE expires<=?", table), time.Now().Unix()); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func ensureBrowserSchema(ctx context.Context, db *sql.DB) error {
+	rows, err := db.QueryContext(ctx, "PRAGMA table_info(browser)")
+	if err != nil {
+		return err
+	}
+	hasVerified := false
+	for rows.Next() {
+		var cid int
+		var name, colType string
+		var notNull, pk int
+		var dflt any
+		if err = rows.Scan(&cid, &name, &colType, &notNull, &dflt, &pk); err != nil {
+			rows.Close()
+			return err
+		}
+		if name == "verified" {
+			hasVerified = true
+		}
+	}
+	if err = rows.Err(); err != nil {
+		rows.Close()
+		return err
+	}
+	if err = rows.Close(); err != nil {
+		return err
+	}
+	if !hasVerified {
+		if _, err = db.ExecContext(ctx, "ALTER TABLE browser ADD COLUMN verified INTEGER NOT NULL DEFAULT 0"); err != nil {
 			return err
 		}
 	}

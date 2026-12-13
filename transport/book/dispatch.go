@@ -38,7 +38,7 @@ func (b *Book) Dispatch(ctx context.Context, route string, raw, leaf []byte) (st
 		if owner == "events" {
 			result = b.eventPage(ctx, data)
 		} else {
-			result = b.ownerCall(owner, data, now)
+			result = b.ownerCall(ctx, owner, data, now)
 		}
 	} else {
 		switch route {
@@ -76,7 +76,7 @@ func (b *Book) Dispatch(ctx context.Context, route string, raw, leaf []byte) (st
 	return 200, reply
 }
 
-func (b *Book) ownerCall(op string, p object, now int64) object {
+func (b *Book) ownerCall(ctx context.Context, op string, p object, now int64) object {
 	switch op {
 	case "identity":
 		fields(p)
@@ -94,10 +94,10 @@ func (b *Book) ownerCall(op string, p object, now int64) object {
 		return object{"state": "review_required", "offer": offer}
 	case "preview-reference":
 		fields(p, "reference")
-		return b.previewReference(str(p, "reference", 384), now)
+		return b.previewReference(ctx, str(p, "reference", 384), now)
 	case "claim":
 		fields(p, "offer")
-		return b.claim(nested(p, "offer"), now)
+		return b.claim(ctx, nested(p, "offer"), now)
 	case "claimant":
 		fields(p, "relationship_id")
 		r := required(b.db, "SELECT claimant_identity FROM enrollment_claims JOIN invitations ON invitations.id=enrollment_claims.contact_id WHERE invitations.id=? AND state='claimed' AND expires_at>?", p["relationship_id"], now)
@@ -107,7 +107,7 @@ func (b *Book) ownerCall(op string, p object, now int64) object {
 		return b.approve(str(p, "relationship_id", 128), nested(p, "claimant"), now)
 	case "register":
 		fields(p, "relationship_id")
-		return b.register(str(p, "relationship_id", 128))
+		return b.register(ctx, str(p, "relationship_id", 128))
 	case "contacts":
 		return b.contacts(p)
 	case "invitations":
@@ -145,7 +145,7 @@ func (b *Book) ownerCall(op string, p object, now int64) object {
 		return b.send(str(p, "relationship_id", 128), str(p, "body", 65536), now, nil)
 	case "deliver":
 		fields(p, "message_id")
-		return b.deliver(str(p, "message_id", 128))
+		return b.deliver(ctx, str(p, "message_id", 128))
 	case "note":
 		fields(p, "relationship_id", "text")
 		rid := str(p, "relationship_id", 128)
@@ -173,22 +173,22 @@ func (b *Book) ownerCall(op string, p object, now int64) object {
 		})
 	case "profile":
 		fields(p, "relationship_id", "id", "base_revision", "name", "description")
-		return b.ownerProfile(p, now)
+		return b.ownerProfile(ctx, p, now)
 	case "deliver-rotation":
 		fields(p, "relationship_id", "key_version")
-		return b.deliverNotice(str(p, "relationship_id", 128), number(p, "key_version"), false, now)
+		return b.deliverNotice(ctx, str(p, "relationship_id", 128), number(p, "key_version"), false, now)
 	case "deliver-endpoint":
 		fields(p, "relationship_id", "endpoint_epoch")
-		return b.deliverNotice(str(p, "relationship_id", 128), number(p, "endpoint_epoch"), true, now)
+		return b.deliverNotice(ctx, str(p, "relationship_id", 128), number(p, "endpoint_epoch"), true, now)
 	case "resources":
 		return b.resources(p)
 	case "resource-add":
 		return b.addResource(p)
 	case "share-reference":
-		return b.share(p, now)
+		return b.share(ctx, p, now)
 	case "open-reference":
 		fields(p, "message_id")
-		return b.openReference(str(p, "message_id", 128))
+		return b.openReference(ctx, str(p, "message_id", 128))
 	case "revoke-reference":
 		fields(p, "reference_id")
 		rid := str(p, "reference_id", 128)

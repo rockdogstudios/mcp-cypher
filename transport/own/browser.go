@@ -28,7 +28,11 @@ var ownerStyle []byte
 //go:embed record-room.webp
 var ownerRoom []byte
 
-const browserCookie = "__Host-cypher-owner"
+const (
+	browserCookie              = "__Host-cypher-owner"
+	maxPendingBrowserSessions  = 256
+	maxVerifiedBrowserSessions = 32
+)
 
 type browserSession struct {
 	Query, CSRF           string
@@ -95,6 +99,19 @@ func serveScript(w http.ResponseWriter) {
 func setCookie(w http.ResponseWriter, secret string, maxAge int) {
 	http.SetCookie(w, &http.Cookie{Name: browserCookie, Value: secret, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: maxAge})
 }
+func (a *Authority) trimBrowserPool(ctx context.Context, verified, limit int, keepID string) error {
+	var n int
+	if err := a.store.q(ctx).QueryRowContext(ctx, "SELECT count(*) FROM browser WHERE verified=? AND id<>?", verified, keepID).Scan(&n); err != nil {
+		return err
+	}
+	if n < limit {
+		return nil
+	}
+	excess := n - limit + 1
+	_, err := a.store.q(ctx).ExecContext(ctx, "DELETE FROM browser WHERE id IN (SELECT id FROM browser WHERE verified=? AND id<>? ORDER BY expires ASC, rowid ASC LIMIT ?)", verified, keepID, excess)
+	return err
+}
+
 func (a *Authority) startBrowser(w http.ResponseWriter, r *http.Request, query string) {
 	ctx := r.Context()
 	if c, err := r.Cookie(browserCookie); err == nil && len(c.Value) <= 128 {
@@ -103,14 +120,10 @@ func (a *Authority) startBrowser(w http.ResponseWriter, r *http.Request, query s
 			return
 		}
 	}
-	var n int
-	if err := a.store.db.QueryRowContext(ctx, "SELECT count(*) FROM browser").Scan(&n); err != nil {
+	// Bound unverified browser journeys by evicting the oldest unverified row
+	// instead of locking out owner sign-in. Verified sessions stay isolated.
+	if err := a.trimBrowserPool(ctx, 0, maxPendingBrowserSessions, ""); err != nil {
 		unavailable(w)
-		return
-	}
-	// Each browser may replace its own pending journey; bounded short-lived state.
-	if n >= 256 {
-		http.Error(w, "owner sign-in busy", 429)
 		return
 	}
 	secret := randomID()
@@ -120,7 +133,7 @@ func (a *Authority) startBrowser(w http.ResponseWriter, r *http.Request, query s
 		unavailable(w)
 		return
 	}
-	if _, err = a.store.db.ExecContext(ctx, "INSERT INTO browser VALUES (?,?,?)", digest(secret), time.Now().Add(10*time.Minute).Unix(), data); err != nil {
+	if _, err = a.store.db.ExecContext(ctx, "INSERT INTO browser(id,expires,data,verified) VALUES (?,?,?,0)", digest(secret), time.Now().Add(10*time.Minute).Unix(), data); err != nil {
 		unavailable(w)
 		return
 	}
@@ -168,6 +181,9 @@ func (a *Authority) browserStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := map[string]any{"enrolled": len(u.credentials) > 0, "verified": b.verified(), "authorize": b.Query != "", "scope": a.settings.Scopes}
+	if b.verified() {
+		out["csrf"] = b.CSRF
+	}
 	if b.Query != "" {
 		q, err := url.ParseQuery(b.Query)
 		if err != nil {
@@ -177,9 +193,6 @@ func (a *Authority) browserStatus(w http.ResponseWriter, r *http.Request) {
 		out["client"] = q.Get("client_id")
 		out["requested_scopes"] = q.Get("scope")
 		out["resource"] = a.settings.Resource
-		if b.verified() {
-			out["csrf"] = b.CSRF
-		}
 		out["redirect"] = q.Get("redirect_uri")
 	}
 	if b.verified() && b.Query == "" {
@@ -321,7 +334,7 @@ func (a *Authority) browserPost(w http.ResponseWriter, r *http.Request) {
 		case "register":
 			if len(u.credentials) == 0 {
 				var expected string
-				if err = a.store.db.QueryRowContext(ctx, "SELECT digest FROM bootstrap WHERE expires>?", time.Now().Unix()).Scan(&expected); err != nil || expected != b.BootstrapDigest {
+				if err = a.store.db.QueryRowContext(ctx, "SELECT digest FROM bootstrap WHERE expires>?", time.Now().Unix()).Scan(&expected); err != nil || subtle.ConstantTimeCompare([]byte(expected), []byte(b.BootstrapDigest)) != 1 {
 					http.Error(w, "enrollment expired", 403)
 					return
 				}
@@ -384,7 +397,15 @@ func (a *Authority) browserPost(w http.ResponseWriter, r *http.Request) {
 			unavailable(w)
 			return
 		}
-		res, err := a.store.db.ExecContext(ctx, "UPDATE browser SET id=?,data=? WHERE id=?", digest(secret), raw, id)
+		verified := 0
+		if b.verified() {
+			verified = 1
+			if err = a.trimBrowserPool(ctx, 1, maxVerifiedBrowserSessions, id); err != nil {
+				unavailable(w)
+				return
+			}
+		}
+		res, err := a.store.db.ExecContext(ctx, "UPDATE browser SET id=?,data=?,verified=? WHERE id=?", digest(secret), raw, verified, id)
 		if err != nil {
 			unavailable(w)
 			return
@@ -459,7 +480,7 @@ func (a *Authority) browserPost(w http.ResponseWriter, r *http.Request) {
 		if !formPost(w, r) {
 			return
 		}
-		if !b.verified() || b.Query != "" {
+		if !b.verified() || b.Query != "" || subtle.ConstantTimeCompare([]byte(b.CSRF), []byte(r.PostForm.Get("csrf"))) != 1 {
 			http.Error(w, "verified owner required", 403)
 			return
 		}
@@ -502,8 +523,18 @@ func (a *Authority) browserPost(w http.ResponseWriter, r *http.Request) {
 				http.Error(w, "retain an independent credential", 403)
 				return
 			}
-			if _, err = a.store.q(tx).ExecContext(tx, "DELETE FROM credentials WHERE id=?", target); err != nil {
+			res, err := a.store.q(tx).ExecContext(tx, "DELETE FROM credentials WHERE id=?", target)
+			if err != nil {
 				unavailable(w)
+				return
+			}
+			deleted, err := res.RowsAffected()
+			if err != nil {
+				unavailable(w)
+				return
+			}
+			if deleted != 1 {
+				http.Error(w, "passkey not found", 404)
 				return
 			}
 			// Invalidate all browser sessions when a credential is retired.
@@ -523,6 +554,13 @@ func (a *Authority) browserPost(w http.ResponseWriter, r *http.Request) {
 		}
 		jsonReply(w, map[string]bool{"ok": true})
 	case prefix + "logout":
+		if !formPost(w, r) {
+			return
+		}
+		if !b.verified() || subtle.ConstantTimeCompare([]byte(b.CSRF), []byte(r.PostForm.Get("csrf"))) != 1 {
+			http.Error(w, "verified owner required", 403)
+			return
+		}
 		if _, err = a.store.db.ExecContext(ctx, "DELETE FROM browser WHERE id=?", id); err != nil {
 			unavailable(w)
 			return

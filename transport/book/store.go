@@ -15,7 +15,6 @@ import (
 	"errors"
 	"io"
 	"net/netip"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -23,9 +22,7 @@ import (
 	"syscall"
 	"time"
 
-	sqlite "github.com/mattn/go-sqlite3"
 	schema "github.com/santhosh-tekuri/jsonschema/v6"
-	"golang.org/x/text/cases"
 )
 
 type object = map[string]any
@@ -243,9 +240,11 @@ type Book struct {
 func (b *Book) Close() {
 	if b.db != nil {
 		b.db.Close()
+		b.db = nil
 	}
 	if b.lock != nil {
 		b.lock.Close()
+		b.lock = nil
 	}
 }
 func (b *Book) tx(fn func(*sql.Tx) object) object {
@@ -348,27 +347,7 @@ func database(path string, key []byte, create bool) (*sql.DB, *os.File, error) {
 		}
 	}
 	keyHex := hex.EncodeToString(key)
-	driver := "cypher-native-" + randomID(12)
-	sql.Register(driver, &sqlite.SQLiteDriver{
-		BeforePragmas: func(c *sqlite.SQLiteConn) error {
-			// Key before the driver's first database-page operation.
-			if _, e := c.Exec("PRAGMA key=\"x'"+keyHex+"'\"", nil); e != nil {
-				return e
-			}
-			_, e := c.Exec("PRAGMA cipher_log_level=NONE", nil)
-			return e
-		},
-		ConnectHook: func(c *sqlite.SQLiteConn) error {
-			for _, s := range []string{"PRAGMA cipher_memory_security=ON", "PRAGMA temp_store=MEMORY", "PRAGMA mmap_size=0", "PRAGMA synchronous=FULL", "PRAGMA foreign_keys=ON"} {
-				if _, e := c.Exec(s, nil); e != nil {
-					return e
-				}
-			}
-			return c.RegisterFunc("fold", func(s string) string { return cases.Fold().String(s) }, true)
-		}})
-
-	u := url.URL{Scheme: "file", Path: path}
-	d, e := sql.Open(driver, u.String()+"?mode=rw&_txlock=immediate&_busy_timeout=5000")
+	d, e := openSQLCipherDB(path, keyHex)
 	if e != nil {
 		f.Close()
 		return nil, nil, e

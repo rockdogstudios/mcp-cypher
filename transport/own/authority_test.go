@@ -282,3 +282,82 @@ func TestOwnerVisualResources(t *testing.T) {
 		}
 	}
 }
+
+func TestBrowserSessionDefensiveBoundsAndCSRF(t *testing.T) {
+	s := testSettings(t)
+	if _, err := Administer(t.Context(), s, "bootstrap", nil); err != nil {
+		t.Fatal(err)
+	}
+	a, err := Open(t.Context(), s, randomBytes(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.Close()
+
+	// Seed one verified owner session and two unverified rows, then verify
+	// trimBrowserPool evicts only the oldest unverified row while preserving
+	// verified sessions intact.
+	now := time.Now().Unix()
+	verifiedSecret := randomID()
+	verifiedCSRF := randomID()
+	verifiedRaw, _ := json.Marshal(&browserSession{
+		CSRF:          verifiedCSRF,
+		Verified:      "cred-keep",
+		VerifiedUntil: now + 300,
+	})
+	if _, err = a.store.db.ExecContext(t.Context(), "INSERT INTO browser(id,expires,data,verified) VALUES (?,?,?,1)", digest(verifiedSecret), now+600, verifiedRaw); err != nil {
+		t.Fatal(err)
+	}
+	pendingRaw, _ := json.Marshal(&browserSession{CSRF: randomID()})
+	if _, err = a.store.db.ExecContext(t.Context(), "INSERT INTO browser(id,expires,data,verified) VALUES ('oldest',?,?,0),('newer',?,?,0)", now+100, pendingRaw, now+200, pendingRaw); err != nil {
+		t.Fatal(err)
+	}
+	if err = a.trimBrowserPool(t.Context(), 0, 2, ""); err != nil {
+		t.Fatal(err)
+	}
+	var keptVerified, keptOldest, keptNewer int
+	_ = a.store.db.QueryRowContext(t.Context(), "SELECT count(*) FROM browser WHERE id=?", digest(verifiedSecret)).Scan(&keptVerified)
+	_ = a.store.db.QueryRowContext(t.Context(), "SELECT count(*) FROM browser WHERE id='oldest'").Scan(&keptOldest)
+	_ = a.store.db.QueryRowContext(t.Context(), "SELECT count(*) FROM browser WHERE id='newer'").Scan(&keptNewer)
+	if keptVerified != 1 || keptOldest != 0 || keptNewer != 1 {
+		t.Fatalf("unexpected pool trim state: verified=%d oldest=%d newer=%d", keptVerified, keptOldest, keptNewer)
+	}
+
+	// Register two synthetic passkey rows so retirement checks target existence.
+	if _, err = a.store.db.ExecContext(t.Context(), "INSERT INTO credentials VALUES ('cred-keep','{}'),('cred-other','{}')"); err != nil {
+		t.Fatal(err)
+	}
+	postOwner := func(path string, form url.Values) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(http.MethodPost, s.Issuer+prefix+path, strings.NewReader(form.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		r.Header.Set("Origin", s.Issuer)
+		r.AddCookie(&http.Cookie{Name: browserCookie, Value: verifiedSecret})
+		w := httptest.NewRecorder()
+		a.ServeHTTP(w, r)
+		return w
+	}
+
+	// Missing CSRF on retire and logout must be refused.
+	if w := postOwner("retire", url.Values{"kind": {"passkey"}, "id": {"cred-other"}}); w.Code != http.StatusForbidden {
+		t.Fatalf("retire without csrf: got %d, want 403", w.Code)
+	}
+	if w := postOwner("logout", url.Values{}); w.Code != http.StatusForbidden {
+		t.Fatalf("logout without csrf: got %d, want 403", w.Code)
+	}
+
+	// Retiring a nonexistent passkey must return 404 without clearing sessions or auditing.
+	if w := postOwner("retire", url.Values{"kind": {"passkey"}, "id": {"cred-missing"}, "csrf": {verifiedCSRF}}); w.Code != http.StatusNotFound {
+		t.Fatalf("retire missing passkey: got %d, want 404", w.Code)
+	}
+	var stillThere, retiredAudit int
+	_ = a.store.db.QueryRowContext(t.Context(), "SELECT count(*) FROM browser WHERE id=?", digest(verifiedSecret)).Scan(&stillThere)
+	_ = a.store.db.QueryRowContext(t.Context(), "SELECT count(*) FROM audit WHERE event='passkey-retired'").Scan(&retiredAudit)
+	if stillThere != 1 || retiredAudit != 0 {
+		t.Fatalf("missing passkey mutated state: session=%d audit=%d", stillThere, retiredAudit)
+	}
+
+	// Valid CSRF logout clears only the verified session.
+	if w := postOwner("logout", url.Values{"csrf": {verifiedCSRF}}); w.Code != http.StatusOK {
+		t.Fatalf("logout with csrf: got %d, want 200", w.Code)
+	}
+}

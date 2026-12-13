@@ -127,7 +127,8 @@ var special = []netip.Prefix{
 	netip.MustParsePrefix("0.0.0.0/8"), netip.MustParsePrefix("100.64.0.0/10"), netip.MustParsePrefix("192.0.0.0/24"),
 	netip.MustParsePrefix("192.0.2.0/24"), netip.MustParsePrefix("198.18.0.0/15"), netip.MustParsePrefix("198.51.100.0/24"),
 	netip.MustParsePrefix("203.0.113.0/24"), netip.MustParsePrefix("240.0.0.0/4"),
-	netip.MustParsePrefix("2001:db8::/32"), netip.MustParsePrefix("2001::/23"), netip.MustParsePrefix("64:ff9b::/96"),
+	netip.MustParsePrefix("100::/64"), netip.MustParsePrefix("2001:db8::/32"), netip.MustParsePrefix("2001::/23"),
+	netip.MustParsePrefix("2002::/16"), netip.MustParsePrefix("64:ff9b::/96"), netip.MustParsePrefix("64:ff9b:1::/48"),
 }
 
 func publicIP(ip netip.Addr) bool {
@@ -172,7 +173,7 @@ func parsePrivatePeers(raw string) (map[string]map[netip.Addr]bool, error) {
 	}
 	return result, nil
 }
-func (b *Book) post(endpoint, route string, p object, withKey bool) object {
+func (b *Book) post(ctx context.Context, endpoint, route string, p object, withKey bool) object {
 	u := canonical(endpoint)
 	approved := b.privatePeers[endpoint]
 
@@ -211,7 +212,7 @@ func (b *Book) post(endpoint, route string, p object, withKey bool) object {
 		}}
 	defer tr.CloseIdleConnections()
 	client := http.Client{Transport: tr, Timeout: 6 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	req, e := http.NewRequest(http.MethodPost, strings.TrimRight(endpoint, "/")+"/v1/"+route, bytes.NewReader(encode(p)))
+	req, e := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(endpoint, "/")+"/v1/"+route, bytes.NewReader(encode(p)))
 	check(e == nil)
 	req.Header.Set("Content-Type", "application/json")
 	res, e := client.Do(req)
@@ -228,7 +229,7 @@ func (b *Book) post(endpoint, route string, p object, withKey bool) object {
 	}
 	return decode(body)
 }
-func (b *Book) previewReference(code string, now int64) object {
+func (b *Book) previewReference(ctx context.Context, code string, now int64) object {
 	check(len(code) <= 384 && strings.HasPrefix(code, "https://"))
 	u, e := url.Parse(code)
 	check(e == nil && strings.HasSuffix(u.Path, "/v1/invite") && u.RawQuery == "" && u.User == nil)
@@ -240,7 +241,7 @@ func (b *Book) previewReference(code string, now int64) object {
 	endpoint := u.String()
 	canonical(endpoint)
 	check(endpoint != b.resource)
-	p := b.post(endpoint, "invite", object{"token": token}, false)
+	p := b.post(ctx, endpoint, "invite", object{"token": token}, false)
 	i, _ := b.verifyOffer(p, now)
 	check(strings.TrimRight(text(nested(i, "issuer"), "endpoint"), "/") == endpoint && hmac.Equal([]byte(text(i, "token")), []byte(token)))
 	return object{"state": "review_required", "offer": p}

@@ -396,5 +396,13 @@ func (a admin) stage(action string) (string, error) {
 	if e != nil || before != after || noSidecars(o.Source) != nil {
 		return "", errors.New("source changed during offline operation")
 	}
+	if e = b.db.Close(); e != nil {
+		return "", e
+	}
+	b.db = nil
+	if e = b.lock.Close(); e != nil {
+		return "", e
+	}
+	b.lock = nil
 	return result, os.Link(stage, o.Database)
 }

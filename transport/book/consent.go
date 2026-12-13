@@ -1,6 +1,7 @@
 package book
 
 import (
+	"context"
 	"crypto/ed25519"
 	"crypto/hmac"
 	"database/sql"
@@ -90,7 +91,7 @@ func (b *Book) redeem(token string, now int64) object {
 		return p
 	})
 }
-func (b *Book) claim(offer object, now int64) object {
+func (b *Book) claim(ctx context.Context, offer object, now int64) object {
 	inv, peerDer := b.verifyOffer(offer, now)
 	peer := nested(inv, "issuer")
 	rid, token := text(inv, "id"), text(inv, "token")
@@ -112,7 +113,7 @@ func (b *Book) claim(offer object, now int64) object {
 		p["relationship_id"], p["token"], p["identity"], p["certificate"], p["proof"] = rid, token, i, base(der), sign(key, c, "cypher-claim-v1")
 		return p
 	})
-	reply := b.post(text(peer, "endpoint"), "claims", claim, false)
+	reply := b.post(ctx, text(peer, "endpoint"), "claims", claim, false)
 	check(same(reply, object{"relationship_id": rid, "state": "claimed"}))
 	return reply
 }
@@ -167,7 +168,7 @@ func (b *Book) approve(rid string, claimant object, now int64) object {
 		return p
 	})
 }
-func (b *Book) register(rid string) object {
+func (b *Book) register(ctx context.Context, rid string) object {
 	c := b.contact(b.db, rid, "pending", "active")
 	event := registration(b.db, rid)
 	check(event != nil)
@@ -179,7 +180,7 @@ func (b *Book) register(rid string) object {
 		event["phase"] = "registered"
 		expected = object{"relationship_id": rid, "state": "active"}
 	}
-	reply := b.post(text(c, "peer_endpoint"), "registrations", event, true)
+	reply := b.post(ctx, text(c, "peer_endpoint"), "registrations", event, true)
 	check(same(reply, expected))
 	return reply
 }
@@ -288,7 +289,7 @@ func (b *Book) applyEndpoint(p object, der []byte, now int64) object {
 		return object{"relationship_id": rid, "endpoint_epoch": epoch}
 	})
 }
-func (b *Book) deliverNotice(rid string, version int64, endpoint bool, now int64) object {
+func (b *Book) deliverNotice(ctx context.Context, rid string, version int64, endpoint bool, now int64) object {
 	c := b.contact(b.db, rid, "active")
 	table, key, route, field := "rotation_notices", "key_version", "rotations", "key_version"
 	if endpoint {
@@ -296,7 +297,7 @@ func (b *Book) deliverNotice(rid string, version int64, endpoint bool, now int64
 	}
 	row := required(b.db, "SELECT envelope FROM "+table+" WHERE contact_id=? AND "+key+"=?", rid, version)
 	p := decode(blob(row, "envelope"))
-	reply := b.post(text(c, "peer_endpoint"), route, p, endpoint)
+	reply := b.post(ctx, text(c, "peer_endpoint"), route, p, endpoint)
 	check(same(reply, object{"relationship_id": rid, field: version}))
 	if endpoint {
 		exec(b.db, "UPDATE endpoint_notices SET acknowledged_at=COALESCE(acknowledged_at,?) WHERE contact_id=? AND epoch=?", now, rid, version)

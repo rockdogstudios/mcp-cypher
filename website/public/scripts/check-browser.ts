@@ -10,7 +10,7 @@ const root = resolve(import.meta.dirname, '../dist');
 const evidence = process.env.CYPHER_BROWSER_EVIDENCE ? resolve(process.env.CYPHER_BROWSER_EVIDENCE) : resolve(import.meta.dirname, '../evidence');
 await mkdir(evidence, { recursive: true });
 const knownPages = new Set(['/', '/install/', '/protocol/', '/privacy/', '/terms/']);
-const discoveryPaths = new Set(['/llms.txt','/robots.txt','/sitemap.xml',distributionPath,checksum,archive,'/install/README.md','/install/RECOVERY.md']);
+const discoveryPaths = new Set(['/llms.txt','/robots.txt','/sitemap.xml','/favicon.svg','/favicon.ico',distributionPath,checksum,archive,'/install/README.md','/install/RECOVERY.md']);
 const delivery = JSON.parse(await readFile(resolve(import.meta.dirname,'../../editorial/opening-time/delivery.json'),'utf8'));
 const mediaPaths = new Set<string>(delivery.derivatives.map((asset:{url:string})=>asset.url));
 const reviewBase = process.env.CYPHER_BROWSER_BASE;
@@ -195,7 +195,8 @@ try {
   const sums=await fallbackPage.request.get(base+checksum);assert.equal(sums.status(),200);assert.equal(await sums.text(),`${release.digest}  ${archive.split('/').at(-1)}\n`);
   for(const path of ['/install/README.md','/install/RECOVERY.md']){const resp=await fallbackPage.request.get(base+path);assert.equal(resp.status(),200);const guide=await resp.text();assert(!guide.includes('## Build/review boundary'));}
   Object.assign(discovery,{distribution:'exact beta archive, checksum, manifest and guides; external cross-server pending'});
-  for(const path of ['/robots.txt','/sitemap.xml']){const response=await fallbackPage.request.get(base+path);assert.equal(response.status(),200);assert.equal(await response.text(),await readFile(resolve(import.meta.dirname,'../public'+path),'utf8'));}const sitemap=await fallbackPage.request.get(base+'/sitemap.xml'); const sitemapText=await sitemap.text(); for(const [route] of routes)assert(sitemapText.includes(`<loc>https://cypher.contact${route}</loc>`),route); discovery.sitemap='robots and sitemap 200; all five canonical routes listed';
+  for(const path of ['/robots.txt','/sitemap.xml']){const response=await fallbackPage.request.get(base+path);assert.equal(response.status(),200);assert.equal(await response.text(),await readFile(resolve(import.meta.dirname,'../public'+path),'utf8'));}
+  for(const icon of ['/favicon.svg','/favicon.ico']){const response=await fallbackPage.request.get(base+icon);assert.equal(response.status(),200);}const sitemap=await fallbackPage.request.get(base+'/sitemap.xml'); const sitemapText=await sitemap.text(); for(const [route] of routes)assert(sitemapText.includes(`<loc>https://cypher.contact${route}</loc>`),route); discovery.sitemap='robots and sitemap 200; all five canonical routes listed';
   await fallbackPage.goto(base+'/');
   await fallbackPage.getByRole('link',{name:'Connect with Cypher',exact:true}).click();
   await fallbackPage.waitForURL(base+'/install/');
