@@ -248,18 +248,16 @@ func (g *Gateway) offerQR(ctx context.Context, args []byte) *mcp.CallToolResult 
 		return invitationFailure("invitation rendering busy; retry")
 	}
 	status, raw := g.dispatch(ctx, "owner/offer-reference", args, nil)
-	text := &mcp.TextContent{Text: string(raw)}
-	result := &mcp.CallToolResult{IsError: status != 200, Content: []mcp.Content{text}}
 	if status != 200 {
-		return result
+		return structuredToolResult(status, raw)
 	}
 	if code, err := invitationReferenceCode(g.owner.policy.Resource, raw); err == nil {
 		if card, err := g.style.Render(code); err == nil {
-			result.Content = []mcp.Content{&mcp.ImageContent{Data: card, MIMEType: "image/png"}, text}
+			return structuredToolResult(status, raw, &mcp.ImageContent{Data: card, MIMEType: "image/png"})
 		}
 	}
 	// An oversized offer remains usable as the unchanged signed JSON text.
-	return result
+	return structuredToolResult(status, raw)
 }
 
 func invitationInput(args []byte) (string, string, error) {
@@ -311,7 +309,7 @@ func (g *Gateway) decodeInvitation(ctx context.Context, args []byte) *mcp.CallTo
 		}
 		packet, _ := json.Marshal(map[string]string{"reference": value})
 		status, body := g.dispatch(ctx, "owner/preview-reference", packet, nil)
-		return &mcp.CallToolResult{IsError: status != 200, Content: []mcp.Content{&mcp.TextContent{Text: string(body)}}}
+		return structuredToolResult(status, body)
 	}
 	raw, err := decodeInvitationCode(value)
 	if err != nil {
@@ -322,5 +320,5 @@ func (g *Gateway) decodeInvitation(ctx context.Context, args []byte) *mcp.CallTo
 	packet := append([]byte(`{"offer":`), raw...)
 	packet = append(packet, '}')
 	status, body := g.dispatch(ctx, "owner/preview-offer", packet, nil)
-	return &mcp.CallToolResult{IsError: status != 200, Content: []mcp.Content{&mcp.TextContent{Text: string(body)}}}
+	return structuredToolResult(status, body)
 }

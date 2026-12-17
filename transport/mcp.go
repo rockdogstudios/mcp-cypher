@@ -85,23 +85,15 @@ func supportedScopes() []string {
 	return scopes
 }
 
-func (tool ownerTool) schema() map[string]any {
-	properties := map[string]any{}
-	for _, field := range slices.Concat(tool.required, tool.optional) {
-		kind := "string"
-		switch field {
-		case "offer", "claimant":
-			kind = "object"
-		case "base_revision", "key_version", "endpoint_epoch", "limit":
-			kind = "integer"
-		}
-		properties[field] = map[string]any{"type": kind}
+func structuredToolResult(code int, body []byte, prefix ...mcp.Content) *mcp.CallToolResult {
+	content := make([]mcp.Content, 0, len(prefix)+1)
+	content = append(content, prefix...)
+	content = append(content, &mcp.TextContent{Text: string(body)})
+	result := &mcp.CallToolResult{IsError: code != 200, Content: content}
+	if code == 200 && json.Valid(body) {
+		result.StructuredContent = json.RawMessage(bytes.Clone(body))
 	}
-	schema := map[string]any{"type": "object", "properties": properties, "additionalProperties": false}
-	if len(tool.required) > 0 {
-		schema["required"] = tool.required
-	}
-	return schema
+	return result
 }
 
 type grantKey struct{}
@@ -110,15 +102,25 @@ func (g *Gateway) newMCPHandler() http.Handler {
 	return mcp.NewStreamableHTTPHandler(func(r *http.Request) *mcp.Server {
 		scopes, _ := r.Context().Value(grantKey{}).([]string)
 		server := mcp.NewServer(&mcp.Implementation{Name: "cypher-correspondence", Version: ReleaseVersion}, &mcp.ServerOptions{SupportedProtocolVersions: []string{"2025-11-25"}})
-		for op, tool := range mcpTools() {
+		tools := mcpTools()
+		for _, op := range slices.Sorted(maps.Keys(tools)) {
+			tool := tools[op]
 			if !slices.Contains(scopes, tool.scope) {
 				continue
 			}
-			schema := tool.schema()
-			if op == "decode-invitation" {
-				schema["oneOf"] = []any{map[string]any{"required": []string{"image_base64"}}, map[string]any{"required": []string{"code"}}}
+			desc := toolDescriptors[op]
+			description := desc.description
+			if description == "" {
+				description = tool.description
 			}
-			spec := &mcp.Tool{Name: "cypher_" + strings.ReplaceAll(op, "-", "_"), Description: tool.description, InputSchema: schema}
+			spec := &mcp.Tool{
+				Name:         "cypher_" + strings.ReplaceAll(op, "-", "_"),
+				Title:        desc.title,
+				Description:  description,
+				Annotations:  desc.annotations(),
+				InputSchema:  tool.inputSchema(op),
+				OutputSchema: desc.outputSchema,
+			}
 			server.AddTool(spec, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 				args := req.Params.Arguments
 				if len(args) == 0 {
@@ -131,7 +133,7 @@ func (g *Gateway) newMCPHandler() http.Handler {
 					return g.decodeInvitation(ctx, args), nil
 				}
 				code, body := g.dispatch(ctx, "owner/"+op, args, nil)
-				return &mcp.CallToolResult{IsError: code != 200, Content: []mcp.Content{&mcp.TextContent{Text: string(body)}}}, nil
+				return structuredToolResult(code, body), nil
 			})
 		}
 		return server
